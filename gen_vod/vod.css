@@ -1,0 +1,67 @@
+  /* ================= 영상 설명 (컬러 강의 VOD) ================= */
+  .act-b.vod-b{background:linear-gradient(135deg,#111C36,#27407F);border-color:#20335E;color:#fff;
+    box-shadow:0 6px 16px rgba(22,40,90,.24);font-weight:800;position:relative}
+  .act-b.vod-b i{font-style:normal;font-size:8.5px;font-weight:900;letter-spacing:.02em;color:#3A2400;
+    background:linear-gradient(135deg,#FFD86B,#FFA63D);border-radius:5px;padding:1.5px 4px;margin-left:4px;vertical-align:1.5px}
+  .act-b:active.vod-b{transform:scale(.985)}
+
+  .vod{position:fixed;inset:0;z-index:130;display:none;background:#0A1020}
+  .vod.on{display:block}
+  .vodPanel{position:absolute;inset:0;max-width:560px;margin:0 auto;display:flex;flex-direction:column;
+    background:#F4F7FD;overflow:hidden}
+  .vodTop{flex:0 0 auto;display:flex;align-items:center;gap:8px;
+    padding:calc(7px + env(safe-area-inset-top)) 12px 7px;background:#fff;color:#16223C;
+    border-bottom:1px solid #E6EDF9}
+  .vodTop .vt{display:flex;flex-direction:column;line-height:1.22;min-width:0}
+  .vodTop .vt b{font-size:13px;font-weight:900;letter-spacing:-.02em}
+  .vodTop .vt span{font-size:10.5px;color:#6B7A94;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vodTop .vnew{margin-left:auto;font-size:9px;font-weight:900;color:#7A4B00;background:#FFF4D8;
+    border:1px solid #FFE1A4;border-radius:99px;padding:3px 7px;letter-spacing:.02em;white-space:nowrap}
+  .vodX{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:0;background:#EEF2FA;color:#16223C;
+    font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-left:4px}
+
+  /* 말하는 중 표시 */
+  .vodTalk{flex:0 0 auto;display:none;align-items:flex-end;gap:2.5px;height:15px;margin-left:6px}
+  .vodTalk.on{display:flex}
+  .vodTalk i{display:block;width:2.5px;height:4px;border-radius:2px;background:#2F6BFF;
+    animation:vodBar .85s ease-in-out infinite}
+  .vodTalk i:nth-child(2){animation-delay:.12s}
+  .vodTalk i:nth-child(3){animation-delay:.26s}
+  .vodTalk i:nth-child(4){animation-delay:.4s}
+  @keyframes vodBar{0%,100%{height:4px;opacity:.45}50%{height:13px;opacity:1}}
+
+  /* 자막 */
+  .vodCap{flex:0 0 auto;height:58px;min-height:58px;max-height:58px;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    padding:6px 14px;background:#fff;color:#16223C;font-size:13px;font-weight:800;line-height:1.40;
+    letter-spacing:-.01em;border-bottom:1px solid #E6EDF9;position:relative;z-index:2}
+  .vodCap span{display:block;max-width:100%}
+
+  /* 판서(캔버스) */
+  .vodBoardWrap{position:relative;flex:1 1 auto;min-height:0;background:#F4F7FD;overflow:hidden}
+  #vodBoard{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .vodHint{position:absolute;left:0;right:0;bottom:44%;display:flex;justify-content:center;pointer-events:none;z-index:3}
+  .vodHint b{display:inline-flex;align-items:center;gap:7px;background:rgba(12,22,40,.80);border:1px solid rgba(255,255,255,.18);
+    color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:9px 16px;backdrop-filter:blur(4px);
+    box-shadow:0 8px 22px rgba(0,0,0,.25);animation:vodPulse 1.9s ease-in-out infinite}
+  @keyframes vodPulse{0%,100%{transform:translateY(0);opacity:.92}50%{transform:translateY(-2px);opacity:1}}
+
+  /* 컨트롤 */
+  .vodCtl{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 10px calc(9px + env(safe-area-inset-bottom));
+    background:#fff;border-top:1px solid #E6EDF9}
+  .vcb{flex:0 0 auto;height:32px;min-width:30px;padding:0 7px;border-radius:10px;border:1px solid #E4EAF6;
+    background:#F5F8FD;color:#16223C;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:3px}
+  .vcb.play{background:linear-gradient(135deg,#1B45B8,#2F6BFF);border-color:#2F6BFF;color:#fff;width:42px;font-size:14px;
+    box-shadow:0 5px 14px rgba(47,91,224,.35)}
+  .vcb.off{opacity:.38}
+  .vcb:active{transform:scale(.94)}
+  .vodProg{flex:1 1 auto;height:28px;display:flex;align-items:center;min-width:22px;position:relative;pointer-events:none}
+  .vodProg .tr{position:absolute;left:0;right:0;height:4px;border-radius:99px;background:#E4EAF6;overflow:hidden}
+  .vodProg .tr i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#2F6BFF,#7B5CFF)}
+  .vodTime{flex:0 0 auto;font-size:9px;font-weight:800;color:#6B7A94;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  @media (max-width:340px){
+    .vodTop .vnew{display:none}
+    .vcb{padding:0 6px;font-size:11px}
+    .vodTime{font-size:8.5px}
+  }
+

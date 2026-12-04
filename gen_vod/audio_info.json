@@ -1,0 +1,32 @@
+{
+ "q1": {
+  "file": "assets/vod/r1_q1_v6.mp3",
+  "dur": 171.31,
+  "chars": 794,
+  "kb": 1003,
+  "chunks": 22,
+  "words": 251,
+  "ver": "v6",
+  "pron": 1
+ },
+ "q2": {
+  "file": "assets/vod/r1_q2_v6.mp3",
+  "dur": 168.79,
+  "chars": 747,
+  "kb": 989,
+  "chunks": 21,
+  "words": 232,
+  "ver": "v6",
+  "pron": 1
+ },
+ "q3": {
+  "file": "assets/vod/r1_q3_v6.mp3",
+  "dur": 175.54,
+  "chars": 818,
+  "kb": 1028,
+  "chunks": 20,
+  "words": 245,
+  "ver": "v6",
+  "pron": 1
+ }
+}

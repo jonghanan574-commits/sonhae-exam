@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+shots_*/
+_ref/
+_real/
+audit/
+check_num/
+lab/
+v2/
+review/
+deploy_pwa_20261204.py
+deploy_vod_20261204.py
+last_deploy.txt
