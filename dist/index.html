@@ -1241,8 +1241,8 @@
 
   /* ---- intro ---- */
   .lf-intro{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;text-align:center;padding-top:6px}
-  .lf-h{margin:10px 0 0;font-size:26px;line-height:1.34;font-weight:900;letter-spacing:-.062em;color:#111827;word-break:keep-all}
-  .lf-clover{position:relative;width:272px;height:272px;margin:auto auto;display:grid;place-items:center}
+  .lf-h{margin:6px 0 0;font-size:25px;line-height:1.34;font-weight:900;letter-spacing:-.062em;color:#111827;word-break:keep-all}
+  .lf-clover{position:relative;width:236px;height:236px;margin:auto auto;display:grid;place-items:center}
   .lf-clover .halo{position:absolute;inset:-6px;border-radius:50%;
     background:radial-gradient(circle,rgba(253,224,138,.55) 0%,rgba(253,224,138,.2) 44%,rgba(253,224,138,0) 70%)}
   .lf-clover .ring{position:absolute;border-radius:50%;border:1px solid rgba(245,158,11,.16)}
@@ -1253,11 +1253,11 @@
   .lf-clover .d1{left:26px;top:74px}
   .lf-clover .d2{right:30px;top:120px;width:4px;height:4px}
   .lf-clover .d3{left:64px;bottom:44px;width:5px;height:5px;background:#A7F3D0;box-shadow:0 0 10px #6EE7B7}
-  .lf-clover svg.cl{position:relative;width:186px;height:186px;
+  .lf-clover svg.cl{position:relative;width:164px;height:164px;
     filter:drop-shadow(0 12px 26px rgba(16,185,129,.3));animation:clPulse 4.6s ease-in-out infinite}
   @keyframes clPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
   .lf-sub{margin:0 0 12px;font-size:11.5px;font-weight:700;color:#6B7280;line-height:1.7;word-break:keep-all}
-  .lf-modes{display:flex;flex-direction:column;gap:9px;width:100%;padding-top:8px}
+  .lf-modes{display:flex;flex-direction:column;gap:9px;width:100%;padding-top:2px}
   .lf-mode{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;
     background:#fff;border:1px solid #E5E7EB;border-radius:19px;padding:12px 14px;
     box-shadow:0 1px 2px rgba(17,24,39,.04),0 8px 20px rgba(17,24,39,.05);transition:transform .12s ease}
@@ -1275,71 +1275,131 @@
     text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:8px}
   .lf-note{font-size:9.5px;font-weight:700;color:#9CA3AF;line-height:1.6;margin:0 0 2px}
 
-  /* ---- tarot ---- */
-  .tf-head{flex:0 0 auto;text-align:center;padding:4px 0 0}
+  /* ---- 운세 인트로 광고 안내 · AD 슬롯 (2026-12-07) ---- */
+  .lf-adnote{display:flex;align-items:center;justify-content:center;gap:6px;margin:14px 0 9px;
+    font-size:10.5px;font-weight:800;color:#9CA3AF;letter-spacing:-.02em}
+  .lf-adnote i{font-style:normal;font-size:11px;color:#93C5FD}
+  .lf-ad{position:relative;display:flex;align-items:center;gap:9px;width:100%;margin-top:auto;
+    min-height:54px;padding:9px 11px;border-radius:14px;background:#F8FAFC;border:1px solid #EEF2F7;
+    text-align:left;overflow:hidden}
+  .lf-ad::after{content:"";position:absolute;right:-30px;top:-40px;width:110px;height:110px;border-radius:50%;
+    background:radial-gradient(circle,rgba(14,165,233,.09),rgba(14,165,233,0) 70%)}
+  .lf-ad .ad-tag{flex:0 0 auto;font-size:8px;font-weight:900;color:#94A3B8;letter-spacing:.04em;
+    border:1px solid #E2E8F0;background:#fff;border-radius:5px;padding:3px 5px;line-height:1}
+  .lf-ad .ad-txt{flex:1 1 auto;min-width:0;position:relative;z-index:2}
+  .lf-ad .ad-txt b{display:block;font-size:11.5px;font-weight:900;color:#475569;letter-spacing:-.03em}
+  .lf-ad .ad-txt i{display:block;font-style:normal;font-size:9.5px;font-weight:700;color:#94A3B8;
+    margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lf-ad .ad-more{flex:0 0 auto;position:relative;z-index:2;font-size:13px;font-weight:900;color:#CBD5E1}
+
+  /* ---- tarot 78장 풀덱 (2026-12-07) ---- */
+  .tf-head{flex:0 0 auto;text-align:center;padding:2px 0 0}
   .tf-head b{font-size:18px;font-weight:900;letter-spacing:-.05em;color:#111827}
-  .tf-head p{margin:5px 0 0;font-size:11px;font-weight:700;color:#6B7280;line-height:1.5}
-  .tf-slots{display:flex;flex:0 0 auto;gap:6px;margin-top:12px}
+  .tf-head p{margin:5px 0 0;font-size:10.5px;font-weight:700;color:#6B7280;line-height:1.5;word-break:keep-all}
+  .tf-deckchip{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:99px;
+    background:linear-gradient(135deg,#FDF6E3,#F4E4B8);border:1px solid #E7CD8C;color:#8A6516;
+    font-size:9px;font-weight:900;letter-spacing:.01em}
+  .tf-deckchip i{font-style:normal;font-size:8.5px;color:#C29A38}
+  .tf-slots{display:flex;flex:0 0 auto;gap:6px;margin-top:10px}
   .tf-slot{flex:1 1 0;min-width:0;border-radius:13px;border:1px solid #E5E7EB;background:#fff;padding:7px 5px;text-align:center;transition:.22s}
   .tf-slot .n{display:block;font-size:8px;font-weight:900;color:#9CA3AF;letter-spacing:.02em}
   .tf-slot .v{display:block;font-size:10px;font-weight:800;color:#4B5563;margin-top:2px;letter-spacing:-.03em;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tf-slot.on{border-color:#C4B5FD;background:linear-gradient(160deg,#FAF7FF,#F1EAFE);box-shadow:0 5px 14px rgba(124,58,237,.14)}
-  .tf-slot.on .n{color:#7C3AED}
-  .tf-slot.on .v{color:#5B21B6}
-  .tf-slot.done{border-color:#C7F0DF;background:#F3FDF8;box-shadow:none}
-  .tf-slot.done .n{color:#059669}
-  .tf-slot.done .v{color:#065F46}
-  .tf-arc{position:relative;height:186px;flex:0 0 auto;margin:8px -20px 0}
-  .tf-arc .tc{position:absolute;bottom:4px;width:56px;height:90px;border:0;background:none;padding:0;cursor:pointer;
-    transition:transform .34s cubic-bezier(.2,.8,.3,1),opacity .3s;will-change:transform}
-  .tf-arc .tc:active{transform:scale(.96)}
-  .tf-arc .tc .in{display:block;position:relative;width:100%;height:100%;transform-style:preserve-3d;
-    transition:transform .58s cubic-bezier(.34,.7,.2,1)}
-  .tf-arc .tc .fa{position:absolute;inset:0;border-radius:9px;overflow:hidden;
-    -webkit-backface-visibility:hidden;backface-visibility:hidden}
-  .tf-arc .tc .back{background:linear-gradient(152deg,#3B1D6E 0%,#5B21B6 52%,#7C3AED 100%);
-    border:1.5px solid rgba(255,255,255,.55);box-shadow:0 7px 16px rgba(76,29,149,.32)}
-  .tf-arc .tc .back::before{content:"";position:absolute;inset:5px;border-radius:5px;border:1px solid rgba(255,255,255,.42)}
-  .tf-arc .tc .back::after{content:"";position:absolute;inset:0;
-    background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.16) 0 26%,rgba(255,255,255,0) 62%)}
-  .tf-arc .tc .bs{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.9);font-size:15px;
-    text-shadow:0 0 8px rgba(253,230,138,.7)}
-  .tf-arc .tc .front{transform:rotateY(180deg);display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:3px;border:1.5px solid rgba(255,255,255,.7);box-shadow:0 8px 18px rgba(17,24,39,.22)}
-  .tf-arc .tc .front svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;
-    filter:drop-shadow(0 1px 3px rgba(0,0,0,.25))}
-  .tf-arc .tc .front b{font-size:8px;font-weight:900;color:#fff;letter-spacing:-.02em;text-shadow:0 1px 3px rgba(0,0,0,.3)}
-  .tf-arc .tc.flip .in{transform:rotateY(180deg)}
-  .tf-arc .tc.flip{cursor:default;z-index:40 !important}
-  .tf-arc .tc.dim{opacity:.45}
-  .tf-arc .tc.pop{animation:tcPop .5s cubic-bezier(.2,.9,.3,1)}
-  @keyframes tcPop{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
-  .tf-count{flex:0 0 auto;margin:16px 0 0;text-align:center;font-size:10px;font-weight:800;color:#9CA3AF;font-variant-numeric:tabular-nums}
-  .tf-count b{color:#7C3AED}
-  .tf-read{margin-top:10px;background:#fff;border:1px solid #E5E7EB;border-radius:19px;padding:14px 15px;
-    box-shadow:0 1px 2px rgba(17,24,39,.03),0 8px 20px rgba(17,24,39,.05);animation:lfPane .32s ease both}
-  .tf-read .rh{display:flex;align-items:center;gap:8px}
-  .tf-read .rh .pn{flex:0 0 auto;font-size:8.5px;font-weight:900;color:#fff;border-radius:6px;padding:3px 7px;letter-spacing:0}
-  .tf-read .rh b{font-size:14px;font-weight:900;letter-spacing:-.04em;color:#111827}
-  .tf-read .hsub{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:9.5px;font-weight:800;color:#9CA3AF}
-  .tf-read .kw{display:inline-flex;gap:4px;align-items:center;font-size:9.5px;font-weight:900;border-radius:99px;padding:3px 8px;
-    background:#F5F0FF;color:#6D28D9;margin-left:auto}
-  .tf-read p{margin:8px 0 0;font-size:12.5px;line-height:1.78;color:#374151;font-weight:600;word-break:keep-all}
+  .tf-slot.on{border-color:#DCC48C;background:linear-gradient(160deg,#FFFBF0,#FBF1D8);box-shadow:0 5px 14px rgba(180,140,50,.16)}
+  .tf-slot.on .n{color:#A9801F}
+  .tf-slot.on .v{color:#7A5A12}
+  .tf-slot.done{border-color:#E2D3A8;background:#FDF9EE;box-shadow:none}
+  .tf-slot.done .n{color:#A9801F}
+  .tf-slot.done .v{color:#5B4610}
+
+  .tf-stage{position:relative;flex:0 0 auto;margin:8px -20px 0;padding:6px 0 2px;overflow-x:auto;overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x}
+  .tf-stage::-webkit-scrollbar{display:none}
+  .tf-stage::before{content:"";position:absolute;left:50%;top:52%;width:280px;height:130px;
+    transform:translate(-50%,-50%);pointer-events:none;
+    background:radial-gradient(ellipse,rgba(124,58,237,.16),rgba(124,58,237,0) 72%)}
+  .tf-fan{position:relative;height:206px}
+  .tf-card{position:absolute;top:12px;width:80px;height:133px;border:0;background:none;padding:0;cursor:pointer;
+    -webkit-tap-highlight-color:transparent;transform-origin:50% 86%;
+    transition:transform .36s cubic-bezier(.2,.8,.3,1),opacity .3s;will-change:transform}
+  .tf-card .gl{position:absolute;inset:-9px;border-radius:16px;opacity:0;transition:opacity .45s;pointer-events:none;z-index:1;
+    background:radial-gradient(circle,rgba(253,230,138,.6),rgba(253,230,138,0) 68%)}
+  .tf-card.on .gl{opacity:1}
+  .tf-card .in{position:relative;z-index:2;display:block;width:100%;height:100%;transform-style:preserve-3d;
+    transition:transform .66s cubic-bezier(.34,.7,.2,1)}
+  .tf-card .fa{position:absolute;inset:0;border-radius:8px;overflow:hidden;
+    -webkit-backface-visibility:hidden;backface-visibility:hidden;box-shadow:0 7px 16px rgba(24,10,54,.3)}
+  .tf-card .fa svg{display:block;width:100%;height:100%}
+  .tf-card .front{transform:rotateY(180deg)}
+  .tf-card.on .front{box-shadow:0 0 0 1.2px rgba(253,230,138,.9),0 10px 22px rgba(24,10,54,.42)}
+  .tf-card.flip .in{transform:rotateY(180deg)}
+  .tf-card.flip{cursor:default}
+  .tf-card.dim{opacity:.4}
+  .tf-card.pop{animation:tcPop .55s cubic-bezier(.2,.9,.3,1)}
+  @keyframes tcPop{0%{transform:scale(.92)}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+  .tf-card-sel{outline:none}
+
+  .tf-tools{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:8px;margin:6px 2px 0}
+  .tf-count{font-size:10.5px;font-weight:900;color:#9CA3AF;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .tf-count b{color:#A9801F;font-size:12px}
+  .tf-shuffle{display:inline-flex;align-items:center;gap:5px;border:1px solid #EDE3C8;background:#FFFCF3;
+    border-radius:99px;padding:7px 12px;font-family:inherit;font-size:10px;font-weight:900;color:#8A6516;
+    cursor:pointer;letter-spacing:-.01em;transition:transform .12s}
+  .tf-shuffle:active{transform:scale(.96)}
+
+  .tf-read{margin-top:10px;position:relative;overflow:hidden;border-radius:18px;padding:12px;
+    background:linear-gradient(150deg,#120B2E 0%,#1E1147 62%,#2A1656 100%);
+    border:1px solid rgba(233,196,106,.3);box-shadow:0 12px 26px rgba(24,10,54,.24);
+    animation:lfPane .34s ease both}
+  .tf-read::after{content:"";position:absolute;right:-46px;top:-56px;width:130px;height:130px;border-radius:50%;
+    background:radial-gradient(circle,rgba(233,196,106,.22),rgba(233,196,106,0) 70%);pointer-events:none}
+  .tf-read .rw{display:flex;gap:11px;align-items:flex-start;position:relative;z-index:2}
+  .tf-read .mini{flex:0 0 auto;width:84px;height:140px;border-radius:7px;overflow:hidden;
+    box-shadow:0 8px 18px rgba(0,0,0,.45)}
+  .tf-read .mini svg{display:block;width:100%;height:100%}
+  .tf-read .rt{flex:1 1 auto;min-width:0;padding-top:2px}
+  .tf-read .rh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tf-read .rh .pn{flex:0 0 auto;font-size:8.5px;font-weight:900;color:#241338;border-radius:6px;
+    padding:3px 7px;background:linear-gradient(135deg,#F7E4AE,#E0BC6B);letter-spacing:0}
+  .tf-read .rh b{font-size:14px;font-weight:900;letter-spacing:-.04em;color:#FFF6DF}
+  .tf-read .hsub{margin-top:5px;font-size:8.5px;font-weight:800;color:#A99BD0;letter-spacing:.01em;line-height:1.5}
+  .tf-read .hsub.slot{color:#E9C46A;font-weight:900;margin-top:4px}
+  .tf-read .kws{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+  .tf-read .kws span{font-size:9px;font-weight:900;border-radius:99px;padding:3px 8px;
+    background:rgba(233,196,106,.13);border:1px solid rgba(233,196,106,.32);color:#F4DC9E}
+  .tf-read p{margin:9px 0 0;font-size:12px;line-height:1.76;color:#DED5F4;font-weight:600;word-break:keep-all}
+
   .tf-lucky{margin-top:12px;position:relative;overflow:hidden;border-radius:20px;padding:15px 16px;color:#fff;
-    background:linear-gradient(140deg,#3B0764,#6D28D9 58%,#8B5CF6)}
+    background:linear-gradient(140deg,#120B2E,#3A1B63 58%,#5B2E8E);border:1px solid rgba(233,196,106,.3)}
   .tf-lucky::after{content:"";position:absolute;right:-58px;top:-68px;width:150px;height:150px;border-radius:50%;
-    background:radial-gradient(circle,rgba(253,230,138,.34),rgba(253,230,138,0) 70%)}
-  .tf-lucky .h{position:relative;z-index:2;font-size:9.5px;font-weight:900;color:#DDD6FE;letter-spacing:.01em}
+    background:radial-gradient(circle,rgba(253,230,138,.3),rgba(253,230,138,0) 70%)}
+  .tf-lucky .h{position:relative;z-index:2;font-size:9.5px;font-weight:900;color:#E7D6A8;letter-spacing:.02em}
   .tf-lucky .num{position:relative;z-index:2;font-size:27px;font-weight:900;letter-spacing:-.055em;margin-top:4px;line-height:1.15;
-    display:flex;align-items:baseline;gap:7px}
-  .tf-lucky .num small{font-size:10px;font-weight:700;color:#EDE9FE}
-  .tf-lucky p{position:relative;z-index:2;margin:7px 0 0;font-size:10.5px;line-height:1.7;color:#E4DDFE;font-weight:600;word-break:keep-all}
+    display:flex;align-items:baseline;gap:7px;color:#FFF3D6}
+  .tf-lucky .num small{font-size:10px;font-weight:700;color:#E4D5AE}
+  .tf-lucky p{position:relative;z-index:2;margin:7px 0 0;font-size:10.5px;line-height:1.7;color:#E2D9F6;font-weight:600;word-break:keep-all}
   .tf-acts{display:flex;gap:8px;margin-top:12px}
   .tf-acts button{flex:1 1 0;height:48px;border-radius:15px;border:1px solid #E5E7EB;background:#fff;
     font-size:12.5px;font-weight:800;color:#3C5766;cursor:pointer;font-family:inherit}
-  .tf-acts button.pri{border:0;background:linear-gradient(135deg,#7C3AED,#A78BFA);color:#fff;
-    box-shadow:0 10px 22px rgba(124,58,237,.24)}
+  .tf-acts button.pri{border:0;color:#2A1656;
+    background:linear-gradient(135deg,#F7E4AE,#E0BC6B 60%,#CFA653);box-shadow:0 10px 22px rgba(190,150,60,.26)}
+  .tf-hint{margin:8px 0 0 !important;font-size:9.5px;font-weight:700;color:#9CA3AF;line-height:1.6;text-align:center}
+  .tf-traycap{display:flex;align-items:baseline;justify-content:space-between;margin:14px 2px 0;font-size:10.5px;font-weight:900;color:#3F3A33;letter-spacing:-.02em}
+  .tf-traycap span{font-size:8.5px;font-weight:700;color:#A8A29E}
+  .tf-tray{display:flex;gap:8px;margin-top:8px}
+  .tslot{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:5px}
+  .tslot .tbox{position:relative;border-radius:9px;overflow:hidden;aspect-ratio:120/200;
+    background:linear-gradient(160deg,#FDFBF5,#F1ECE0);border:1px dashed #D8CDB2}
+  .tslot .tbox svg{display:block;width:100%;height:100%}
+  .tslot .ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+    color:#B0A48B;font-size:8.5px;font-weight:900;letter-spacing:-.01em}
+  .tslot .ph b{font-family:Georgia, Times New Roman, serif;font-size:24px;font-weight:700;color:#E0D5BC;line-height:1}
+  .tslot.filled .tbox{border:1px solid rgba(213,169,79,.8);box-shadow:0 10px 22px rgba(46,30,8,.24)}
+  .tslot.filled.on .tbox{animation:tsPop .55s cubic-bezier(.2,.9,.3,1)}
+  @keyframes tsPop{0%{transform:translateY(6px) rotateY(46deg) scale(.94);opacity:.35}100%{transform:none;opacity:1}}
+  .tslot .tcap{text-align:center;font-size:8px;font-weight:900;color:#A8A29E;letter-spacing:-.02em;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tslot.filled .tcap{color:#8A6516}
 
   /* ---- saju ---- */
   .sj-cap{display:flex;align-items:center;justify-content:space-between;margin:14px 2px 0;font-size:10.5px;font-weight:900;color:#374151;letter-spacing:-.01em}
@@ -1617,7 +1677,7 @@
       </span>
       <span class="lt">
         <span class="t">오늘의 공부 운세</span>
-        <span class="ls" id="luckMini">타로 3장 · 사주로 보는 오늘의 운세</span>
+        <span class="ls" id="luckMini">정통 타로 78장 · 사주로 보는 오늘의 운세</span>
       </span>
       <span class="lg" aria-hidden="true">›</span>
     </button>
@@ -1845,6 +1905,57 @@
   </div>
 </div>
 
+<!-- 타로 카드 공용 골드·수트 그라디언트 (78장 풀덱) -->
+<svg id="taroDefs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
+  <defs>
+    <linearGradient id="tg-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FEF8E2"/><stop offset=".34" stop-color="#EFD494"/>
+      <stop offset=".62" stop-color="#D3A64B"/><stop offset="1" stop-color="#A5761D"/>
+    </linearGradient>
+    <linearGradient id="tg-gold2" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="190">
+      <stop offset="0" stop-color="#FDF6DC"/><stop offset=".34" stop-color="#EFD494"/>
+      <stop offset=".62" stop-color="#D3A64B"/><stop offset="1" stop-color="#A5761D"/>
+    </linearGradient>
+    <linearGradient id="tg-back" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#090519"/><stop offset=".5" stop-color="#1B0D3D"/><stop offset="1" stop-color="#371B63"/>
+    </linearGradient>
+    <linearGradient id="tg-sheen" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".2"/>
+      <stop offset=".42" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="tg-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#F5D993" stop-opacity=".55"/>
+      <stop offset=".5" stop-color="#E9C46A" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#E9C46A" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tg-major" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#120A2E"/><stop offset=".55" stop-color="#2B1558"/><stop offset="1" stop-color="#4B2A83"/>
+    </linearGradient>
+    <linearGradient id="tg-wands" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2A0A06"/><stop offset=".55" stop-color="#6B2410"/><stop offset="1" stop-color="#A64A17"/>
+    </linearGradient>
+    <linearGradient id="tg-cups" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#031C27"/><stop offset=".55" stop-color="#0A4453"/><stop offset="1" stop-color="#0F7284"/>
+    </linearGradient>
+    <linearGradient id="tg-swords" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#080F24"/><stop offset=".55" stop-color="#1D3055"/><stop offset="1" stop-color="#34538F"/>
+    </linearGradient>
+    <linearGradient id="tg-pents" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#061C12"/><stop offset=".55" stop-color="#134A31"/><stop offset="1" stop-color="#23734B"/>
+    </linearGradient>
+    <mask id="tg-moon" maskUnits="userSpaceOnUse" x="-40" y="-40" width="80" height="80">
+      <rect x="-40" y="-40" width="80" height="80" fill="#000"/>
+      <circle cx="0" cy="0" r="14" fill="#fff"/>
+      <circle cx="7.4" cy="-2.4" r="12.6" fill="#000"/>
+    </mask>
+    <linearGradient id="tg-vig" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#000000" stop-opacity=".22"/>
+      <stop offset=".4" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity=".3"/>
+    </linearGradient>
+  </defs>
+</svg>
+
 <!-- ============ 오늘의 공부 운세 · 풀스크린 (타로 3장 · 사주) ============ -->
 <div id="lkFull" aria-hidden="true" role="dialog" aria-label="오늘의 공부 운세">
   <div class="lf-top">
@@ -1891,7 +2002,8 @@
             </g>
           </svg>
         </div>
-        <p class="lf-sub">타로 3장으로 오늘의 흐름을 읽거나,<br>내 사주로 딱 맞는 집중 시간을 찾아보세요.</p>
+        <p class="lf-sub">정통 타로 78장으로 오늘의 흐름을 읽거나,<br>내 사주로 딱 맞는 집중 시간을 찾아보세요.</p>
+        <p class="lf-adnote"><i>▸</i>짧은 광고가 재생돼요</p>
         <div class="lf-modes">
           <button type="button" class="lf-mode tarot" data-mode="tarot">
             <span class="mi" aria-hidden="true">🃏</span>
@@ -1906,18 +2018,30 @@
         </div>
         <button type="button" class="lf-rand" id="lfRandom">🎲 고르기 어렵다면 — 랜덤으로 추천받기</button>
         <p class="lf-note">재미로 보는 오늘의 기운이에요. 결과보다 한 문제 더 푸는 하루가 합격을 만듭니다.</p>
+        <div class="lf-ad" role="complementary" aria-label="광고 영역">
+          <span class="ad-tag">AD</span>
+          <span class="ad-txt"><b>추천 학습 · 스폰서 영역</b><i>손해보험 설계사 기출 · 최신 개정판</i></span>
+          <span class="ad-more" aria-hidden="true">›</span>
+        </div>
       </div>
     </div>
 
-    <!-- 타로 3장 -->
+    <!-- 타로 3장 · 정통 78장 풀덱 -->
     <div class="lf-pane" id="lfTarot">
       <div class="tf-head">
         <b>오늘의 타로 3장</b>
-        <p>마음이 끌리는 카드를 한 장씩 뒤집어 주세요</p>
+        <p>정통 78장을 섞어 펼쳤어요. 마음이 끌리는 카드를 한 장씩 뒤집어 주세요</p>
+        <span class="tf-deckchip"><i>✦</i>78장 풀덱 · 메이저 22 + 마이너 56</span>
       </div>
       <div class="tf-slots" id="tfSlots"></div>
-      <div class="tf-arc" id="tfArc"></div>
-      <div class="tf-count"><b id="tfDone">0</b> / 3장 선택</div>
+      <div class="tf-stage" id="tfStage"><div class="tf-fan" id="tfArc"></div></div>
+      <div class="tf-tools">
+        <div class="tf-count"><b id="tfDone">0</b> / 3장 선택</div>
+        <button type="button" class="tf-shuffle" id="tfShuffle">↻ 다시 섞기</button>
+      </div>
+      <div class="tf-traycap">내가 뽑은 카드<span>누르면 여기에</span></div>
+      <div class="tf-tray" id="tfTray"></div>
+      <p class="lf-note tf-hint" id="tfHint">좌우로 넘기면 78장 중 22장이 펼쳐져 있어요</p>
       <div id="tfOut"></div>
     </div>
 
@@ -2267,7 +2391,7 @@
     $("oxCard").onclick = function(){ openDrill("ox"); };
     $("blankCard").onclick = function(){ openDrill("blank"); };
     $("luckCard").onclick = function(){ lfOpen(); };
-    $("luckMini").textContent = "타로 3장 · 사주로 보는 오늘의 운세";
+    $("luckMini").textContent = "정통 타로 78장 · 사주로 보는 오늘의 운세";
 
     /* 파트별 공략 */
     var ps = subjStats(), ph = "";
@@ -3512,53 +3636,360 @@
   var SLOT_NAMES = ["오전 집중운", "오후 돌파운", "합격 조언"];
   var SLOT_FULL = ["1장 · 오전 집중운", "2장 · 오후 돌파운", "3장 · 오늘의 합격 조언"];
   var SLOT_CLR = ["#0EA5E9", "#F59E0B", "#7C3AED"];
-  var TAROT = [
-    {id: 1, nm: "별", kw: "방향", c1: "#6D28D9", c2: "#8B5CF6",
-      sym: '<path d="M12 3.4l2.3 5.2 5.7.6-4.3 3.9 1.2 5.6L12 15.9 7.1 18.7l1.2-5.6L4 9.2l5.7-.6z"/>',
-      m: "오전에는 머릿속이 밝아지는 별의 기운이 들어옵니다. 어제까지 흐릿했던 조항 하나가 갑자기 '아, 이거구나' 하고 잡히는 순간이 옵니다. 첫 30분만 휴대폰을 뒤집어 두고 가장 어려운 파트부터 펼쳐 보세요.",
-      a: "오후에는 별이 길을 가리키는 카드입니다. 틀린 문제를 다시 볼 때 왜 틀렸는지 이유가 보이고, 그 이유를 한 줄로 적어 두면 그게 오늘의 진짜 실력이 됩니다. 새 회차를 여는 것보다 오답 한 장을 정리하는 쪽이 오늘은 이깁니다.",
-      d: "별은 '멀리 보라'는 카드입니다. 지금 문항 하나가 아니라 시험장에서 60점을 넘기는 그림을 그려 보세요. 오늘 외운 숫자 하나가 그 그림의 점 하나를 채웁니다."},
-    {id: 2, nm: "달", kw: "감각", c1: "#1E1B4B", c2: "#4338CA",
-      sym: '<path d="M15.6 3.9a8.2 8.2 0 1 0 4.6 13.9A9.1 9.1 0 0 1 15.6 3.9z"/>',
-      m: "달의 기운은 논리보다 감각이 먼저 깨어나는 오전입니다. 소리 내어 읽으면 평소 안 외워지던 청약철회·소멸시효 숫자가 입에 붙습니다. 해설을 눈으로만 보지 말고 한 번 읽어 보세요.",
-      a: "오후에는 달이 기분의 파도를 만듭니다. 틀린 개수가 눈에 들어와 마음이 급해질 수 있지만, 그건 오늘만의 파도입니다. 20문항씩 끊어서 '여기까지'를 정해 두면 흔들리지 않습니다.",
-      d: "달은 '보이지 않는 것을 믿으라'는 카드입니다. 지금 안 늘어난 것처럼 보여도 머릿속에는 쌓이고 있습니다. 오늘은 결과를 세지 말고 앉아 있는 시간을 세어 보세요."},
-    {id: 3, nm: "태양", kw: "확신", c1: "#F59E0B", c2: "#F97316",
-      sym: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.3M12 19.1v2.3M2.6 12h2.3M19.1 12h2.3M5.4 5.4L7 7M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/>',
-      m: "태양이 뜨는 오전, 컨디션이 시험장 기준으로 가장 좋습니다. 실전 모드 한 회차를 오전에 배치하면 지금의 진짜 위치가 숫자로 나옵니다. 무섭더라도 한 번 재 보세요.",
-      a: "오후에는 태양이 '해 본 것'을 확실하게 만들어 줍니다. 오늘 푼 문제 중 두 개만 골라 남에게 설명하듯 말해 보세요. 설명이 되는 문제는 시험장에서도 틀리지 않습니다.",
-      d: "태양은 '이미 가진 것'을 보여 주는 카드입니다. 합격은 새로운 무언가를 더하는 게 아니라 아는 것을 놓치지 않는 싸움입니다. 오늘은 놓치지 않는 연습을 하세요."},
-    {id: 4, nm: "열쇠", kw: "해결", c1: "#B45309", c2: "#F59E0B",
-      sym: '<circle cx="7.9" cy="7.9" r="3.4"/><path d="M10.3 10.3L20 20M17.2 17.2l2-2M14.6 14.6l2-2"/>',
-      m: "열쇠의 오전은 막힌 곳이 풀리는 시간입니다. 유독 안 외워지던 표 하나를 골라 직접 다시 그려 보세요. 열쇠는 외우는 게 아니라 여는 것이라는 걸 알게 됩니다.",
-      a: "오후에는 '요령'이 빛을 발합니다. 32문항×3점 + 18번 4점처럼 배점 구조를 이용하면 어디에 시간을 써야 하는지가 보입니다. 계산 문제는 90초를 넘기면 표시하고 넘어가세요.",
-      d: "열쇠는 '작은 하나가 전부를 연다'는 카드입니다. 오늘 딱 하나, 자주 나오는 숫자 하나를 완벽하게 외우면 그게 열쇠가 됩니다."},
-    {id: 5, nm: "등불", kw: "꾸준함", c1: "#DB2777", c2: "#F43F5E",
-      sym: '<path d="M9 3.6h6"/><path d="M8 6.4h8l1 9a3 3 0 0 1-3 3.2H10a3 3 0 0 1-3-3.2z"/><path d="M12 10v4.6"/>',
-      m: "등불은 어둠을 밝히지만 좁게 비춥니다. 오전에는 욕심내지 말고 한 과목만 잡으세요. 손해보험 1~20번처럼 범위를 좁히면 집중이 훨씬 오래갑니다.",
-      a: "오후에는 등불이 옆자리를 밝히는 시간입니다. 혼자 끙끙대던 부분을 해설 영상이나 커뮤니티에 물어보면 의외로 쉽게 풀립니다. 물어보는 것도 공부입니다.",
-      d: "등불은 '오늘 하루를 버티게 하는 작은 빛'입니다. 거창한 계획 대신 30분 하나를 지키세요. 그 30분이 내일의 나를 만듭니다."},
-    {id: 6, nm: "날개", kw: "도약", c1: "#0284C7", c2: "#0EA5E9",
-      sym: '<path d="M20 4.5c-7.6 0-13 4-15.5 12.5 4.4-1.2 7.6-3.2 10-6.2"/><path d="M9.6 12.9L8 20"/>',
-      m: "날개의 오전은 속도가 붙는 시간입니다. 이미 아는 문제를 빠르게 훑으며 감을 올리고, 모르는 문제는 과감히 표시하고 지나가세요. 리듬이 먼저입니다.",
-      a: "오후에는 날개가 '한 번에 뛰어오르는' 카드입니다. 평소 미뤄 둔 회차 하나를 통째로 풀어 보세요. 끝까지 앉아 있는 경험이 실전에서 그대로 힘이 됩니다.",
-      d: "날개는 '가벼워지라'는 카드입니다. 오답노트에 너무 많은 걸 적으면 무거워집니다. 오늘은 틀린 이유를 한 줄로만 적어 두세요."},
-    {id: 7, nm: "산", kw: "기초", c1: "#047857", c2: "#059669",
-      sym: '<path d="M3 19l5.5-8.6L13 16.2l2.6-3.7L21 19z"/><path d="M7.6 8.4l1.9 2.3"/>',
-      m: "산의 오전은 느리지만 단단합니다. 법규 조항처럼 외울 게 많은 파트를 지금 시작하세요. 오전에 외운 것은 하루가 지나도 잘 남습니다.",
-      a: "오후에는 산이 '한 걸음씩'을 말합니다. 50문항이 부담스러우면 10문항씩 다섯 번으로 나눠 보세요. 같은 회차도 훨씬 가볍게 끝납니다.",
-      d: "산은 '정상은 한 번에 오지 않는다'는 카드입니다. 오늘 못 끝내도 괜찮습니다. 내일 같은 자리에서 다시 시작하면 됩니다."},
-    {id: 8, nm: "물결", kw: "유연함", c1: "#0E7490", c2: "#06B6D4",
-      sym: '<path d="M3 8.2c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.2-2.2 4.8-2"/><path d="M3 13.4c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.2-2.2 4.8-2"/><path d="M3 18.6c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.2-2.2 4.8-2"/>',
-      m: "물결의 오전은 생각이 유연해집니다. 하나의 개념을 여러 문제에 적용해 보는 데 좋은 시간입니다. 대위·비례보상처럼 계산이 얽힌 파트를 묶어서 보세요.",
-      a: "오후에는 물결이 '밀물'을 만듭니다. 집중이 잘 되는 시간대를 확인해 그때 가장 어려운 문제를 배치하세요. 흐름을 거스르지 않는 게 오늘의 요령입니다.",
-      d: "물결은 '흐르게 두라'는 카드입니다. 막힌 문제는 5분 뒤 다시 보면 풀립니다. 붙잡고 씨름하지 말고 잠깐 흘려보내세요."},
-    {id: 9, nm: "새싹", kw: "시작", c1: "#15803D", c2: "#22C55E",
-      sym: '<path d="M12 21v-7.2"/><path d="M12 13.8C12 9.9 8.6 7.2 5.2 7.2c0 4 3.2 6.6 6.8 6.6z"/><path d="M12 13.8c0-3.9 3.4-6.6 6.8-6.6 0 4-3.2 6.6-6.8 6.6z"/>',
-      m: "새싹의 오전은 시작하기 좋은 시간입니다. 어제 못 한 회차, 미뤄 둔 첫 문제를 지금 여세요. 시작만 하면 절반은 끝난 셈입니다.",
-      a: "오후에는 새싹이 '쌓임'을 보여 줍니다. 오늘 외운 숫자 세 개를 소리 내어 세어 보세요. 작은 것들이 쌓여 60점을 넘깁니다.",
-      d: "새싹은 '아직 자라는 중'이라는 카드입니다. 지금 점수가 낮아도 방향이 맞으면 됩니다. 오늘은 방향만 확인하고 한 걸음 더 가세요."}
-  ];
+/* 정통 타로 78장 — 메이저 아르카나 22장
+   sym: 60x60 좌표계 골드 라인 일러스트. m=오전 집중운 / a=오후 돌파운 / d=오늘의 합격 조언 */
+var MAJOR78 = [
+{id:0, arc:"major", no:"0", en:"The Fool", ko:"바보", kw:["새출발","가능성"],
+ sym:'<circle cx="30" cy="18" r="4"/><path d="M30 22v12M30 34l-6 10M30 34l5 9M24 27l12-4"/><path d="M9 50h13"/><circle cx="47" cy="14" r="2.6"/><path d="M37 21l8-3"/>',
+ m:"바보는 아직 아무것도 모르는 대신 아무것도 두려워하지 않는 카드입니다. 오늘 오전은 어제 못 푼 회차 앞에서 망설이지 말고 일단 열어 보세요. 첫 페이지를 펼치는 순간 이미 절반은 시작된 것입니다.",
+ a:"오후에는 바보의 발이 절벽 끝에 서 있습니다. 틀려도 된다는 마음으로 실전 회차 한 세트를 끝까지 풀어 보세요. 점수는 그다음에 보면 됩니다.",
+ d:"합격은 준비가 완벽해진 뒤에 오는 게 아니라, 지금의 나로 한 걸음을 내딛는 데서 시작됩니다. 오늘 한 문제라도 더 푸는 사람이 결국 바보가 아닙니다."},
+{id:1, arc:"major", no:"I", en:"The Magician", ko:"마법사", kw:["실행력","도구"],
+ sym:'<path d="M20 16c0-4.6 7.5-4.6 10 0s10 4.6 10 0c0-4.6-7.5-4.6-10 0s-10 4.6-10 0z"/><path d="M30 23v20"/><path d="M30 28l2 3.6 3.6 2-3.6 2L30 39l-2-3.4-3.6-2 3.6-2z"/><path d="M17 47h26M21 43h18"/>',
+ m:"마법사의 오전은 손에 쥔 것이 가장 많아지는 시간입니다. 교재·오답노트·기출 앱 중 하나만 골라 쓰세요. 도구를 늘리는 것이 아니라 도구를 쓰는 날입니다.",
+ a:"오후에는 마법사가 도구를 다 써 보는 시간입니다. 외운 개념 하나를 서로 다른 문제 세 개에 적용해 보세요. 그때 개념이 진짜 내 것이 됩니다.",
+ d:"마법사의 책상 위에는 이미 모든 도구가 놓여 있습니다. 오늘 필요한 것은 새 교재가 아니라 지금 가진 것 하나를 제대로 쓰는 일입니다."},
+{id:2, arc:"major", no:"II", en:"The High Priestess", ko:"여사제", kw:["직관","집중"],
+ sym:'<path d="M14 20v26M46 20v26M10 20h8M42 20h8"/><g transform="translate(30,32) scale(.62)"><circle r="14" fill="url(#tg-gold)" mask="url(#tg-moon)"/></g><path d="M13 50h34M24 46h12"/>',
+ m:"여사제는 조용한 곳에서 힘을 내는 카드입니다. 오늘 오전은 누군가와 함께 공부하기보다 혼자 조용히 앉아 해설을 읽어 보세요. 소리가 사라진 자리에서 이해가 깊어집니다.",
+ a:"오후에는 여사제가 '왜 그런지'를 캐묻습니다. 답만 외우지 말고 그 조항이 왜 생겼는지 한 번 따져 보세요. 이유를 안 순간 기억이 오래갑니다.",
+ d:"여사제의 두루마리에는 정답이 반쯤 가려져 있습니다. 오늘은 남의 요약보다 내가 직접 읽은 원문 한 줄을 믿으세요."},
+{id:3, arc:"major", no:"III", en:"The Empress", ko:"여황제", kw:["풍요","돌봄"],
+ sym:'<path d="M20 23l3-9 7 6 7-6 3 9z"/><path d="M19 23h22"/><path d="M30 47c-6.5-4.4-10-8.6-10-13a5.4 5.4 0 0 1 10-2.6A5.4 5.4 0 0 1 40 34c0 4.4-3.5 8.6-10 13z"/>',
+ m:"여황제의 오전은 몸과 마음이 잘 자라는 시간입니다. 물 한 잔을 두고 천천히 시작하세요. 배고픈 채로 외우면 아무것도 남지 않습니다.",
+ a:"오후에는 여황제가 쌓아 둔 것을 돌아보게 합니다. 오늘 외운 것을 내 말로 다시 써 보세요. 정리 한 장이 교재 열 장을 대신합니다.",
+ d:"여황제는 수확을 서두르지 않습니다. 오늘 심은 씨앗이 안 보여도 물을 주는 일이 공부입니다. 조급함을 내려놓으세요."},
+{id:4, arc:"major", no:"IV", en:"The Emperor", ko:"황제", kw:["질서","통제"],
+ sym:'<path d="M20 18v32M40 18v32M14 18h32"/><path d="M20 28h20M20 38h20"/><path d="M24 50v-6M36 50v-6"/><path d="M20 18c-4-1-5-5-2-7M40 18c4-1 5-5 2-7"/>',
+ m:"황제의 오전은 규칙을 세우는 시간입니다. 몇 시부터 몇 분 동안 무엇을 할지 종이에 적고 시작하세요. 계획 없는 공부는 오늘 특히 힘을 잃습니다.",
+ a:"오후에는 황제가 흐트러진 것을 바로잡습니다. 시간을 넘긴 문제는 표시하고 넘어가는 규칙을 오늘부터 지키세요. 시험장은 그 규칙으로 움직입니다.",
+ d:"황제는 감정이 아니라 규칙으로 이깁니다. 오늘 지킬 규칙 하나만 정하세요. 그 하나가 무너지지 않으면 하루가 무너지지 않습니다."},
+{id:5, arc:"major", no:"V", en:"The Hierophant", ko:"교황", kw:["체계","기준"],
+ sym:'<path d="M30 14v34M22 22h16M25 29h10M26 38h8"/><circle cx="20" cy="46" r="3"/><path d="M23 46h9M30 46v3M38 43a4 4 0 1 0 0 8 4 4 0 0 0 0-8"/>',
+ m:"교황의 오전은 정해진 순서를 따르는 것이 힘입니다. 교재 목차 순서대로 훑으세요. 건너뛰면 뒤에서 다시 막힙니다.",
+ a:"오후에는 교황이 기준을 세워 줍니다. '이 정도면 아는 것'의 선을 정하고 그 선을 넘은 것만 다시 보세요. 완벽이 아니라 기준입니다.",
+ d:"교황은 혼자만의 해석보다 검증된 교재를 믿으라고 말합니다. 오늘은 출제 기준에 적힌 문장을 그대로 외우세요."},
+{id:6, arc:"major", no:"VI", en:"The Lovers", ko:"연인", kw:["선택","집중"],
+ sym:'<circle cx="24" cy="35" r="8"/><circle cx="36" cy="35" r="8"/><circle cx="30" cy="15" r="3.6"/><path d="M30 8v-3M23 11l-2-2M37 11l2-2"/>',
+ m:"연인의 오전은 선택의 시간입니다. 두 과목을 동시에 잡으면 둘 다 놓칩니다. 오늘 하나만 고르고 나머지는 내일로 미루세요.",
+ a:"오후에는 연인이 마음이 흔들리는 순간을 보여 줍니다. 다른 사람의 진도와 비교하지 마세요. 내 속도로 한 회차를 끝내는 것이 이깁니다.",
+ d:"연인은 '고른 것에 책임지라'는 카드입니다. 오늘 고른 과목을 끝까지 붙드세요. 미련이 남아도 내일 다시 만나면 됩니다."},
+{id:7, arc:"major", no:"VII", en:"The Chariot", ko:"전차", kw:["전진","의지"],
+ sym:'<circle cx="30" cy="36" r="10"/><circle cx="30" cy="36" r="3"/><path d="M30 26v20M20 36h20"/><path d="M22 18h16M30 18v-6"/><path d="M16 24l-4 4M44 24l4 4"/>',
+ m:"전차의 오전은 속도가 붙는 시간입니다. 쉬운 문제로 몸을 풀고 바로 어려운 파트로 들어가세요. 워밍업이 길면 하루가 짧아집니다.",
+ a:"오후에는 전차가 멈추지 않는 힘을 줍니다. 미뤄 둔 회차 하나를 통째로 끝내 보세요. 끝까지 간 경험이 실전에서 그대로 쓰입니다.",
+ d:"전차는 두 마리 짐승을 한 방향으로 묶어야 갑니다. 마음과 몸이 다른 곳을 보면 오늘은 10분만이라도 같이 앉히세요."},
+{id:8, arc:"major", no:"VIII", en:"Strength", ko:"힘", kw:["인내","용기"],
+ sym:'<path d="M20 16c0-4.6 7.5-4.6 10 0s10 4.6 10 0c0-4.6-7.5-4.6-10 0s-10 4.6-10 0z"/><circle cx="30" cy="38" r="10"/><path d="M30 30v16M24 34h12M24 42h12"/>',
+ m:"힘의 오전은 조용히 버티는 힘입니다. 잘 안 외워지는 파트를 오늘 아침에 붙드세요. 소리 내어 읽으면 생각보다 오래 남습니다.",
+ a:"오후에는 힘이 '부드럽게 다루기'를 말합니다. 짜증이 올라올 때 5분만 자리를 떠나세요. 돌아오면 같은 문제가 다르게 보입니다.",
+ d:"진짜 힘은 한 번에 많이 하는 게 아니라 안 하는 날에도 한 문제를 푸는 것입니다. 오늘 딱 한 문제만 더 푸세요."},
+{id:9, arc:"major", no:"IX", en:"The Hermit", ko:"은둔자", kw:["성찰","몰입"],
+ sym:'<path d="M23 14h14M24 14v5M36 14v5"/><path d="M22 19h16l-1.5 15h-13z"/><path d="M20 34h20"/><path d="M30 24l1.8 3.2 3.2 1.8-3.2 1.8L30 34l-1.8-3.2-3.2-1.8 3.2-1.8z"/><path d="M18 50l7-8M42 50l-7-8"/>',
+ m:"은둔자의 오전은 혼자만의 시간이 약이 됩니다. 알림을 끄고 50분만 온전히 앉아 보세요. 그 50분이 하루 전체를 바꿉니다.",
+ a:"오후에는 은둔자가 안쪽을 비춥니다. 틀린 문제를 남에게 설명하듯 혼잣말로 풀어 보세요. 설명이 막히는 곳이 진짜 약점입니다.",
+ d:"은둔자는 남의 소리가 아니라 내 안의 등불을 보라고 합니다. 오늘은 남의 후기 대신 내 오답노트를 펼치세요."},
+{id:10, arc:"major", no:"X", en:"Wheel of Fortune", ko:"운명의 수레바퀴", kw:["전환","순환"],
+ sym:'<circle cx="30" cy="32" r="15"/><circle cx="30" cy="32" r="4.5"/><path d="M30 17v30M15 32h30M20 22l20 20M40 22L20 42"/>',
+ m:"수레바퀴의 오전은 흐름이 바뀌는 시간입니다. 안 풀리던 파트를 오늘 다시 잡으면 의외로 술술 풀립니다. 어제의 막힘이 오늘의 막힘이 아닙니다.",
+ a:"오후에는 수레바퀴가 한 바퀴 돌아갑니다. 점수가 오르내려도 오늘 하루로 판단하지 마세요. 회차를 넘길수록 바퀴는 위로 갑니다.",
+ d:"수레바퀴는 '지금의 자리가 영원하지 않다'고 말합니다. 못 푼 문제도, 잘 푼 문제도 지나갑니다. 오늘 한 칸만 더 돌리세요."},
+{id:11, arc:"major", no:"XI", en:"Justice", ko:"정의", kw:["균형","판단"],
+ sym:'<path d="M30 12v32M21 44h18"/><path d="M14 24h32"/><path d="M14 24l-4.5 9h9zM46 24l-4.5 9h9z"/><path d="M30 12l7 4"/>',
+ m:"정의의 오전은 정확함이 무기입니다. 숫자와 기간이 나오는 문제를 오늘 아침에 몰아 보세요. 대충 넘긴 숫자가 시험장에서 발목을 잡습니다.",
+ a:"오후에는 정의가 저울을 듭니다. 확실한 것과 애매한 것을 나눠서 표시하세요. 애매한 것은 다시 보면 됩니다.",
+ d:"정의는 감정과 사실을 분리하라고 합니다. 틀린 개수에 속상해하지 말고 왜 틀렸는지만 보세요. 그게 유일한 판단입니다."},
+{id:12, arc:"major", no:"XII", en:"The Hanged Man", ko:"매달린 사람", kw:["전환","멈춤"],
+ sym:'<path d="M12 14h36M30 14v9"/><path d="M30 23c-6.5 0-10 5.4-10 11h20c0-5.6-3.5-11-10-11z"/><path d="M30 45v7M24 52h12"/>',
+ m:"매달린 사람의 오전은 일부러 멈추는 시간입니다. 책을 덮고 10분만 아무것도 하지 마세요. 멈춘 자리에서 개념이 다시 정리됩니다.",
+ a:"오후에는 매달린 사람이 시선을 뒤집습니다. 안 외워지는 것을 '왜 안 외워질까'로 바꿔 보세요. 질문이 바뀌면 답도 바뀝니다.",
+ d:"매달린 사람은 손해처럼 보이는 시간이 사실은 쌓이는 시간이라고 말합니다. 오늘 늦어도 괜찮습니다. 방향이 맞으면 됩니다."},
+{id:13, arc:"major", no:"XIII", en:"Death", ko:"죽음", kw:["전환","끝과 시작"],
+ sym:'<path d="M14 48C21 30 31 16 47 9"/><path d="M47 9c-9-3-17 5-17 5"/><path d="M12 34a9 9 0 0 0 18 0"/><circle cx="42" cy="30" r="3"/>',
+ m:"죽음의 오전은 낡은 방식을 버리는 시간입니다. 효과 없던 공부법을 오늘 하나 내려놓으세요. 비우면 새 방법이 들어옵니다.",
+ a:"오후에는 죽음이 끝을 알립니다. 미련이 남은 회차 하나를 오늘 마무리하세요. 끝내야 다음이 시작됩니다.",
+ d:"죽음은 무섭게 오지 않습니다. 어제의 나를 지우고 오늘 다시 시작하는 것뿐입니다. 그게 합격으로 가는 가장 빠른 길입니다."},
+{id:14, arc:"major", no:"XIV", en:"Temperance", ko:"절제", kw:["조율","균형"],
+ sym:'<path d="M16 22h10l-1.4 8h-7.2z"/><path d="M21 30v4M17 34h8"/><path d="M27 30c3.5 5 9 5 12 0"/><path d="M34 22h10l-1.4-8h-7.2z"/><path d="M24 40l-8 7M36 22l8-7"/>',
+ m:"절제의 오전은 리듬이 핵심입니다. 40분 공부에 5분 휴식을 오늘 한 번 지켜 보세요. 속도보다 지속이 이깁니다.",
+ a:"오후에는 절제가 섞는 법을 가르칩니다. 어려운 문제와 쉬운 문제를 섞어 푸세요. 한 종류만 파면 집중이 금세 꺼집니다.",
+ d:"절제는 과하지 않게, 모자라지 않게입니다. 오늘 계획을 반만 남겨 두세요. 내일의 내가 이어 가야 합니다."},
+{id:15, arc:"major", no:"XV", en:"The Devil", ko:"악마", kw:["집착","유혹"],
+ sym:'<path d="M24 20c-4-3-7-2-8 1M36 20c4-3 7-2 8 1"/><path d="M30 22a12 12 0 0 1 11 16l-11 7-11-7a12 12 0 0 1 11-16z"/><path d="M30 28l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>',
+ m:"악마의 오전은 유혹이 가까이 있는 시간입니다. 휴대폰을 손이 닿지 않는 곳에 두세요. 의지가 아니라 거리로 이기는 것입니다.",
+ a:"오후에는 악마가 '한 번만 더'를 속삭입니다. 짧은 영상 하나가 한 시간을 가져갑니다. 타이머를 켜고 그 전에는 손대지 마세요.",
+ d:"악마의 사슬은 사실 느슨합니다. 오늘 한 시간만 스스로 묶어 두면 풀 수 있다는 걸 알게 됩니다."},
+{id:16, arc:"major", no:"XVI", en:"The Tower", ko:"탑", kw:["붕괴","각성"],
+ sym:'<path d="M19 50V25l11-9 11 9v25z"/><path d="M26 50V37h8v13"/><path d="M42 8l-7 12 7-2-5 10"/>',
+ m:"탑의 오전은 흔들림이 오는 시간입니다. 계획이 무너져도 당황하지 마세요. 무너진 자리에서 진짜 필요한 것이 보입니다.",
+ a:"오후에는 탑이 '아는 줄 알았는데 아니었다'를 알려 줍니다. 틀린 문제를 창피해하지 마세요. 그게 오늘의 가장 큰 수확입니다.",
+ d:"탑은 무너지는 게 아니라 다시 세우는 카드입니다. 오늘 무너진 계획은 오늘 안에 작게라도 다시 세우면 됩니다."},
+{id:17, arc:"major", no:"XVII", en:"The Star", ko:"별", kw:["희망","회복"],
+ sym:'<path d="M30 12l3.2 10 10 3.2-10 3.2L30 42l-3.2-10-10-3.2 10-3.2z"/><path d="M15 40l1.6 4.4 4.4 1.6-4.4 1.6L15 52l-1.6-4.4L9 46l4.4-1.6z"/><circle cx="46" cy="42" r="2.4"/>',
+ m:"별의 오전은 머리가 맑아지는 시간입니다. 어제 흐릿했던 조항 하나가 오늘 잡힙니다. 첫 30분을 가장 어려운 파트에 쓰세요.",
+ a:"오후에는 별이 방향을 비춥니다. 왜 틀렸는지 한 줄로 적어 보세요. 그 한 줄이 오늘의 진짜 실력입니다.",
+ d:"별은 멀리 보라고 합니다. 문항 하나가 아니라 시험장에서 합격하는 그림을 그려 보세요. 오늘 외운 숫자 하나가 그 점 하나입니다."},
+{id:18, arc:"major", no:"XVIII", en:"The Moon", ko:"달", kw:["직감","불안"],
+ sym:'<g transform="translate(32,30) scale(.95)"><circle r="14" fill="url(#tg-gold)" mask="url(#tg-moon)"/></g><path d="M16 16l1.4 3.6 3.6 1.4-3.6 1.4L16 26l-1.4-3.6L11 21l3.6-1.4z"/><path d="M45 42l1.2 3.2 3.2 1.2-3.2 1.2L45 51l-1.2-3.2L41 46.4l3.2-1.2z"/><path d="M14 40l1 2.6 2.6 1-2.6 1L14 47l-1-2.4-2.6-1 2.6-1z"/>',
+ m:"달의 오전은 논리보다 감각이 먼저 깨어납니다. 소리 내어 읽으면 안 외워지던 숫자가 입에 붙습니다. 해설을 눈으로만 보지 마세요.",
+ a:"오후에는 달이 기분의 파도를 만듭니다. 틀린 개수에 마음이 급해져도 그건 오늘만의 파도입니다. 20문항씩 끊어서 끝내세요.",
+ d:"달은 보이지 않는 것을 믿으라고 합니다. 안 늘어난 것 같아도 머릿속에는 쌓이고 있습니다. 오늘은 시간을 세세요."},
+{id:19, arc:"major", no:"XIX", en:"The Sun", ko:"태양", kw:["확신","성취"],
+ sym:'<circle cx="30" cy="32" r="9"/><path d="M30 14v5M30 45v5M12 32h5M43 32h5M18 20l4 4M42 20l-4 4M18 44l4-4M42 44l-4-4"/>',
+ m:"태양이 뜨는 오전, 컨디션이 가장 좋습니다. 실전 회차를 오전에 배치해 지금의 진짜 위치를 확인하세요. 무섭더라도 한 번 재 보세요.",
+ a:"오후에는 태양이 해 본 것을 확실하게 만듭니다. 오늘 푼 문제 두 개를 남에게 설명하듯 말해 보세요. 설명되면 틀리지 않습니다.",
+ d:"태양은 이미 가진 것을 보여 줍니다. 합격은 더하는 싸움이 아니라 놓치지 않는 싸움입니다. 오늘 놓치지 않는 연습을 하세요."},
+{id:20, arc:"major", no:"XX", en:"Judgement", ko:"심판", kw:["부활","소환"],
+ sym:'<path d="M14 32h17l12-9v18l-12-9H14z"/><path d="M20 26l-3-5M26 24l-2-6"/><path d="M18 40c4 3 8 3 12 0"/><path d="M43 14l1.4 4 4 1.4-4 1.4L43 25l-1.4-4.2-4-1.4 4-1.4z"/>',
+ m:"심판의 오전은 잊고 있던 것이 떠오르는 시간입니다. 예전에 틀렸던 문제를 다시 보세요. 그때 몰랐던 것이 지금은 보입니다.",
+ a:"오후에는 심판이 부름을 보냅니다. 미뤄 둔 회차에 다시 도전하세요. 두 번째가 첫 번째보다 훨씬 편합니다.",
+ d:"심판은 이미 지나간 것까지 다시 불러냅니다. 오늘 하나라도 다시 보면 그게 쌓여 합격이 됩니다. 늦은 건 없습니다."},
+{id:21, arc:"major", no:"XXI", en:"The World", ko:"세계", kw:["완성","졸업"],
+ sym:'<ellipse cx="30" cy="32" rx="13" ry="18"/><path d="M30 24l2.2 5.2 5.2 2.2-5.2 2.2L30 39l-2.2-5.4-5.2-2.2 5.2-2.2z"/><circle cx="30" cy="9" r="2"/><circle cx="30" cy="55" r="2"/><circle cx="9" cy="32" r="2"/><circle cx="51" cy="32" r="2"/>',
+ m:"세계의 오전은 한 바퀴를 마무리하는 시간입니다. 지금까지 푼 회차를 훑으며 전체 지도를 그려 보세요. 구멍이 어디인지 보입니다.",
+ a:"오후에는 세계가 완성을 보여 줍니다. 남은 회차를 끝내면 다음 단계로 넘어갈 준비가 됩니다. 오늘 한 코스만 마무리하세요.",
+ d:"세계는 끝이 아니라 다음의 시작입니다. 오늘 하나를 끝내면 그 하나가 다음 하나를 데려옵니다. 끝까지 가 보세요."}
+];
+
+/* 완드(불) 14장 — 의욕·행동력·추진 */
+var WANDS78 = [
+{kw:["시작의 불씨","열정"],
+ m:"완드 에이스는 막대에서 처음 불꽃이 튀는 카드입니다. 오늘 오전은 미뤄 둔 첫 단원을 여는 데 쓰세요. 시작하는 순간 이미 남들보다 앞섭니다.",
+ a:"오후에는 그 불씨가 작게 타오릅니다. 30분 안에 끝낼 수 있는 것을 하나 골라 불태우듯 마무리하세요. 짧고 뜨거운 성공이 내일의 연료가 됩니다.",
+ d:"불은 크기보다 꺼지지 않는 게 중요합니다. 오늘 완벽한 계획보다 작은 실행 하나를 남기세요."},
+{kw:["계획","선택"],
+ m:"완드 2는 두 개의 막대를 쥐고 지도를 보는 카드입니다. 오늘 아침 5분만 써서 오늘 풀 범위를 종이에 적으세요. 적는 순간 절반은 정리됩니다.",
+ a:"오후에는 어디로 갈지 고르는 시간입니다. 새 회차와 오답 복습 사이에서 망설인다면 오답을 고르세요. 지금은 넓히는 때가 아니라 메우는 때입니다.",
+ d:"지도는 들고 있어도 걸어야 도착합니다. 오늘 계획표에 동그라미 하나만 그리세요."},
+{kw:["확장","멀리보기"],
+ m:"완드 3은 배가 먼 항구를 바라보는 카드입니다. 오늘 오전은 눈앞의 한 문제보다 전체 과목 지도를 그려 보세요. 어디가 비었는지 보입니다.",
+ a:"오후에는 시야가 넓어집니다. 오늘 푼 문제가 시험에서 어떻게 나올지 상상해 보세요. 출제자의 눈으로 보면 함정이 보입니다.",
+ d:"멀리 보는 사람은 지금의 한 문제에 흔들리지 않습니다. 오늘 한 번, 합격한 날의 나를 그려 보세요."},
+{kw:["안정","안식처"],
+ m:"완드 4는 네 개의 막대로 만든 안식처입니다. 오늘 오전은 새로운 것을 벌이지 말고 이미 아는 것부터 확인하세요. 안정된 시작이 오래갑니다.",
+ a:"오후에는 잠깐 쉬어 가는 것이 약이 됩니다. 10분이라도 몸을 눕히세요. 쉬는 것도 공부의 한 부분입니다.",
+ d:"기둥이 단단해야 지붕이 올라갑니다. 오늘은 기초 확인으로 하루를 지키세요."},
+{kw:["경쟁","마찰"],
+ m:"완드 5는 다섯 개의 막대가 부딪히는 카드입니다. 오늘 오전은 남과 비교하며 마음이 급해질 수 있습니다. 비교 대신 내 어제와 비교하세요.",
+ a:"오후에는 의견이 부딪힐 수 있습니다. 스터디나 커뮤니티에서 반박을 들어도 기분 상하지 마세요. 틀린 것을 일찍 아는 게 이깁니다.",
+ d:"싸움에서 이기는 것보다 시험에서 이기는 게 목적입니다. 오늘은 한 발 물러나 내 것을 다지세요."},
+{kw:["승리","인정"],
+ m:"완드 6은 월계관을 들고 돌아오는 카드입니다. 오늘 오전은 어제 잘 푼 부분을 먼저 확인하며 자신감을 올리세요. 잘하는 것에서 힘을 얻습니다.",
+ a:"오후에는 작은 성취가 눈에 보입니다. 오늘 푼 회차 중 잘된 부분을 한 줄 적어 두세요. 그 한 줄이 시험 전날 힘이 됩니다.",
+ d:"인정은 남이 아니라 내가 먼저 해야 합니다. 오늘 해낸 것을 스스로 인정해 주세요."},
+{kw:["방어","버티기"],
+ m:"완드 7은 높은 자리에서 막대를 세워 버티는 카드입니다. 오늘 오전은 새로운 진도보다 지금 아는 것을 지키는 데 쓰세요. 흔들리지 않는 게 이기는 것입니다.",
+ a:"오후에는 유혹이 많아집니다. 딴짓하고 싶은 마음이 들면 '지금 10분만'이라고 정해 보세요. 버티는 시간이 쌓여 실력이 됩니다.",
+ d:"버티는 사람이 결국 남습니다. 오늘 하루를 버티면 내일의 내가 훨씬 편해집니다."},
+{kw:["속도","전개"],
+ m:"완드 8은 여덟 개의 막대가 공중을 가르는 카드입니다. 오늘 오전은 속도를 내기 좋은 시간입니다. 아는 문제는 빠르게 지나가세요.",
+ a:"오후에는 일이 술술 풀립니다. 막혔던 부분이 갑자기 풀리면 그 흐름을 놓치지 말고 한 회차 더 가세요.",
+ d:"빠름은 대충이 아닙니다. 오늘은 속도를 올리되 표시는 꼭 하세요. 나중에 돌아올 자리를 남기는 겁니다."},
+{kw:["경계","체력"],
+ m:"완드 9는 상처를 입고도 막대를 쥔 카드입니다. 오늘 오전은 체력이 먼저입니다. 피곤하면 20분이라도 자고 시작하세요.",
+ a:"오후에는 마지막 고비가 옵니다. 끝까지 앉아 있는 것보다 제대로 마무리하는 게 낫습니다. 마지막 10문항은 천천히 푸세요.",
+ d:"지친 것과 못하는 것은 다릅니다. 오늘은 한 문제만 더 풀고 일찍 쉬세요. 그게 오래 가는 방법입니다."},
+{kw:["과부하","책임"],
+ m:"완드 10은 막대 열 개를 한 몸에 진 카드입니다. 오늘 오전은 너무 많이 잡지 마세요. 세 가지 중 하나만 골라 내려놓으세요.",
+ a:"오후에는 무게가 느껴집니다. 계획을 절반으로 줄이세요. 절반을 끝내는 게 전부를 못 끝내는 것보다 낫습니다.",
+ d:"다 내려놓으라는 게 아닙니다. 오늘 지지 않아도 될 것 하나만 내려놓으세요."},
+{kw:["탐구","새 소식"],
+ m:"완드 시종은 새 소식을 들고 오는 카드입니다. 오늘 오전은 새로운 문제집을 찾기보다 지금 가진 것에서 모르는 부분을 찾으세요.",
+ a:"오후에는 궁금한 것이 생깁니다. 이해가 안 되는 용어 하나를 검색해 확인하세요. 그 하나가 여러 문제를 풀어 줍니다.",
+ d:"호기심은 오래 가는 연료입니다. 오늘 딱 하나, 왜 그런지 알아보세요."},
+{kw:["돌진","모험"],
+ m:"완드 기사는 말을 몰아 돌진하는 카드입니다. 오늘 오전은 망설이지 말고 가장 어려운 회차부터 시작하세요. 시작이 빠르면 하루가 길어집니다.",
+ a:"오후에는 속도가 앞서갈 수 있습니다. 문제를 대충 읽고 넘어가지 않도록 한 번 더 확인하세요. 빠름과 정확함을 같이 잡아야 합니다.",
+ d:"돌진은 좋지만 방향이 틀리면 멀리 갑니다. 오늘은 출제 범위를 한 번 확인하고 달리세요."},
+{kw:["자신감","카리스마"],
+ m:"완드 여왕은 자신 있게 앞에 서는 카드입니다. 오늘 오전은 '나는 할 수 있다'는 말을 소리 내어 해 보세요. 말이 태도를 바꿉니다.",
+ a:"오후에는 사람들 사이에서 힘이 납니다. 공부한 것을 누군가에게 설명해 보세요. 설명하는 순간 내 것이 됩니다.",
+ d:"자신감은 근거에서 옵니다. 오늘 푼 문제 수가 내 근거입니다. 한 문제 더 쌓으세요."},
+{kw:["비전","리더십"],
+ m:"완드 왕은 전체를 보며 방향을 정하는 카드입니다. 오늘 오전은 큰 그림부터 잡으세요. 과목별 배점과 출제 비중을 확인하면 우선순위가 보입니다.",
+ a:"오후에는 내 계획을 스스로 이끌어야 합니다. 누가 시켜서가 아니라 내가 정한 시간에 앉으세요. 그게 진짜 실력입니다.",
+ d:"왕은 혼자 다 하지 않습니다. 오늘은 내가 가장 약한 한 곳을 정해 거기에 힘을 몰아주세요."}
+];
+
+/* 컵(물) 14장 — 감정·동기·집중의 리듬 */
+var CUPS78 = [
+{kw:["마음의 샘","새 동기"],
+ m:"컵 에이스는 잔에서 물이 넘치는 카드입니다. 오늘 오전은 왜 이 공부를 하는지 스스로에게 물어보세요. 이유가 떠오르면 손이 먼저 움직입니다.",
+ a:"오후에는 마음이 채워집니다. 오늘 이해가 된 부분에 형광펜을 그어 두세요. 나중에 그 줄이 나를 다시 일으킵니다.",
+ d:"마음이 비면 책도 안 읽힙니다. 오늘 딱 한 가지, 공부가 끝나면 할 즐거운 일을 정해 두세요."},
+{kw:["결합","약속"],
+ m:"컵 2는 두 잔이 서로 마주 보는 카드입니다. 오늘 오전은 혼자보다 함께할 때 힘이 납니다. 스터디나 친구와 진도 하나를 맞춰 보세요.",
+ a:"오후에는 약속이 힘이 됩니다. '몇 시까지 한 회차'를 누군가와 정하면 미루기 어려워집니다.",
+ d:"혼자 외우는 것보다 누군가에게 말하는 게 오래 남습니다. 오늘 한 번 설명해 보세요."},
+{kw:["축하","함께"],
+ m:"컵 3은 세 사람이 잔을 든 카드입니다. 오늘 오전은 즐거운 마음이 집중을 돕습니다. 좋아하는 음악 한 곡으로 시작해 보세요.",
+ a:"오후에는 함께하는 힘이 커집니다. 잘 푼 문제를 자랑해도 됩니다. 그 기분이 다음 회차를 부릅니다.",
+ d:"합격은 혼자만의 것이 아닙니다. 오늘 응원해 준 사람에게 짧게 고맙다고 말해 보세요."},
+{kw:["권태","무관심"],
+ m:"컵 4는 네 잔을 두고도 지루해하는 카드입니다. 오늘 오전은 의욕이 안 날 수 있습니다. 그럴 땐 가장 쉬운 문제부터 10개만 푸세요.",
+ a:"오후에는 마음이 매처럼 딴 데를 봅니다. 억지로 앉아 있지 말고 장소를 바꿔 보세요. 책상만 바꿔도 집중이 돌아옵니다.",
+ d:"지루함은 끝이 아니라 쉬어야 한다는 신호입니다. 오늘은 30분만 하고 깨끗이 접으세요. 내일이 더 중요합니다."},
+{kw:["상실","후회"],
+ m:"컵 5는 세 잔이 엎어진 카드입니다. 오늘 오전은 틀린 개수가 눈에 밟힐 수 있습니다. 하지만 아직 두 잔은 남아 있습니다.",
+ a:"오후에는 후회가 발목을 잡습니다. '왜 틀렸나' 한 줄만 적고 넘어가세요. 붙잡고 있으면 다음 문제까지 놓칩니다.",
+ d:"엎어진 잔은 돌아오지 않습니다. 남은 두 잔을 드세요. 오늘 한 문제만 더 맞히면 됩니다."},
+{kw:["추억","익숙함"],
+ m:"컵 6은 어린 시절의 잔을 보는 카드입니다. 오늘 오전은 예전에 배운 것으로 시작하세요. 익숙한 것에서 힘을 얻습니다.",
+ a:"오후에는 그리움이 공부를 방해할 수 있습니다. 마음이 흐려지면 5분만 창밖을 보세요. 돌아오면 다시 맑아집니다.",
+ d:"익숙함은 안전하지만 성장은 낯섦에서 옵니다. 오늘 한 번, 안 보던 파트를 펼쳐 보세요."},
+{kw:["환상","선택과다"],
+ m:"컵 7은 구름 위 일곱 잔을 보는 카드입니다. 오늘 오전은 계획만 세우다 끝날 수 있습니다. 종이를 접고 바로 한 문제를 푸세요.",
+ a:"오후에는 선택지가 많아 집중이 흩어집니다. 교재 하나, 앱 하나만 남기세요. 나머지는 내일의 나에게 맡기세요.",
+ d:"꿈은 좋지만 오늘의 한 문제가 더 중요합니다. 지금 눈앞의 것 하나를 고르세요."},
+{kw:["떠남","포기"],
+ m:"컵 8은 여덟 잔을 두고 떠나는 카드입니다. 오늘 오전은 하던 방식을 버리고 싶어집니다. 버리기 전에 왜 안 되는지 먼저 확인하세요.",
+ a:"오후에는 손을 놓고 싶은 순간이 옵니다. 5분만 더 앉아 보세요. 대부분의 포기는 그 5분 안에서 결정됩니다.",
+ d:"떠날 곳과 버릴 방법을 구별하세요. 오늘은 책을 덮되 내일 다시 올 자리는 남겨 두세요."},
+{kw:["만족","성취"],
+ m:"컵 9는 아홉 잔 앞에서 만족해하는 카드입니다. 오늘 오전은 지금까지 해온 것을 세어 보세요. 생각보다 많이 와 있습니다.",
+ a:"오후에는 스스로에게 상을 주세요. 목표를 채웠다면 진짜로 쉬어도 됩니다. 그게 다음을 만듭니다.",
+ d:"만족은 게을러지는 게 아닙니다. 오늘 해낸 것을 인정하고 내일을 준비하세요."},
+{kw:["충만","가족"],
+ m:"컵 10은 무지개 열 잔이 뜬 카드입니다. 오늘 오전은 마음이 편안합니다. 이 편안함을 이용해 어려운 파트를 잡으세요.",
+ a:"오후에는 주변 사람의 응원이 힘이 됩니다. 가족이나 친구에게 오늘 공부한 것을 말해 보세요. 말하면서 정리됩니다.",
+ d:"충만함은 혼자 만들 수 없습니다. 오늘 고마운 사람 하나를 떠올려 보세요."},
+{kw:["호기심","첫 마음"],
+ m:"컵 시종은 잔에서 물고기가 튀어나오는 카드입니다. 오늘 오전은 새로운 호기심이 생깁니다. 그 호기심을 공부 쪽으로 돌려 보세요.",
+ a:"오후에는 엉뚱한 데로 새기 쉽습니다. 궁금한 것이 생기면 메모만 하고 공부를 이어 가세요. 저녁에 보면 됩니다.",
+ d:"처음 배우는 마음이 가장 오래 갑니다. 오늘 모르는 것을 부끄러워하지 마세요."},
+{kw:["낭만","꿈"],
+ m:"컵 기사는 잔을 들고 천천히 나아가는 카드입니다. 오늘 오전은 속도보다 마음이 중요합니다. 좋아하는 과목부터 시작하세요.",
+ a:"오후에는 꿈이 앞서갈 수 있습니다. 계획만 세우지 말고 한 회차를 실제로 푸세요. 손이 기억해야 합니다.",
+ d:"꿈은 행동을 만나야 현실이 됩니다. 오늘 한 문제, 지금 푸세요."},
+{kw:["공감","직관"],
+ m:"컵 여왕은 잔을 조용히 들여다보는 카드입니다. 오늘 오전은 감이 잘 맞습니다. '이 부분이 약하다'는 느낌이 들면 그게 맞습니다.",
+ a:"오후에는 남의 말에 흔들리기 쉽습니다. 조언은 듣되 내 교재를 펴세요. 내 몸이 아는 것을 믿으세요.",
+ d:"직관은 경험에서 나옵니다. 오늘 느낌이 가리키는 곳을 한 번 확인해 보세요."},
+{kw:["성숙","균형"],
+ m:"컵 왕은 바다 위에 앉아 흔들리지 않는 카드입니다. 오늘 오전은 감정에 휩쓸리지 않는 힘이 있습니다. 어려운 문제를 지금 잡으세요.",
+ a:"오후에는 마음의 균형이 실력을 지켜 줍니다. 잘 안 풀려도 당황하지 마세요. 한 박자 쉬고 다시 보면 풀립니다.",
+ d:"성숙한 공부는 기분에 기대지 않습니다. 오늘 기분이 좋든 나쁘든 같은 자리에 앉으세요."}
+];
+
+/* 소드(공기) 14장 — 사고·분석·판단 */
+var SWORDS78 = [
+{kw:["명료함","진실"],
+ m:"소드 에이스는 검을 곧게 세운 카드입니다. 오늘 오전은 머리가 가장 맑습니다. 헷갈리던 개념 하나를 지금 정리하세요.",
+ a:"오후에는 판단이 날카로워집니다. 비슷한 보기 두 개를 비교해 왜 하나가 틀렸는지 적어 보세요. 그게 진짜 이해입니다.",
+ d:"검은 하나면 충분합니다. 오늘 확실히 알아야 할 것 하나만 정하세요."},
+{kw:["교착","눈가림"],
+ m:"소드 2는 두 검을 쥐고 눈을 가린 카드입니다. 오늘 오전은 결정이 안 날 수 있습니다. 그럴 땐 가장 익숙한 것부터 푸세요.",
+ a:"오후에는 두 가지 사이에서 맴돌 수 있습니다. 5분 안에 정하고 움직이세요. 정하지 않은 시간이 더 아깝습니다.",
+ d:"눈가림은 잠깐이면 됩니다. 오늘 결정을 미루되 내일 아침 첫 시간에 정하겠다고 약속하세요."},
+{kw:["아픔","상처"],
+ m:"소드 3은 심장에 세 개의 검이 꽂힌 카드입니다. 오늘 오전은 점수가 마음에 상처로 남을 수 있습니다. 숫자는 나를 평가하지 않습니다.",
+ a:"오후에는 아픈 문제를 다시 봐야 합니다. 미루면 더 아픕니다. 한 번만 보고 덮으세요.",
+ d:"상처는 회복된다는 것을 기억하세요. 오늘은 나를 탓하지 말고 원인만 적으세요."},
+{kw:["휴식","회복"],
+ m:"소드 4는 누워서 쉬는 기사의 카드입니다. 오늘 오전은 억지로 버티지 마세요. 20분이라도 완전히 쉬면 오후가 달라집니다.",
+ a:"오후에는 조용한 시간이 약이 됩니다. 알림을 끄고 한 시간만 조용히 앉으세요.",
+ d:"쉬는 것도 실력입니다. 오늘 일찍 자는 게 가장 좋은 공부일 수 있습니다."},
+{kw:["불공정","승패"],
+ m:"소드 5는 이겼지만 씁쓸한 카드입니다. 오늘 오전은 남과 비교하며 승부욕이 올라올 수 있습니다. 그 에너지를 내 문제로 돌리세요.",
+ a:"오후에는 억울한 기분이 들 수 있습니다. 남의 진도는 내 시험이 아닙니다. 내 회차만 보세요.",
+ d:"시험은 남과의 싸움이 아니라 기준과의 싸움입니다. 오늘 기준만 넘으면 됩니다."},
+{kw:["이동","전환"],
+ m:"소드 6은 배를 타고 건너가는 카드입니다. 오늘 오전은 장소를 바꾸면 집중이 살아납니다. 카페든 도서관이든 나가 보세요.",
+ a:"오후에는 흐름이 바뀝니다. 안 되던 파트를 순서를 바꿔 푸세요. 뒤에서부터 풀면 다른 게 보입니다.",
+ d:"옮기는 것만으로 해결되지 않습니다. 오늘은 방법을 하나 바꿔 보세요."},
+{kw:["회피","전략"],
+ m:"소드 7은 검을 챙겨 살며시 빠져나오는 카드입니다. 오늘 오전은 하기 싫은 것을 피하고 싶어집니다. 그 마음이 드는 과목이 오늘의 약점입니다.",
+ a:"오후에는 요령이 필요합니다. 다 이해하지 못해도 점수를 얻는 방법을 찾으세요. 오답 소거만 잘해도 5점이 바뀝니다.",
+ d:"요령은 꼼수가 아니라 전략입니다. 오늘 한 문제를 전략적으로 푸세요."},
+{kw:["속박","자기제한"],
+ m:"소드 8은 스스로 묶인 카드입니다. 오늘 오전은 '나는 못한다'는 생각이 먼저 올 수 있습니다. 그 끈은 사실 느슨합니다.",
+ a:"오후에는 같은 문제에 갇히기 쉽습니다. 5분이 지나면 표시하고 넘어가세요. 시험장에서는 그게 정답입니다.",
+ d:"나를 묶은 것은 나입니다. 오늘 한 문제만 풀면 끈은 풀립니다."},
+{kw:["불안","악몽"],
+ m:"소드 9는 밤에 앉아 걱정하는 카드입니다. 오늘 오전은 이유 없이 불안할 수 있습니다. 종이에 걱정을 다 적으면 크기가 줄어듭니다.",
+ a:"오후에는 쓸데없는 상상이 집중을 뺏습니다. '지금 푸는 한 문제'에만 이름을 붙이세요.",
+ d:"불안은 준비가 부족하다는 신호입니다. 오늘 한 문제 더 푸는 것이 가장 좋은 진정제입니다."},
+{kw:["종결","바닥"],
+ m:"소드 10은 열 개의 검이 꽂힌 카드입니다. 오늘 오전은 바닥을 찍는 느낌일 수 있습니다. 여기서 더 내려갈 곳은 없습니다.",
+ a:"오후에는 끝이 보입니다. 미뤄 온 회차를 오늘 끝내면 다음이 열립니다.",
+ d:"끝은 시작입니다. 오늘 하나를 완전히 끝내세요."},
+{kw:["관찰","질문"],
+ m:"소드 시종은 검을 들고 주위를 살피는 카드입니다. 오늘 오전은 문제의 표현을 유심히 보세요. '항상/절대' 같은 단어가 답을 가릅니다.",
+ a:"오후에는 질문이 생깁니다. 왜 이 보기가 틀렸는지 끝까지 확인하세요. 그 확인이 다음 문제를 살립니다.",
+ d:"잘 묻는 사람이 잘 푸는 사람입니다. 오늘 의문 하나를 끝까지 파 보세요."},
+{kw:["돌격","논리"],
+ m:"소드 기사는 검을 들고 돌진하는 카드입니다. 오늘 오전은 속도와 논리가 함께 갑니다. 계산 문제를 오전에 배치하세요.",
+ a:"오후에는 너무 빨라 실수가 생깁니다. 답을 고른 뒤 10초만 검산하세요. 그 10초가 몇 점을 지킵니다.",
+ d:"논리는 검산에서 완성됩니다. 오늘은 답을 고른 뒤 한 번 더 보세요."},
+{kw:["냉정","정확"],
+ m:"소드 여왕은 감정 없이 판단하는 카드입니다. 오늘 오전은 틀린 문제를 감정 없이 보기 좋습니다. 왜 틀렸는지만 적으세요.",
+ a:"오후에는 정확함이 빛납니다. 숫자·기간·예외 조항을 다시 확인하세요. 한 글자가 점수를 가릅니다.",
+ d:"정확함은 하루아침에 생기지 않습니다. 오늘은 문제를 끝까지 읽는 연습만 하세요."},
+{kw:["원칙","판단"],
+ m:"소드 왕은 법과 원칙의 카드입니다. 오늘 오전은 기본 조항을 다시 읽으세요. 원칙을 아는 사람이 응용 문제를 풉니다.",
+ a:"오후에는 판단이 필요한 문제가 나옵니다. 예외를 외우기보다 원칙에서 유추하세요. 그게 오래 갑니다.",
+ d:"원칙 하나가 문제 열 개를 풉니다. 오늘 기본 조항 하나를 완벽히 외우세요."}
+];
+
+/* 펜타클(흙) 14장 — 기초·반복·체력·실력 */
+var PENTS78 = [
+{kw:["씨앗","기회"],
+ m:"펜타클 에이스는 손바닥 위의 동전 카드입니다. 오늘 오전은 작은 것 하나를 시작하기 좋습니다. 하루 10문제처럼 작게 정하세요.",
+ a:"오후에는 그 씨앗이 굳어집니다. 오늘 외운 숫자 하나를 소리 내어 세 번 말하세요. 반복이 뿌리를 내립니다.",
+ d:"큰돈은 동전 하나에서 시작됩니다. 오늘 작은 습관 하나를 심으세요."},
+{kw:["균형","저글링"],
+ m:"펜타클 2는 두 동전을 저글링하는 카드입니다. 오늘 오전은 두 가지를 동시에 하려다 둘 다 놓칠 수 있습니다. 하나만 잡으세요.",
+ a:"오후에는 균형이 필요합니다. 공부와 휴식의 비율을 4:1로 맞춰 보세요. 리듬이 무너지면 실력도 흔들립니다.",
+ d:"균형은 완벽이 아니라 지속입니다. 오늘 무리하지 마세요."},
+{kw:["협업","실력"],
+ m:"펜타클 3은 함께 성당을 짓는 카드입니다. 오늘 오전은 혼자보다 같이할 때 실력이 늘어납니다. 설명을 들어 보세요.",
+ a:"오후에는 내가 아는 것을 나눠 보세요. 가르치면 내가 더 정확해집니다.",
+ d:"실력은 혼자 쌓지만 확인은 함께 합니다. 오늘 한 번 물어보세요."},
+{kw:["소유","안전"],
+ m:"펜타클 4는 동전을 꼭 쥔 카드입니다. 오늘 오전은 아는 것에만 머물기 쉽습니다. 안전한 복습도 좋지만 한 문제는 새것으로 푸세요.",
+ a:"오후에는 놓치기 싫은 마음이 커집니다. 틀린 문제를 아까워하지 마세요. 틀려야 고칩니다.",
+ d:"쥐고만 있으면 늘지 않습니다. 오늘 하나는 놓아 주세요."},
+{kw:["결핍","추위"],
+ m:"펜타클 5는 눈 속을 걷는 카드입니다. 오늘 오전은 마음이 춥고 외로울 수 있습니다. 그래도 발은 움직이고 있습니다.",
+ a:"오후에는 도움을 청하세요. 혼자 붙잡고 있으면 더 추워집니다. 물어보는 것이 가장 빠른 길입니다.",
+ d:"결핍은 영구적이지 않습니다. 오늘 한 사람에게 손을 내미세요."},
+{kw:["나눔","저울"],
+ m:"펜타클 6은 저울로 나누는 카드입니다. 오늘 오전은 받는 것보다 주는 것이 힘이 됩니다. 아는 것을 한 줄 적어 나눠 보세요.",
+ a:"오후에는 균형이 중요합니다. 도움을 받았으면 갚으려 하지 말고 다음에 나눠 주세요.",
+ d:"나눔은 줄어드는 게 아닙니다. 오늘 하나를 나눠 보세요."},
+{kw:["인내","평가"],
+ m:"펜타클 7은 자란 작물을 기다리는 카드입니다. 오늘 오전은 결과가 안 보여도 괜찮습니다. 쌓이는 중입니다.",
+ a:"오후에는 조급함이 올라옵니다. 점수보다 오늘 앉아 있던 시간을 세어 보세요.",
+ d:"수확은 때가 있습니다. 오늘은 물만 주세요."},
+{kw:["반복","숙련"],
+ m:"펜타클 8은 동전을 하나씩 깎는 카드입니다. 오늘 오전은 반복이 가장 잘 맞습니다. 같은 유형 다섯 문제를 연달아 푸세요.",
+ a:"오후에는 손이 기억하는 단계로 들어갑니다. 풀이 과정을 소리 내어 반복하세요. 자동이 되면 시간이 남습니다.",
+ d:"숙련은 재능이 아니라 횟수입니다. 오늘 다섯 번 반복하세요."},
+{kw:["풍요","자립"],
+ m:"펜타클 9는 포도밭에서 혼자 서 있는 카드입니다. 오늘 오전은 스스로 해낸 것이 보입니다. 그 힘으로 어려운 파트를 잡으세요.",
+ a:"오후에는 여유가 생깁니다. 여유를 늘리지 말고 한 회차 더 푸는 데 쓰세요.",
+ d:"혼자 설 수 있는 힘은 반복에서 옵니다. 오늘 한 번 더 반복하세요."},
+{kw:["완성","유산"],
+ m:"펜타클 10은 가족과 재산을 보여 주는 카드입니다. 오늘 오전은 전체를 조망하기 좋습니다. 지금까지의 진도를 표로 그려 보세요.",
+ a:"오후에는 마무리의 기쁨이 옵니다. 한 과목을 끝냈다면 스스로 인정하세요.",
+ d:"완성은 다음 세대에 남는 것입니다. 오늘 정리한 노트가 시험장의 나를 살립니다."},
+{kw:["배움","기초"],
+ m:"펜타클 시종은 동전을 들여다보는 카드입니다. 오늘 오전은 기초로 돌아가기 좋습니다. 용어 정의부터 다시 읽으세요.",
+ a:"오후에는 작은 실수가 눈에 띕니다. 단위와 숫자를 다시 확인하세요.",
+ d:"기초가 무너지면 응용도 무너집니다. 오늘 정의 하나를 정확히 외우세요."},
+{kw:["꾸준함","실행"],
+ m:"펜타클 기사는 느리지만 멈추지 않는 카드입니다. 오늘 오전은 속도보다 꾸준함입니다. 같은 시간에 앉는 것만으로 이깁니다.",
+ a:"오후에는 루틴이 힘을 냅니다. 정해 둔 시간에 정해 둔 만큼만 하세요.",
+ d:"멈추지 않는 것이 가장 빠른 길입니다. 오늘 한 문제라도 푸세요."},
+{kw:["실무","안정"],
+ m:"펜타클 여왕은 현실을 챙기는 카드입니다. 오늘 오전은 환경을 정리하세요. 책상 위를 치우면 머리도 정리됩니다.",
+ a:"오후에는 실속이 중요합니다. 자주 나오는 것부터 확실히 잡으세요.",
+ d:"실력은 생활에서 나옵니다. 오늘 잠과 밥을 챙기세요."},
+{kw:["성취","운영"],
+ m:"펜타클 왕은 이룬 것을 운영하는 카드입니다. 오늘 오전은 내가 가진 것을 점검하기 좋습니다. 약한 과목의 비중을 확인하세요.",
+ a:"오후에는 결정이 필요합니다. 시간을 어디에 쓸지 오늘 정하세요.",
+ d:"이룬 사람은 매일 같은 자리에 앉습니다. 오늘도 그 자리에 앉으세요."}
+];
 
   var STEM = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"];
   var STEMH = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"];
@@ -3674,68 +4105,275 @@
     return r;
   }
 
-  /* ---- 타로 3장 ---- */
-  function lfTarotStart() {
-    LKU.drawn = [];
-    LKU.pool = shuffle(TAROT).slice(0, 7);
-    var sh = "";
-    for (var i = 0; i < SLOT_NAMES.length; i++) {
-      sh += '<span class="tf-slot' + (i === 0 ? " on" : "") + '" data-slot="' + i + '">' +
-        '<span class="n">' + (i + 1) + '장</span><span class="v">' + SLOT_NAMES[i] + '</span></span>';
+  /* =========================================================
+     타로 78장 풀덱 · 금박 카드 렌더러 · 2026-12-07
+     ========================================================= */
+  var SUITS78 = {
+    major:  {ko: "메이저 아르카나", en: "Major Arcana"},
+    wands:  {ko: "완드", en: "Wands"},
+    cups:   {ko: "컵", en: "Cups"},
+    swords: {ko: "소드", en: "Swords"},
+    pents:  {ko: "펜타클", en: "Pentacles"}
+  };
+  var RANKS78 = [
+    {no: "A", en: "Ace", ko: "에이스", pips: 1},
+    {no: "2", en: "Two", ko: "2", pips: 2},
+    {no: "3", en: "Three", ko: "3", pips: 3},
+    {no: "4", en: "Four", ko: "4", pips: 4},
+    {no: "5", en: "Five", ko: "5", pips: 5},
+    {no: "6", en: "Six", ko: "6", pips: 6},
+    {no: "7", en: "Seven", ko: "7", pips: 7},
+    {no: "8", en: "Eight", ko: "8", pips: 8},
+    {no: "9", en: "Nine", ko: "9", pips: 9},
+    {no: "10", en: "Ten", ko: "10", pips: 10},
+    {no: "P", en: "Page", ko: "시종", pips: 0, court: "page"},
+    {no: "Kn", en: "Knight", ko: "기사", pips: 0, court: "knight"},
+    {no: "Q", en: "Queen", ko: "여왕", pips: 0, court: "queen"},
+    {no: "K", en: "King", ko: "왕", pips: 0, court: "king"}
+  ];
+  var TAROT = (function () {
+    var deck = [], i, r, k, id = 0, rows, S, R, src;
+    var LISTS = {wands: WANDS78, cups: CUPS78, swords: SWORDS78, pents: PENTS78};
+    for (i = 0; i < MAJOR78.length; i++) {
+      var m = MAJOR78[i]; m.id = id++; m.kind = "major"; deck.push(m);
+    }
+    for (k in LISTS) {
+      rows = LISTS[k]; S = SUITS78[k];
+      for (r = 0; r < RANKS78.length; r++) {
+        R = RANKS78[r]; src = rows[r];
+        deck.push({id: id++, kind: "minor", arc: k, no: R.no, court: R.court || "", pips: R.pips,
+          en: R.en + " of " + S.en, ko: S.ko + " " + R.ko,
+          kw: src.kw, m: src.m, a: src.a, d: src.d});
+      }
+    }
+    return deck;
+  })();
+
+  var PIPS78 = {
+    1: [[60, 102]],
+    2: [[60, 80], [60, 124]],
+    3: [[60, 64], [60, 102], [60, 140]],
+    4: [[43, 80], [77, 80], [43, 124], [77, 124]],
+    5: [[43, 78], [77, 78], [60, 102], [43, 126], [77, 126]],
+    6: [[43, 70], [77, 70], [43, 102], [77, 102], [43, 134], [77, 134]],
+    7: [[43, 66], [77, 66], [43, 92], [77, 92], [60, 112], [43, 132], [77, 132]],
+    8: [[43, 62], [77, 62], [43, 89], [77, 89], [43, 116], [77, 116], [43, 143], [77, 143]],
+    9: [[43, 62], [77, 62], [43, 88], [77, 88], [60, 102], [43, 117], [77, 117], [43, 143], [77, 143]],
+    10: [[43, 60], [77, 60], [43, 86], [77, 86], [60, 75], [60, 130], [43, 119], [77, 119], [43, 145], [77, 145]]
+  };
+
+  function pipArt(arc, x, y, s) {
+    var t = 'transform="translate(' + x + ',' + y + ') scale(' + s + ')"';
+    if (arc === "wands") {
+      return '<g ' + t + ' fill="none" stroke="url(#tg-gold2)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M0 -8.6V8.6"/>' +
+        '<path d="M0 -2.2c3.5-.1 5.5-2.3 5.8-5.6-3.5.1-5.5 2.3-5.8 5.6z" fill="url(#tg-gold)" stroke="none" opacity=".92"/>' +
+        '<path d="M0 2.4c-3.5-.1-5.5-2.3-5.8-5.6 3.5.1 5.5 2.3 5.8 5.6z" fill="url(#tg-gold)" stroke="none" opacity=".92"/></g>';
+    }
+    if (arc === "cups") {
+      return '<g ' + t + ' fill="none" stroke="url(#tg-gold2)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M-4.9 -6.6h9.8v2.9a4.9 4.9 0 0 1-9.8 0z"/>' +
+        '<path d="M0 -.6v4.4"/><path d="M-3.4 3.8h6.8"/></g>';
+    }
+    if (arc === "swords") {
+      return '<g ' + t + ' fill="none" stroke="url(#tg-gold)" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M0 -9.2V3.4"/><path d="M-3.7 -2.4h7.4"/><path d="M-1.8 4.4L0 6.4l1.8-2"/></g>';
+    }
+    return '<g ' + t + ' fill="none" stroke="url(#tg-gold2)" stroke-width="1.05" stroke-linejoin="round">' +
+      '<circle cx="0" cy="0" r="5.3"/>' +
+      '<path d="M0 -5.3L3.06 4.2 -4.94 -1.6 4.94 -1.6 -3.06 4.2Z"/></g>';
+  }
+
+  function courtArt(kind) {
+    var t = 'transform="translate(60,52) scale(1.7)"', s = 'fill="none" stroke="url(#tg-gold2)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"';
+    if (kind === "king") {
+      return '<g ' + t + ' ' + s + '><path d="M-9.5 5l1.2-13 5.4 6.4L0 -12l2.9 10.4 5.4-6.4L9.5 5z"/><path d="M-9.5 5h19"/><path d="M0 -12v-3"/></g>';
+    }
+    if (kind === "queen") {
+      return '<g ' + t + ' ' + s + '><path d="M-8.5 4.6l1.4-11.6 4.3 5.3L0 -10l2.8 8.3 4.3-5.3L8.5 4.6z"/><path d="M-8.5 4.6h17"/><circle cx="0" cy="-11.6" r="1.5"/></g>';
+    }
+    if (kind === "knight") {
+      return '<g ' + t + ' ' + s + '><path d="M-7.6 6c0-6.4 3.2-10.4 7.6-10.4S7.6-.4 7.6 6z"/><path d="M-7.6 1.6h15.2"/><path d="M0 -10.4v-4.2"/><path d="M0 -14.6c2.4 0 3.4-.8 4-2"/></g>';
+    }
+    return '<g ' + t + ' ' + s + '><path d="M-8 7.4V-7.6"/><path d="M-8 -7.6h13l-2.6 3.9L-8 .2"/><circle cx="-8" cy="7.8" r="1.1" fill="url(#tg-gold)"/></g>';
+  }
+
+  function tarotFace(c) {
+    var gold = 'url(#tg-gold)', goldS = 'url(#tg-gold2)', i, p, sc, art = '', n = c.pips || 0;
+    var g = '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="url(#tg-' + c.arc + ')"/>';
+    g += '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="url(#tg-vig)"/>';
+    g += '<circle cx="60" cy="104" r="42" fill="url(#tg-halo)" opacity=".42"/>';
+    g += '<ellipse cx="60" cy="104" rx="34" ry="47" fill="none" stroke="' + gold + '" stroke-width=".55" opacity=".4"/>';
+    g += '<ellipse cx="60" cy="104" rx="30.5" ry="43.5" fill="none" stroke="' + gold + '" stroke-width=".4" opacity=".22" stroke-dasharray="1 3.6"/>';
+
+    if (c.kind === "major") {
+      art += '<g transform="translate(22.5,66.5) scale(1.25)" fill="none" stroke="' + goldS + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + c.sym + '</g>';
+      art += '<g fill="' + gold + '"><circle cx="27" cy="66" r="1"/><circle cx="93" cy="72" r="1.2"/><circle cx="30" cy="146" r="1.1"/><circle cx="90" cy="140" r=".9"/></g>';
+    } else if (n > 0) {
+      sc = n === 1 ? 2.9 : (n === 2 ? 1.68 : (n <= 5 ? 1.22 : 1.07));
+      p = PIPS78[n] || PIPS78[1];
+      for (i = 0; i < p.length; i++) art += pipArt(c.arc, p[i][0], p[i][1], sc);
+      if (n === 1) art += '<g fill="none" stroke="' + gold + '" stroke-width=".6" opacity=".5"><circle cx="60" cy="102" r="27" stroke-dasharray="1 4"/></g>';
+    } else {
+      art += courtArt(c.court);
+      art += '<g transform="translate(60,119) scale(3.1)">' + pipArt(c.arc, 0, 0, 1) + '</g>';
+    }
+    g += art;
+
+    g += '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="none" stroke="' + gold + '" stroke-width="1.8"/>';
+    g += '<rect x="6" y="6" width="108" height="188" rx="5" fill="none" stroke="' + gold + '" stroke-width=".5" opacity=".7"/>';
+    g += '<g fill="none" stroke="' + gold + '" stroke-width=".8" opacity=".85">' +
+      '<path d="M11 20V11h9"/><path d="M109 20V11h-9"/><path d="M11 182v9h9"/><path d="M109 182v9h-9"/></g>';
+    g += '<path d="M60 11l1.2 2.8 2.8 1.2-2.8 1.2L60 19l-1.2-2.8L56 15l2.8-1.2z" fill="' + gold + '"/>';
+    g += '<text x="60" y="34" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-size="' +
+      (c.kind === "major" ? 12 : 10) + '" font-weight="700" letter-spacing="1.6" fill="' + gold + '">' + esc(c.no) + '</text>';
+    g += '<path d="M36 159h48" stroke="' + gold + '" stroke-width=".7" opacity=".7"/>';
+    g += '<path d="M60 156.2l1.7 1.7-1.7 1.7-1.7-1.7z" fill="' + gold + '"/>';
+    g += '<text x="60" y="173" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="-.5" fill="#FCF2D9">' + esc(c.ko) + '</text>';
+    g += '<text x="60" y="183.5" text-anchor="middle" font-family="Georgia, Times New Roman, serif" font-size="5.6" letter-spacing=".25" fill="' + gold + '" opacity=".9">' + esc(c.en.toUpperCase()) + '</text>';
+    return '<svg viewBox="0 0 120 200" aria-hidden="true">' + g + '</svg>';
+  }
+
+  function tarotBack() {
+    var gold = 'url(#tg-gold)', i, h;
+    var stars = [[16, 26, 1.2, .85], [104, 34, .9, .6], [26, 54, .8, .5], [92, 64, 1.1, .8], [14, 92, .7, .45],
+      [106, 98, 1, .65], [22, 132, .9, .55], [98, 140, .8, .5], [34, 168, 1.1, .75], [86, 172, .7, .45],
+      [54, 16, .9, .6], [68, 186, .9, .6], [10, 62, .6, .35], [112, 128, .7, .45], [40, 44, .7, .55],
+      [80, 120, .6, .4], [28, 110, .6, .4], [94, 80, .7, .45], [18, 152, .6, .4], [102, 176, .9, .6],
+      [48, 44, 1.1, .7], [72, 160, 1, .6]];
+    h = '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="url(#tg-back)"/>';
+    h += '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="url(#tg-sheen)" opacity=".55"/>';
+    h += '<g fill="#F8E7B8">';
+    for (i = 0; i < stars.length; i++) {
+      h += '<circle cx="' + stars[i][0] + '" cy="' + stars[i][1] + '" r="' + stars[i][2] + '" opacity="' + stars[i][3] + '"/>';
+    }
+    h += '</g>';
+    h += '<g transform="translate(60,100)">';
+    h += '<circle r="36" fill="url(#tg-halo)"/>';
+    h += '<circle r="30" fill="none" stroke="' + gold + '" stroke-width=".9" opacity=".9"/>';
+    h += '<circle r="25.4" fill="none" stroke="' + gold + '" stroke-width=".4" stroke-dasharray="1 3" opacity=".7"/>';
+    h += '<g stroke="' + gold + '" stroke-width=".7" opacity=".7">';
+    for (i = 0; i < 24; i++) h += '<path d="M0 -34.6V-31.4" transform="rotate(' + (i * 15) + ')"/>';
+    h += '</g>';
+    h += '<circle r="14" fill="url(#tg-gold)" mask="url(#tg-moon)"/>';
+    h += '<path d="M-7 -6l1.5 3.6 3.6 1.5-3.6 1.5L-7 4.2l-1.5-3.6-3.6-1.5 3.6-1.5z" fill="#FFF7DE" opacity=".95"/>';
+    h += '<path d="M0 -22.6l1.3 3.1 3.1 1.3-3.1 1.3L0 -13.8l-1.3-3.1-3.1-1.3 3.1-1.3z" fill="#F8E7B8" opacity=".9"/>';
+    h += '<path d="M0 17.6l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1z" fill="#F8E7B8" opacity=".8"/>';
+    h += '</g>';
+    h += '<path d="M14 26c0-8 6-14 14-14"/><path d="M106 26c0-8-6-14-14-14"/>';
+    h += '<path d="M14 174c0 8 6 14 14 14"/><path d="M106 174c0 8-6 14-14 14"/>';
+    h = h.replace('<path d="M14 26', '<path stroke="' + gold + '" stroke-width=".8" opacity=".8" fill="none" d="M14 26');
+    h = h.replace('<path d="M106 26c', '<path stroke="' + gold + '" stroke-width=".8" opacity=".8" fill="none" d="M106 26c');
+    h = h.replace('<path d="M14 174', '<path stroke="' + gold + '" stroke-width=".8" opacity=".8" fill="none" d="M14 174');
+    h = h.replace('<path d="M106 174', '<path stroke="' + gold + '" stroke-width=".8" opacity=".8" fill="none" d="M106 174');
+    h += '<rect x=".8" y=".8" width="118.4" height="198.4" rx="8" fill="none" stroke="' + gold + '" stroke-width="1.9"/>';
+    h += '<rect x="5.6" y="5.6" width="108.8" height="188.8" rx="5" fill="none" stroke="' + gold + '" stroke-width=".55" opacity=".75"/>';
+    h += '<path d="M44 177h32" stroke="' + gold + '" stroke-width=".7" opacity=".6"/>';
+    h += '<path d="M60 173.6l2.1 2.1-2.1 2.1-2.1-2.1z" fill="' + gold + '"/>';
+    return '<svg viewBox="0 0 120 200" aria-hidden="true">' + h + '</svg>';
+  }
+
+  /* ---- 타로 3장 뽑기 (78장 풀덱) ---- */
+  var FAN_N = 18, FAN_STEP = 53, CARD_W = 80;
+  function tfHint() {
+    return '<p class="lf-note tf-hint">카드를 눌러 한 장씩 뒤집어 주세요 · 좌우로 넘기면 78장 중 22장을 볼 수 있어요</p>';
+  }
+  function renderSlots() {
+    var sh = "", i;
+    for (i = 0; i < SLOT_NAMES.length; i++) {
+      var done = i < LKU.drawn.length;
+      sh += '<span class="tf-slot' + (done ? ' done' : (i === LKU.drawn.length ? ' on' : '')) + '" data-slot="' + i + '">' +
+        '<span class="n">' + (i + 1) + '장</span><span class="v">' +
+        (done ? esc(LKU.drawn[i].card.ko) : SLOT_NAMES[i]) + '</span></span>';
     }
     $("tfSlots").innerHTML = sh;
-    var n = LKU.pool.length, CW = window.innerWidth || 390;
-    var step = Math.min(46, (CW - 84) / (n - 1)), mid = (n - 1) / 2, arc = "";
-    for (var k = 0; k < n; k++) {
-      var off = k - mid;
-      var x = CW / 2 + off * step - 28;
-      var rot = off * 7.2, y = off * off * 2.2;
-      var c = LKU.pool[k];
-      arc += '<button type="button" class="tc" data-i="' + k + '" aria-label="타로 카드 ' + (k + 1) + '"' +
-        ' style="left:' + x.toFixed(1) + 'px;transform:rotate(' + rot.toFixed(1) + 'deg) translateY(' + y.toFixed(1) + 'px);z-index:' + (10 + k) + '">' +
-        '<span class="in"><span class="fa back"><span class="bs">✦</span></span>' +
-        '<span class="fa front" style="background:linear-gradient(150deg,' + c.c1 + ',' + c.c2 + ')">' +
-        '<svg viewBox="0 0 24 24" aria-hidden="true">' + c.sym + '</svg><b>' + c.nm + '</b></span></span></button>';
+  }
+  function renderFan() {
+    var n = LKU.pool.length, mid = (n - 1) / 2, h = "", i, off, x, y, rot, c;
+    for (i = 0; i < n; i++) {
+      off = i - mid;
+      x = 16 + i * FAN_STEP;
+      y = Math.pow(Math.abs(off) / mid, 1.7) * 30;
+      rot = off * 2.1;
+      c = LKU.pool[i];
+      h += '<button type="button" class="tf-card" data-i="' + i + '" aria-label="타로 카드 ' + (i + 1) + '"' +
+        ' style="left:' + x + 'px;top:' + (12 + y).toFixed(1) + 'px;transform:rotate(' + rot.toFixed(1) + 'deg);z-index:' + (10 + i) + '">' +
+        '<span class="gl"></span><span class="in"><span class="fa back">' + tarotBack() + '</span>' +
+        '<span class="fa front">' + tarotFace(c) + '</span></span></button>';
     }
-    $("tfArc").innerHTML = arc;
-    $("tfDone").textContent = "0";
-    $("tfOut").innerHTML = '<p class="lf-note" style="text-align:center;margin-top:8px">카드를 누르면 한 장씩 뒤집혀요</p>';
+    var fan = $("tfArc");
+    fan.style.width = (16 + (n - 1) * FAN_STEP + CARD_W + 16) + "px";
+    fan.innerHTML = h;
+    centerFan(0);
+  }
+  function centerFan(t) {
+    var st = $("tfStage"); if (!st) return;
+    var max = st.scrollWidth - st.clientWidth;
+    if (max <= 4) { if (t < 14) setTimeout(function () { centerFan(t + 1); }, 60); return; }
+    st.scrollLeft = max / 2;
+  }
+  function renderTray(popIdx) {
+    var h = "", i, c;
+    for (i = 0; i < 3; i++) {
+      c = LKU.drawn[i] ? LKU.drawn[i].card : null;
+      if (c) {
+        h += '<div class="tslot filled' + (popIdx === i ? ' on' : '') + '"><div class="tbox">' + tarotFace(c) + '</div>' +
+          '<div class="tcap">' + (i + 1) + ' · ' + esc(c.ko) + '</div></div>';
+      } else {
+        h += '<div class="tslot"><div class="tbox"><span class="ph"><b>' + (i + 1) + '</b>' + SLOT_NAMES[i] + '</span></div>' +
+          '<div class="tcap">' + SLOT_NAMES[i] + '</div></div>';
+      }
+    }
+    $("tfTray").innerHTML = h;
+  }
+  function lfTarotStart() {
+    LKU.drawn = [];
+    LKU.pool = shuffle(TAROT).slice(0, FAN_N);
     lfShow("lfTarot");
+    renderSlots();
+    renderFan();
+    renderTray(-1);
+    $("tfDone").textContent = "0";
+    $("tfOut").innerHTML = "";
+    var hn = $("tfHint"); if (hn) hn.style.display = "";
+  }
+  function tfReading(c, slot) {
+    var S = SUITS78[c.arc], meta = (c.kind === "major" ? "메이저 아르카나" : S.ko + " · 마이너 아르카나");
+    return '<div class="tf-read"><div class="rt">' +
+      '<div class="rh"><span class="pn">' + (slot + 1) + '장</span><b>' + esc(c.ko) + '</b></div>' +
+      '<div class="hsub">' + esc(c.no) + ' · ' + esc(c.en) + '</div>' +
+      '<div class="hsub slot">' + esc(SLOT_FULL[slot]) + ' · ' + esc(meta) + '</div>' +
+      '<div class="kws"><span>#' + esc(c.kw[0]) + '</span><span>#' + esc(c.kw[1]) + '</span></div>' +
+      '<p>' + esc(slot === 0 ? c.m : (slot === 1 ? c.a : c.d)) + '</p></div></div>';
   }
   function tfPick(i, btn) {
     if (LKU.drawn.length >= 3 || !btn || btn.classList.contains("flip")) return;
-    var c = LKU.pool[i];
-    btn.classList.add("flip");
-    btn.style.transform = "rotate(0deg) translateY(-16px) scale(1.07)";
-    btn.style.zIndex = 40;
-    var sib = $("tfArc").querySelectorAll(".tc");
-    for (var k = 0; k < sib.length; k++) { if (sib[k] !== btn) sib[k].classList.add("dim"); }
-    var slot = LKU.drawn.length;
+    var c = LKU.pool[i], slot = LKU.drawn.length;
     LKU.drawn.push({card: c, slot: slot});
-    var sl = $("tfSlots").querySelectorAll(".tf-slot");
-    for (var j = 0; j < sl.length; j++) {
-      var done = j < LKU.drawn.length;
-      sl[j].classList.toggle("done", done);
-      sl[j].classList.toggle("on", j === LKU.drawn.length);
-      if (done) sl[j].querySelector(".v").textContent = LKU.drawn[j].card.nm;
-    }
+    btn.classList.add("flip", "on");
+    btn.style.transform = "translateY(-8px) scale(1.1) rotate(0deg)";
+    btn.style.zIndex = 70;
+    var sib = $("tfArc").querySelectorAll(".tf-card"), k;
+    for (k = 0; k < sib.length; k++) { if (sib[k] !== btn) sib[k].classList.add("dim"); }
+    renderSlots();
+    renderTray(slot);
     $("tfDone").textContent = String(LKU.drawn.length);
-    var hint = $("tfOut").querySelector(".lf-note");
+    if (LKU.drawn.length >= 3) { var hn = $("tfHint"); if (hn) hn.style.display = "none"; }
+    var hint = $("tfOut").querySelector(".tf-hint");
     if (hint) hint.parentNode.removeChild(hint);
-    $("tfOut").insertAdjacentHTML("beforeend",
-      '<div class="tf-read">' +
-      '<div class="rh"><span class="pn" style="background:' + SLOT_CLR[slot] + '">' + (slot + 1) + '장</span>' +
-      '<b>' + c.nm + '</b><span class="kw">' + c.kw + '</span></div>' +
-      '<div class="hsub">' + SLOT_FULL[slot] + '</div>' +
-      '<p>' + (slot === 0 ? c.m : (slot === 1 ? c.a : c.d)) + '</p></div>');
+    $("tfOut").insertAdjacentHTML("beforeend", tfReading(c, slot));
+    var last = $("tfOut").lastElementChild;
+    setTimeout(function () {
+      try { if (last && last.scrollIntoView) last.scrollIntoView({behavior: "smooth", block: "nearest"}); } catch (e) {}
+    }, 420);
     if (LKU.drawn.length >= 3) {
       setTimeout(function () {
         $("tfOut").insertAdjacentHTML("beforeend", tfResult());
-        var go = $("tfGo"), ag = $("tfAgain");
+        var go = $("tfGo"), ag = $("tfAgain"), sh = $("tfShuffle2");
         if (go) go.onclick = function () { lfClose(); openDrill(go.getAttribute("data-pick") || "ox"); };
         if (ag) ag.onclick = function () { lfTarotStart(); };
-        var out = $("tfOut"); if (out.scrollIntoView) out.scrollIntoView({behavior: "smooth", block: "start"});
-      }, 640);
+        if (sh) sh.onclick = function () { lfTarotStart(); };
+      }, 700);
     }
   }
   function tfResult() {
@@ -3750,7 +4388,7 @@
       '<p>' + esc(f.d) + '</p></div>' +
       '<div class="tf-acts">' +
       '<button type="button" class="pri" id="tfGo" data-pick="' + pick + '">행운 문제 풀기</button>' +
-      '<button type="button" id="tfAgain">다시 뽑기</button></div>';
+      '<button type="button" id="tfShuffle2">다시 섞기</button></div>';
   }
 
   /* ---- 사주 ---- */
@@ -3928,9 +4566,10 @@
     });
     $("lfRandom").onclick = function () { lfOpen(Math.random() < 0.5 ? "tarot" : "saju"); };
     $("tfArc").addEventListener("click", function (e) {
-      var b = e.target.closest ? e.target.closest(".tc") : null; if (!b) return;
+      var b = e.target.closest ? e.target.closest(".tf-card") : null; if (!b) return;
       tfPick(+b.getAttribute("data-i"), b);
     });
+    $("tfShuffle").onclick = function () { lfTarotStart(); };
     $("sjCal").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("button[data-c]") : null; if (!b) return;
       SJ.c = b.getAttribute("data-c");
