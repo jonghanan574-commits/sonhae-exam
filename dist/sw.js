@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261204k";
+const VERSION = "sonhae-cbt-v20261207a";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 
@@ -13,6 +13,8 @@ const CORE_ASSETS = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-192-maskable.png",
+  "/icons/icon-512-maskable.png",
   "/icons/apple-touch-icon.png",
   "/assets/art_hero.webp",
   "/assets/art_study.webp",

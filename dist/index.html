@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#0F1B3D">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -49,23 +49,39 @@
   .page{padding:0 16px}
 
   /* ---------- splash ---------- */
-  .splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
-    background:linear-gradient(165deg,#0B1736 0%,#1B3A8F 58%,#2F5BE0 100%);color:#fff;pointer-events:none;
-    animation:splashOut .5s ease 1.05s forwards}
-  .splash .sp-logo{width:68px;height:68px;border-radius:22px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);
-    display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;letter-spacing:-.06em;
-    box-shadow:0 14px 34px rgba(0,0,0,.28)}
-  .splash .sp-t{font-size:18px;font-weight:800;letter-spacing:-.04em}
-  .splash .sp-s{font-size:12px;color:#BFD0F5;font-weight:700}
+  .splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+    background:#FFFFFF;color:var(--ink);
+    animation:splashOut .34s cubic-bezier(.4,0,.2,1) 1.40s forwards}
+  .splash .sp-mark{width:120px;height:120px;display:block;overflow:visible;margin-bottom:6px;
+    animation:spPop .62s cubic-bezier(.2,1.44,.42,1) .78s both}
+  .splash .sp-mark path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;
+    animation-name:spIn,spDraw;animation-fill-mode:forwards;animation-timing-function:ease,cubic-bezier(.25,.9,.3,1)}
+  .splash .sp-mark .g1{animation-duration:.34s,.44s;animation-delay:.02s,.08s}
+  .splash .sp-mark .g2{animation-duration:.34s,.44s;animation-delay:.08s,.14s}
+  .splash .sp-mark .a1{animation-duration:.30s,.40s;animation-delay:.08s,.12s}
+  .splash .sp-mark .a2{animation-duration:.30s,.48s;animation-delay:.14s,.32s}
+  .splash .sp-t{font-size:19.5px;font-weight:800;letter-spacing:-.045em;opacity:0;transform:translateY(9px);
+    animation:spUp .5s cubic-bezier(.22,.9,.3,1) .84s forwards}
+  .splash .sp-s{font-size:12.5px;font-weight:700;color:#93A0B8;letter-spacing:-.02em;opacity:0;transform:translateY(9px);
+    animation:spUp .5s cubic-bezier(.22,.9,.3,1) .94s forwards}
+  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
+  @keyframes spDraw{to{stroke-dashoffset:0}}
+  @keyframes spIn{to{opacity:1}}
+  @keyframes spPop{0%{transform:scale(.96)}55%{transform:scale(1.028)}100%{transform:scale(1)}}
+  @keyframes spUp{to{opacity:1;transform:none}}
   @keyframes splashOut{to{opacity:0;visibility:hidden}}
+  @media (prefers-reduced-motion:reduce){
+    .splash,.splash *{animation:none !important;opacity:1 !important;transform:none !important;stroke-dashoffset:0 !important}
+  }
 
   /* ---------- top bar ---------- */
   .top{border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);backdrop-filter:blur(14px);z-index:9}
   .top-in{display:flex;align-items:center;gap:10px;padding:0 16px 12px}
   .top .brand{display:flex;align-items:center;gap:10px}
-  .top .logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(150deg,#24479F,#3B6BF0);
-    color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:900;letter-spacing:-.06em;
-    box-shadow:0 6px 14px rgba(47,91,224,.28)}
+  .top .logo{width:38px;height:38px;border-radius:12px;background:#F2FBFE;border:1px solid #DEF4FB;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 4px 12px rgba(24,186,216,.16)}
+  .top .logo svg{width:26px;height:26px;display:block}
   .top .bt{display:flex;flex-direction:column;line-height:1.25}
   .top .bt b{font-size:15px;letter-spacing:-.035em}
   .top .bt i{font-style:normal;font-size:10.5px;color:var(--sub);font-weight:700}
@@ -636,8 +652,19 @@
 </head>
 <body>
 
-<div class="splash" id="splash">
-  <div class="sp-logo">쪽</div>
+<div class="splash" id="splash" aria-hidden="true">
+  <svg class="sp-mark" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="spGrad" x1="190" y1="200" x2="840" y2="730" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#76E6F8"/>
+        <stop offset="1" stop-color="#16B8D6"/>
+      </linearGradient>
+    </defs>
+    <path class="g1" d="M276.58 506.14L403.57 644.85" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".3"/>
+    <path class="g2" d="M403.57 644.85L708.35 340.08" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".3"/>
+    <path class="a1" d="M315.65 545.21L442.64 683.92" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".84"/>
+    <path class="a2" d="M442.64 683.92L747.42 379.15" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".84"/>
+  </svg>
   <div class="sp-t">손해보험 쪽집게</div>
   <div class="sp-s">51회 · 2,550문항</div>
 </div>
@@ -647,7 +674,16 @@
   <div class="top">
     <div class="top-in">
       <div class="brand">
-        <span class="logo">쪽</span>
+        <span class="logo">
+          <svg viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
+            <defs><linearGradient id="logoGrad" x1="190" y1="200" x2="840" y2="730" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#4FD6EE"/><stop offset="1" stop-color="#10A6C6"/></linearGradient></defs>
+            <path d="M276.58 506.14L403.57 644.85" stroke="url(#logoGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".32"/>
+            <path d="M403.57 644.85L708.35 340.08" stroke="url(#logoGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".32"/>
+            <path d="M315.65 545.21L442.64 683.92" stroke="url(#logoGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
+            <path d="M442.64 683.92L747.42 379.15" stroke="url(#logoGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
+          </svg>
+        </span>
         <div class="bt"><b>쪽집게 51회</b><i>손해보험 설계사 모의고사</i></div>
       </div>
       <span class="ver" id="verBadge">12.04 · 51회</span>
@@ -2166,7 +2202,21 @@
   renderHome();
   showScreen("scrHome");
 
-  setTimeout(function(){ var sp = $("splash"); if(sp && sp.parentNode) sp.parentNode.removeChild(sp); }, 1700);
+  /* splash: 1.4초 뒤 사라지고, 화면을 누르면 바로 건너뛴다 */
+  (function(){
+    var sp = $("splash"); if(!sp) return;
+    var closed = false;
+    function closeSplash(fast){
+      if(closed) return; closed = true;
+      if(fast){ sp.classList.add("skip"); }
+      setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); }, fast ? 200 : 0);
+    }
+    sp.addEventListener("click", function(){ closeSplash(true); });
+    sp.addEventListener("touchstart", function(){ closeSplash(true); }, {passive:true});
+    var still = false;
+    try{ still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
+    setTimeout(function(){ closeSplash(false); }, still ? 700 : 1780);
+  })();
 
   setTimeout(function(){
     for(var r=1;r<=ROUNDS;r++){
