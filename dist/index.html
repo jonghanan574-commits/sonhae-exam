@@ -51,19 +51,17 @@
   /* ---------- splash ---------- */
   .splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
     background:#FFFFFF;color:var(--ink);
-    animation:splashOut .34s cubic-bezier(.4,0,.2,1) 1.40s forwards}
+    animation:splashOut .34s cubic-bezier(.4,0,.2,1) 2.00s forwards}
   .splash .sp-mark{width:120px;height:120px;display:block;overflow:visible;margin-bottom:6px;
-    animation:spPop .62s cubic-bezier(.2,1.44,.42,1) .78s both}
+    animation:spPop .68s cubic-bezier(.2,1.44,.42,1) .86s both}
   .splash .sp-mark path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;
     animation-name:spIn,spDraw;animation-fill-mode:forwards;animation-timing-function:ease,cubic-bezier(.25,.9,.3,1)}
-  .splash .sp-mark .g1{animation-duration:.34s,.44s;animation-delay:.02s,.08s}
-  .splash .sp-mark .g2{animation-duration:.34s,.44s;animation-delay:.08s,.14s}
-  .splash .sp-mark .a1{animation-duration:.30s,.40s;animation-delay:.08s,.12s}
-  .splash .sp-mark .a2{animation-duration:.30s,.48s;animation-delay:.14s,.32s}
+  .splash .sp-mark .g1{animation-duration:.38s,.50s;animation-delay:.03s,.09s}
+  .splash .sp-mark .g2{animation-duration:.38s,.50s;animation-delay:.10s,.16s}
+  .splash .sp-mark .a1{animation-duration:.34s,.46s;animation-delay:.10s,.14s}
+  .splash .sp-mark .a2{animation-duration:.34s,.54s;animation-delay:.17s,.36s}
   .splash .sp-t{font-size:19.5px;font-weight:800;letter-spacing:-.045em;opacity:0;transform:translateY(9px);
-    animation:spUp .5s cubic-bezier(.22,.9,.3,1) .84s forwards}
-  .splash .sp-s{font-size:12.5px;font-weight:700;color:#93A0B8;letter-spacing:-.02em;opacity:0;transform:translateY(9px);
-    animation:spUp .5s cubic-bezier(.22,.9,.3,1) .94s forwards}
+    animation:spUp .58s cubic-bezier(.22,.9,.3,1) .98s forwards}
   .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   @keyframes spDraw{to{stroke-dashoffset:0}}
   @keyframes spIn{to{opacity:1}}
@@ -666,7 +664,6 @@
     <path class="a2" d="M442.64 683.92L747.42 379.15" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".84"/>
   </svg>
   <div class="sp-t">손해보험 쪽집게</div>
-  <div class="sp-s">51회 · 2,550문항</div>
 </div>
 
 <!-- ============ HOME ============ -->
@@ -2202,20 +2199,33 @@
   renderHome();
   showScreen("scrHome");
 
-  /* splash: 1.4초 뒤 사라지고, 화면을 누르면 바로 건너뛴다 */
+  /* splash: 2.0초에 페이드아웃 시작, 페이드아웃이 끝나는 2.34초에 DOM 제거(터치하면 즉시 건너뜀) */
   (function(){
     var sp = $("splash"); if(!sp) return;
-    var closed = false;
+    var closed = false, gone = false;
+    function removeSplash(){
+      if(gone) return; gone = true;
+      if(sp.parentNode) sp.parentNode.removeChild(sp);
+    }
     function closeSplash(fast){
       if(closed) return; closed = true;
-      if(fast){ sp.classList.add("skip"); }
-      setTimeout(function(){ if(sp.parentNode) sp.parentNode.removeChild(sp); }, fast ? 200 : 0);
+      if(fast){ sp.classList.add("skip"); setTimeout(removeSplash, 200); }
     }
     sp.addEventListener("click", function(){ closeSplash(true); });
     sp.addEventListener("touchstart", function(){ closeSplash(true); }, {passive:true});
+    sp.addEventListener("animationend", function(e){
+      if(e.animationName === "splashOut") removeSplash();
+    });
     var still = false;
     try{ still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
-    setTimeout(function(){ closeSplash(false); }, still ? 700 : 1780);
+    if(still){ setTimeout(removeSplash, 700); return; }
+    /* 페이드아웃 애니메이션이 끝나면 바로 제거, 안전장치로 2.6초 뒤에도 제거 */
+    try{
+      var anims = sp.getAnimations ? sp.getAnimations() : [], out = null;
+      for(var i=0;i<anims.length;i++){ if(anims[i].animationName === "splashOut") out = anims[i]; }
+      if(out && out.finished) out.finished.then(function(){ if(!closed) removeSplash(); }, function(){});
+    }catch(e){}
+    setTimeout(removeSplash, 2600);
   })();
 
   setTimeout(function(){
