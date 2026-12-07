@@ -477,9 +477,9 @@
     padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -10px 40px rgba(10,18,40,.24)}
   .sheet.on > .sc{transform:translateY(0)}
   .sc .grip{width:38px;height:4px;border-radius:99px;background:#D3DAE8;margin:9px auto 2px;flex:0 0 auto}
-  .sc .sh{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 10px;flex:0 0 auto}
-  .sc .sh b{font-size:16px;letter-spacing:-.035em}
-  .sc .sh span{font-size:11px;color:var(--sub);font-weight:700}
+  .sc-hd{display:flex;align-items:center;justify-content:space-between;padding:6px 18px 10px;flex:0 0 auto}
+  .sc-hd b{font-size:16px;letter-spacing:-.035em;color:#111827}
+  .sc-hd span{font-size:11px;color:var(--sub);font-weight:700}
   .sc .sbody{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 16px 14px;-webkit-overflow-scrolling:touch}
   .omr{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
   .omr .o{height:44px;border-radius:12px;border:1.4px solid var(--line);background:#fff;color:#5A6788;
@@ -1534,7 +1534,7 @@
   <div class="bd" data-close="omr"></div>
   <div class="sc">
     <div class="grip"></div>
-    <div class="sh"><b id="omrTitle">1회 답안지</b><span id="omrSub">0 / 50</span></div>
+    <div class="sc-hd"><b id="omrTitle">1회 답안지</b><span id="omrSub">0 / 50</span></div>
     <div class="sbody"><div class="omr" id="omrGrid"></div>
       <div class="legend" style="margin-top:14px">
         <span><i></i>미응답</span><span><i class="d"></i>응답</span><span><i class="p"></i>정답</span><span><i class="f"></i>오답</span>
@@ -1553,7 +1553,7 @@
   <div class="bd" data-close="res"></div>
   <div class="sc">
     <div class="grip"></div>
-    <div class="sh"><b id="resTitle">1회 채점 결과</b><span id="resMode">학습</span></div>
+    <div class="sc-hd"><b id="resTitle">1회 채점 결과</b><span id="resMode">학습</span></div>
     <div class="sbody" id="resBody"></div>
     <div class="sacts">
       <button type="button" class="pri" id="resWrong">틀린 문제 보기</button>
@@ -1567,7 +1567,7 @@
   <div class="bd" data-close="inst"></div>
   <div class="sc">
     <div class="grip"></div>
-    <div class="sh"><b>폰에 앱으로 설치하기</b><span>10초면 끝</span></div>
+    <div class="sc-hd"><b>폰에 앱으로 설치하기</b><span>10초면 끝</span></div>
     <div class="sbody">
       <div class="gline" id="installHint">크롬 브라우저 우측 상단 ⋮ → 앱 설치를 누르면 끝이에요.</div>
       <div class="gstep"><i>1</i><div><b>크롬으로 이 페이지 열기</b><span>카톡·네이버 같은 앱 안에서 열려 있으면 설치가 안 돼요. 우측 상단 ⋮ → 다른 브라우저로 열기</span></div></div>
