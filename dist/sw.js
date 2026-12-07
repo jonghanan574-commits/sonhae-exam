@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261207g";
+const VERSION = "sonhae-cbt-v20261207h";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
@@ -128,6 +128,12 @@ self.addEventListener("fetch", (event) => {
 
   if (/^\/b[1-6]\.json$/.test(path)) {
     event.respondWith(networkFirst(req, DATA));
+    return;
+  }
+
+  // 암기 드릴 문제은행(d/ox0~3.json, d/bl0~3.json)은 용량이 커서 한 번 받으면 캐시에서 바로
+  if (/^\/d\/(ox|bl)[0-3]\.json$/.test(path) || path === "/d/meta.json") {
+    event.respondWith(staleWhileRevalidate(req, DATA));
     return;
   }
 

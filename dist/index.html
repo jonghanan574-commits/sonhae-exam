@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
-<title>보험설계사 쪽집게 · 2026 최신 개정판 (51회 2,550문항)</title>
+<title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 4,000문항)</title>
 <meta name="description" content="2026 최신 개정판 완벽 반영. 손해·생명보험 설계사 자격시험 51회 2,550문항, 볼펜 필기와 보기 소거, 즉시 해설과 실전 채점, 오늘의 타로 3장·사주로 보는 공부 운세.">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e.error))});addEventListener("unhandledrejection",function(e){window.__errs.push("promise:"+String(e.reason))});</script>
 <style>
@@ -51,43 +51,37 @@
   #scrSolve.on{display:flex}
   .page{padding:0 16px}
 
-  /* ---------- splash · 한 획씩 그려지는 드로잉 인트로 ---------- */
-  .splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;overflow:hidden;
-    background:#FFFFFF;
-    color:var(--ink);will-change:opacity;
-    animation:splashOut .50s cubic-bezier(.4,0,.6,1) 2.30s forwards}
-  .splash .sp-mark{position:relative;width:132px;height:132px;display:block;overflow:visible;margin-bottom:2px;
-    opacity:0;transform:scale(.96);animation:spMarkIn .62s cubic-bezier(.24,.62,.26,1) .02s forwards}
-  .splash .sp-mark path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;
-    animation-name:spIn,spDraw;animation-fill-mode:forwards;animation-timing-function:ease,cubic-bezier(.45,.05,.26,1)}
-  /* 왼쪽 짧은 획(0.14~0.72s) → 긴 획(0.60~1.20s), 흐린 넓은 획이 뒤따라 번지고, 마지막에 보조 + 획 */
-  .splash .sp-mark .a1{animation-duration:.20s,.58s;animation-delay:.10s,.14s}
-  .splash .sp-mark .a2{animation-duration:.20s,.58s;animation-delay:.56s,.60s}
-  .splash .sp-mark .g1{animation-duration:.34s,.90s;animation-delay:.24s,.28s}
-  .splash .sp-mark .g2{animation-duration:.34s,.90s;animation-delay:.70s,.74s}
-  .splash .sp-mark .x1{animation-duration:.16s,.26s;animation-delay:1.02s,1.04s}
-  .splash .sp-mark .x2{animation-duration:.16s,.26s;animation-delay:1.12s,1.14s}
-  .splash .sp-t{position:relative;font-size:19.5px;font-weight:800;letter-spacing:-.05em;color:#111827;opacity:0;transform:translateY(8px);
-    animation:spUp .60s cubic-bezier(.24,.8,.3,1) .90s forwards}
-  .splash .sp-s{position:relative;font-size:10.5px;font-weight:800;letter-spacing:-.005em;color:#6B7280;opacity:0;
-    animation:spUp .55s cubic-bezier(.24,.8,.3,1) 1.08s forwards}
-  .splash .sp-s em{font-style:normal;color:#B45309;background:#FEF3C7;border-radius:99px;padding:2px 7px;margin-right:4px}
-  .splash .sp-bar{position:relative;width:94px;height:3px;border-radius:99px;background:#EDF2F8;overflow:hidden;margin-top:10px;opacity:0;
-    animation:spIn .40s ease 1.22s forwards}
-  .splash .sp-bar i{display:block;height:100%;width:0;border-radius:99px;
-    background:linear-gradient(90deg,#38BDF8,#0EA5E9 52%,#8B5CF6);
-    animation:spBar 1.02s cubic-bezier(.32,.62,.25,1) 1.22s forwards}
-  .splash.skip{animation:none;opacity:0;transition:opacity .20s ease}
+  /* ---------- splash · 1단계 파란 체크 → 2단계 보라 + (ㅡ→ㅣ) ---------- */
+  .splash{position:fixed;inset:0;z-index:300;background:#FFFFFF;display:grid;place-items:center;overflow:hidden;
+    color:var(--ink);will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
+  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
+  .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
+  .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
+  .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
+  .splash .sp-ck path{fill:none;stroke:#0EA5E9;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:1;stroke-dashoffset:1}
+  .splash .sp-ck .k1{animation:spDraw .30s cubic-bezier(.42,.02,.32,1) .16s forwards}
+  .splash .sp-ck .k2{animation:spDraw .46s cubic-bezier(.42,.02,.32,1) .46s forwards}
+  .splash .sp-pl{opacity:0;transform:scale(.92);
+    animation:spPlIn .46s cubic-bezier(.2,.7,.3,1) 1.28s forwards, spPlOut .50s cubic-bezier(.4,0,.55,1) 2.30s forwards}
+  .splash .sp-pl svg{width:124px;height:124px;overflow:visible;display:block;margin:0 auto}
+  .splash .sp-pl path{fill:none;stroke:#7C3AED;stroke-width:16;stroke-linecap:round;
+    stroke-dasharray:1;stroke-dashoffset:1}
+  .splash .sp-pl .h{animation:spDraw .38s cubic-bezier(.35,.08,.28,1) 1.42s forwards}
+  .splash .sp-pl .v{animation:spDraw .34s cubic-bezier(.35,.08,.28,1) 1.82s forwards}
+  .splash .sp-bn{margin-top:15px;font-size:16px;font-weight:900;letter-spacing:-.045em;color:#111827;opacity:0;
+    animation:spUp .40s ease 1.98s forwards}
+  .splash .sp-bn em{font-style:normal;color:#7C3AED;margin-left:4px}
+  .splash .sp-bs{margin-top:4px;font-size:10.5px;font-weight:800;color:#8B93A1;letter-spacing:-.01em;opacity:0;
+    animation:spUp .40s ease 2.06s forwards}
   @keyframes spDraw{to{stroke-dashoffset:0}}
-  @keyframes spIn{to{opacity:1}}
-  @keyframes spMarkIn{to{opacity:1;transform:scale(1)}}
   @keyframes spUp{to{opacity:1;transform:none}}
-  @keyframes spBar{to{width:100%}}
-  @keyframes spGlow{to{opacity:1}}
+  @keyframes spCkStage{0%{opacity:0;transform:scale(.94)}12%{opacity:1;transform:scale(1)}72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
+  @keyframes spPlIn{to{opacity:1;transform:scale(1)}}
+  @keyframes spPlOut{to{opacity:0;transform:scale(1.06)}}
   @keyframes splashOut{to{opacity:0;visibility:hidden}}
   @media (prefers-reduced-motion:reduce){
-    .splash,.splash *{animation:none !important;opacity:1 !important;transform:none !important;stroke-dashoffset:0 !important}
-    .splash .sp-bar i{width:100% !important}
+    .splash{display:none}
   }
 
   /* ---------- top bar ---------- */
@@ -873,6 +867,7 @@
     radial-gradient(130% 260px at 50% 102%, #E4F7FC 0%, rgba(228,247,252,0) 72%),
     linear-gradient(180deg,#F9FCFD,#F4F9FB 260px,#F4F9FB 100%)}
   #scrDrill.on{display:flex;flex-direction:column}
+  #scrDrill [hidden]{display:none !important}
   .dr-top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:9px;
     padding:calc(9px + env(safe-area-inset-top)) 16px 9px;background:rgba(255,255,255,.9);
     -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid #EAF2F6}
@@ -887,7 +882,7 @@
   .dr-prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00B4D8,#76E6F8);transition:width .3s ease}
   .dr-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 16px 14px;-webkit-overflow-scrolling:touch;
     display:flex;flex-direction:column}
-  .dr-card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:17px 18px 18px;box-shadow:var(--sh);margin:0 0 auto}
+  .dr-card{background:#fff;border:1px solid var(--line);border-radius:24px;padding:17px 18px 18px;box-shadow:var(--sh);margin:auto 0}
   .dr-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
   .dr-score{font-size:9.5px;font-weight:800;color:#97ABB6;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
   .dr-tag{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:900;letter-spacing:.01em;
@@ -930,6 +925,77 @@
     box-shadow:0 10px 22px rgba(10,143,166,.22)}
   .dr-next:active{transform:scale(.99)}
   .dr-next[disabled]{background:#E5E7EB;color:#A6B9C3;box-shadow:none}
+
+  /* ---------- 과목 선택 ---------- */
+  .dr-pick{display:flex;flex-direction:column;gap:11px;padding:2px 0 8px}
+  .pk-head{padding:4px 2px 10px}
+  .pk-head b{display:block;font-size:22px;font-weight:900;letter-spacing:-.055em;color:#111827}
+  .pk-head b em{font-style:normal;color:#0284C7}
+  .pk-head span{display:block;margin-top:6px;font-size:11.5px;font-weight:700;color:#8A9AA6;letter-spacing:-.02em}
+  .pk-c{display:flex;align-items:center;gap:13px;width:100%;text-align:left;border:1px solid var(--bd);
+    background:linear-gradient(150deg,var(--bg) 0%,#fff 86%);border-radius:22px;padding:16px 15px;
+    box-shadow:0 10px 22px rgba(17,24,39,.055);cursor:pointer;transition:transform .15s ease,box-shadow .15s ease}
+  .pk-c:active{transform:scale(.985);box-shadow:0 5px 12px rgba(17,24,39,.06)}
+  .pk-ic{flex:0 0 auto;width:50px;height:50px;border-radius:16px;display:grid;place-items:center;color:#fff;
+    background:linear-gradient(140deg,var(--c1),var(--c2));box-shadow:0 9px 18px rgba(17,24,39,.14)}
+  .pk-ic svg{width:26px;height:26px;display:block}
+  .pk-tx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .pk-tx b{font-size:16px;font-weight:900;letter-spacing:-.045em;color:#111827}
+  .pk-tx span{font-size:11px;font-weight:700;color:#5E7482;letter-spacing:-.025em}
+  .pk-tx i{font-style:normal;margin-top:3px;font-size:9.5px;font-weight:800;color:var(--c1);opacity:.85;letter-spacing:-.02em}
+  .pk-n{flex:0 0 auto;font-size:9.5px;font-weight:900;color:var(--c1);background:#fff;border:1px solid var(--bd);
+    border-radius:99px;padding:5px 9px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .pk-go{flex:0 0 auto;color:#B9C6CF;font-size:20px;font-weight:700;line-height:1;margin-left:-2px}
+  .pk-tip{margin:4px 2px 0;font-size:10px;font-weight:700;color:#A2B2BD;text-align:center;letter-spacing:-.02em}
+
+  /* ---------- 채점 대기 (광고) ---------- */
+  .dr-grade{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 6px 40px}
+  .dg-ic{position:relative;width:94px;height:94px;margin-bottom:18px}
+  .dg-ic svg{width:94px;height:94px;transform:rotate(-90deg)}
+  .dg-ic i{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-style:normal}
+  .dr-grade>b{font-size:19px;font-weight:900;letter-spacing:-.05em;color:#111827}
+  .dr-grade>p{margin-top:8px;font-size:12.5px;line-height:1.65;font-weight:700;color:#6B7C8C;letter-spacing:-.03em}
+  .dg-ad{margin-top:22px;width:100%;max-width:320px;border-radius:16px;border:1px solid #E4EDF3;background:#fff;
+    padding:12px 13px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 24px rgba(17,24,39,.06);text-align:left}
+  .dg-ad .ad{flex:0 0 auto;font-size:9px;font-weight:900;color:#fff;background:#9AA9B6;border-radius:5px;padding:3px 5px}
+  .dg-ad .t{flex:1 1 auto;font-size:11px;font-weight:800;color:#5E7482;letter-spacing:-.02em}
+  .dg-ad .t small{display:block;margin-top:2px;font-size:9.5px;font-weight:700;color:#A2B2BD}
+  .dg-ad i{font-style:normal;font-size:15px;color:#CBD5E1;letter-spacing:2px}
+  .dg-bar{margin-top:18px;width:150px;height:3px;border-radius:99px;background:#E9F1F5;overflow:hidden}
+  .dg-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00B4D8,#7C3AED);animation:dgBar 2.55s cubic-bezier(.32,.62,.3,1) forwards}
+  @keyframes dgBar{to{width:100%}}
+  @keyframes dgSpin{to{transform:rotate(360deg)}}
+
+  /* ---------- 결과 · 오답 해설 ---------- */
+  .dr-card.rs{padding:18px 16px 16px}
+  .rs-head{text-align:center;padding:2px 0 4px}
+  .rs-ring{position:relative;width:112px;height:112px;margin:0 auto 12px}
+  .rs-ring svg{width:112px;height:112px;transform:rotate(-90deg)}
+  .rs-ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;letter-spacing:-.06em;color:#0F172A}
+  .rs-ring b small{font-size:12px;font-weight:800;color:#8A9AA6;margin-left:1px}
+  .rs-title{font-size:19px;font-weight:900;letter-spacing:-.05em;color:#111827}
+  .rs-sub{margin-top:5px;font-size:11px;font-weight:700;color:#8A9AA6;letter-spacing:-.02em}
+  .rs-pill{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:9.5px;font-weight:900;color:#0284C7;background:#E8F6FD;border-radius:99px;padding:5px 10px}
+  .rs-wt{display:flex;align-items:baseline;justify-content:space-between;margin:20px 2px 9px}
+  .rs-wt b{font-size:13px;font-weight:900;color:#111827;letter-spacing:-.03em}
+  .rs-wt span{font-size:9.5px;font-weight:700;color:#A2B2BD;letter-spacing:-.02em}
+  .rs-i{position:relative;border:1px solid #F2E1E4;background:linear-gradient(160deg,#FFFAFB 0%,#fff 70%);border-radius:18px;padding:13px 14px 13px 42px;margin-bottom:9px}
+  .rs-no{position:absolute;left:13px;top:13px;width:20px;height:20px;border-radius:50%;background:#FDE8EA;color:#C0455A;font-size:10px;font-weight:900;display:grid;place-items:center}
+  .rs-q{font-size:12.5px;line-height:1.62;font-weight:700;color:#1F2937;letter-spacing:-.03em;word-break:keep-all}
+  .rs-q u{text-decoration:none;color:#0284C7;font-weight:900;border-bottom:2px solid #A5E4F3;padding:0 2px}
+  .rs-b{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+  .rs-b span{font-size:9.5px;font-weight:800;border-radius:99px;padding:3px 8px;letter-spacing:-.01em}
+  .rs-b .my{background:#FDE8EA;color:#B8435A}
+  .rs-b .cr{background:#E7F8F0;color:#0B7A55}
+  .rs-why{margin-top:9px;padding:9px 11px;border-radius:12px;background:#F7FAFC;border:1px solid #EAF2F6;
+    font-size:11px;line-height:1.66;color:#40586A;font-weight:600;word-break:keep-all}
+  .rs-why b{display:block;color:#0284C7;font-size:9.5px;font-weight:900;margin-bottom:3px;letter-spacing:.01em}
+  .rs-perfect{text-align:center;padding:16px 6px 6px;font-size:12.5px;line-height:1.7;font-weight:700;color:#0B7A55;background:#EDFBF4;border:1px solid #CDEFE0;border-radius:16px;margin-top:16px}
+  .rs-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding-bottom:2px}
+  .rs-acts button{height:50px;border-radius:16px;border:0;font-size:13.5px;font-weight:900;letter-spacing:-.03em;cursor:pointer;text-align:center;display:block;width:100%}
+  .rs-acts .pri{background:linear-gradient(135deg,#0284C7,#00B4D8);color:#fff;box-shadow:0 10px 22px rgba(10,143,166,.22)}
+  .rs-acts .sec{background:#fff;border:1.5px solid #DDE9F0;color:#2F4CB5}
+  .rs-acts .gho{background:transparent;color:#93A2AE;font-size:12px;height:42px}
   .dr-sum{text-align:center;padding:8px 2px 2px}
   .dr-sum .rg{width:104px;height:104px;margin:2px auto 14px;position:relative;display:grid;place-items:center}
   .dr-sum .rg svg{position:absolute;inset:0;width:104px;height:104px;transform:rotate(-90deg)}
@@ -1475,28 +1541,20 @@
 <body>
 
 <div class="splash" id="splash" aria-hidden="true">
-  <svg class="sp-mark" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="spGrad" x1="190" y1="200" x2="840" y2="730" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#38BDF8"/>
-        <stop offset=".55" stop-color="#0EA5E9"/>
-        <stop offset="1" stop-color="#0284C7"/>
-      </linearGradient>
-      <linearGradient id="spPlus" x1="760" y1="150" x2="900" y2="270" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#A78BFA"/>
-        <stop offset="1" stop-color="#7C3AED"/>
-      </linearGradient>
-    </defs>
-    <path class="g1" d="M276.58 506.14L403.57 644.85" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".26"/>
-    <path class="g2" d="M403.57 644.85L708.35 340.08" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".26"/>
-    <path class="a1" d="M315.65 545.21L442.64 683.92" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
-    <path class="a2" d="M442.64 683.92L747.42 379.15" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
-    <path class="x1" d="M866 130V286" pathLength="1" stroke="url(#spPlus)" stroke-width="46" stroke-linecap="round"/>
-    <path class="x2" d="M788 208H944" pathLength="1" stroke="url(#spPlus)" stroke-width="46" stroke-linecap="round"/>
-  </svg>
-  <div class="sp-t">보험설계사 쪽집게</div>
-  <div class="sp-s"><em>2026 최신 개정판</em>51회 2,550문항</div>
-  <span class="sp-bar" aria-hidden="true"><i></i></span>
+  <div class="sp-stage sp-ck">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <path class="k1" d="M44 104L80 141" pathLength="1"/>
+      <path class="k2" d="M80 141L156 56" pathLength="1"/>
+    </svg>
+  </div>
+  <div class="sp-stage sp-pl">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <path class="h" d="M52 100H148" pathLength="1"/>
+      <path class="v" d="M100 52V148" pathLength="1"/>
+    </svg>
+    <div class="sp-bn">보험설계사 <em>쪽집게</em></div>
+    <div class="sp-bs">2026 최신 개정판</div>
+  </div>
 </div>
 
 <!-- ============ LOGIN / ONBOARDING ============ -->
@@ -1643,8 +1701,7 @@
       </span>
       <span class="cx">
         <b>핵심 암기 OX</b>
-        <span>법규·숫자를 O/X로 1분 점검</span>
-        <div class="cbar"><span class="tr"><i id="oxBar" style="width:0"></i></span><span class="n" id="oxCnt">0 / 36</span></div>
+        <span>손해·공통·제3·생명 4과목 · 20문제씩</span>
       </span>
       <span class="go">›</span>
     </button>
@@ -1661,7 +1718,6 @@
       <span class="cx">
         <b>핵심 숫자 빈칸</b>
         <span>청약철회·소멸시효 숫자만 콕</span>
-        <div class="cbar"><span class="tr"><i id="blankBar" style="width:0"></i></span><span class="n" id="blankCnt">0 / 24</span></div>
       </span>
       <span class="go">›</span>
     </button>
@@ -1825,13 +1881,15 @@
       <button type="button" data-dm="ox" class="on">OX</button>
       <button type="button" data-dm="blank">빈칸</button>
     </div>
-    <span class="dr-count" id="drCount">1 / 36</span>
+    <span class="dr-count" id="drCount"></span>
   </div>
-  <div class="dr-prog"><i id="drBar"></i></div>
-  <div class="dr-body">
-    <div class="dr-card" id="drCard"></div>
+  <div class="dr-prog" id="drProg"><i id="drBar"></i></div>
+  <div class="dr-body" id="drBody">
+    <div class="dr-pick" id="drPick"></div>
+    <div class="dr-card" id="drCard" hidden></div>
+    <div class="dr-grade" id="drGrade" hidden></div>
   </div>
-  <div class="dr-foot" id="drFoot">
+  <div class="dr-foot" id="drFoot" hidden>
     <button type="button" class="dr-next" id="drNext" disabled>정답을 골라 주세요</button>
   </div>
 </section>
@@ -2347,7 +2405,7 @@
       : '합격까지 <em>한 문제씩</em>';
     if($("heroSub")) $("heroSub").textContent = t.answered
       ? ("지금까지 "+t.answered.toLocaleString()+"문항 · "+(t.n?("평균 "+avg+"점"):"채점 전"))
-      : "2026년 최신 출제기준 · 51회 2,550문항";
+      : "2026년 최신 출제기준 · 51회 모의고사 + 4과목 암기 4,000문항";
     $("heroStats").innerHTML =
       '<div class="h-meta"><div class="v">'+t.answered.toLocaleString()+'<small>문항</small></div><div class="k">푼 문제</div></div>'+
       '<span class="h-sep"></span>'+
@@ -2382,14 +2440,9 @@
       openQ(SPECIAL, (gN || nq2 < 0) ? 0 : nq2);
     };
 
-    /* 오늘의 학습 */
-    var oxN = drillCount("ox"), blN = drillCount("blank");
-    $("oxBar").style.width = Math.round(oxN/OX.length*100)+"%";
-    $("oxCnt").textContent = oxN + " / " + OX.length;
-    $("blankBar").style.width = Math.round(blN/BLANK.length*100)+"%";
-    $("blankCnt").textContent = blN + " / " + BLANK.length;
-    $("oxCard").onclick = function(){ openDrill("ox"); };
-    $("blankCard").onclick = function(){ openDrill("blank"); };
+    /* 오늘의 학습 — 과목 선택으로 진입 */
+    $("oxCard").onclick = function(){ dlOpenPick("ox"); };
+    $("blankCard").onclick = function(){ dlOpenPick("blank"); };
     $("luckCard").onclick = function(){ lfOpen(); };
     $("luckMini").textContent = "정통 타로 78장 · 사주로 보는 오늘의 운세";
 
@@ -2397,7 +2450,12 @@
     var ps = subjStats(), ph = "";
     for(var pi=0; pi<PART.length; pi++){
       var p = PART[pi];
-      if(p.soon){
+      if(p.drill != null){
+        ph += '<button type="button" class="hp" data-drill="'+p.drill+'" style="--pc:'+p.c+';--pcs:'+p.cs+'">'+
+          '<span class="hp-top"><span class="tag">'+p.tag+'</span><span class="qt">'+p.q+'</span></span>'+
+          '<span class="nm">'+p.nm+'</span>'+
+          '<span class="hp-bot"><span class="bar"><i style="width:100%"></i></span><span class="pct">OX</span></span></button>';
+      } else if(p.soon){
         ph += '<button type="button" class="hp soon" aria-disabled="true">'+
           '<span class="hp-top"><span class="tag">'+p.tag+'</span><span class="qt">'+p.q+'</span></span>'+
           '<span class="nm">'+p.nm+'</span>'+
@@ -3421,7 +3479,7 @@
     {k:0, tag:"1과목", nm:"손해보험", q:"884문항", c:"#0284C7", cs:"#E0F2FE"},
     {k:1, tag:"2과목", nm:"공통·법규", q:"782문항", c:"#6366F1", cs:"#EEF2FF"},
     {k:2, tag:"3과목", nm:"제3보험", q:"884문항", c:"#059669", cs:"#ECFDF5"},
-    {soon:true, tag:"4과목", nm:"생명보험", q:"준비 중", c:"#9CA3AF", cs:"#F1F5F9"}
+    {drill:3, tag:"4과목", nm:"생명보험", q:"1,000문항", c:"#7C3AED", cs:"#F5F0FF"}
   ];
   function subjStats(){
     var o = [{c:0,t:0},{c:0,t:0},{c:0,t:0}];
@@ -3444,188 +3502,274 @@
   function drillCount(m){ return Object.keys(drillIds(m)).length; }
   function drillSave(){ saveMap(DRILLKEY, drillStore); }
 
-  var OX = [
-    {q:"청약철회는 보험증권을 받은 날부터 15일 이내에 할 수 있다.", a:true, e:"맞습니다. 증권을 받은 날부터 15일이고, 전화·인터넷 같은 통신판매는 청약일부터 30일입니다."},
-    {q:"통신판매로 가입한 보험의 청약철회 기간은 청약일부터 30일이다.", a:true, e:"맞습니다. 통신판매는 30일로 일반 계약(15일)보다 길게 잡혀 있습니다."},
-    {q:"청약일부터 30일이 지나면 청약철회를 할 수 없다.", a:true, e:"맞습니다. 15일이 지났더라도 청약일부터 30일이 넘으면 철회할 수 없습니다."},
-    {q:"품질보증해지는 보험계약이 성립한 날부터 3개월간 제공된다.", a:true, e:"맞습니다. 증권을 받은 날이 아니라 계약이 성립한 날부터 3개월입니다."},
-    {q:"계약 전 알릴 의무는 보험계약자와 피보험자가 진다.", a:true, e:"맞습니다. 수익자는 고지의무를 지지 않습니다."},
-    {q:"계약 전 알릴 의무 위반을 안 날부터 1개월이 지나면 회사는 계약을 해지할 수 없다.", a:true, e:"맞습니다. 안 날부터 1개월, 성립일부터 3년이 지나면 해지할 수 없습니다."},
-    {q:"계약이 성립한 날부터 3년이 지나면 고지의무 위반을 이유로 계약을 해지할 수 없다.", a:true, e:"맞습니다. 고지의무 위반 해지의 두 번째 시간 제한이 3년입니다."},
-    {q:"보험금 청구권의 소멸시효는 3년이다.", a:true, e:"맞습니다. 고객의 권리는 3년, 회사의 보험료 청구권은 2년으로 기억해 두세요."},
-    {q:"보험료 반환청구권의 소멸시효는 3년이다.", a:false, e:"틀렸습니다. 보험료 반환청구권은 2년입니다. 고객 3년·회사 2년으로 구분합니다."},
-    {q:"보험가액의 80% 이상을 가입해야 80% 코인슈어런스가 적용된다.", a:true, e:"맞습니다. 80% 이상이면 실제 손해액을 보상하고, 미만이면 비례보상합니다."},
-    {q:"80% 코인슈어런스는 공장물건에도 적용된다.", a:false, e:"틀렸습니다. 주택물건과 일반물건에 적용되고 공장물건에는 적용하지 않습니다."},
-    {q:"80% 미만 가입 시 보상액은 '손해액 × 가입금액 ÷ (보험가액 × 80%)'로 계산한다.", a:true, e:"맞습니다. 분모에 보험가액의 80%가 들어가는 것이 핵심입니다."},
-    {q:"자동복원은 1회 사고 지급보험금이 보험가입금액의 80% 미만일 때 가입금액이 채워지는 제도다.", a:true, e:"맞습니다. 지급보험금이 80% 미만이면 다음 사고를 위해 가입금액이 자동으로 복원됩니다."},
-    {q:"자동복원과 80% 코인슈어런스는 같은 제도다.", a:false, e:"틀렸습니다. 자동복원은 가입금액 기준, 코인슈어런스는 보험가액 기준입니다."},
-    {q:"콘도미니엄과 오피스텔은 주택물건에 포함된다.", a:false, e:"틀렸습니다. 콘도·오피스텔·일반 기숙사는 일반물건입니다. 공장 구내 기숙사만 공장물건입니다."},
-    {q:"공장 구내에 있는 기숙사는 공장물건으로 분류한다.", a:true, e:"맞습니다. 공장 안에 있는 기숙사는 공장물건, 그 밖의 기숙사는 일반물건입니다."},
-    {q:"폭발·파열 손해는 주택물건에서만 기본으로 담보된다.", a:true, e:"맞습니다. 폭발·파열은 주택물건만 기본 담보입니다."},
-    {q:"피보험자와 같은 세대에 사는 가족 소유의 가재도구도 별도 약정 없이 보험목적에 포함된다.", a:true, e:"맞습니다. 같은 세대에 사는 가족의 가재도구는 별도 약정 없이 포함됩니다."},
-    {q:"업무상 재해로 4일 이상 요양이 필요하면 산재보험이 적용된다.", a:true, e:"맞습니다. 4일 이상 요양이 기준입니다."},
-    {q:"3일 이내의 경미한 부상은 회사가 근로기준법에 따라 치료비를 부담한다.", a:true, e:"맞습니다. 산재는 4일 이상, 3일 이내는 회사가 근로기준법상 치료비를 부담합니다."},
-    {q:"2026년 8월 개정 교재부터 실손의료보험은 4세대 기준으로 출제된다.", a:false, e:"틀렸습니다. 개정 교재부터는 5세대 실손 기준으로 출제됩니다."},
-    {q:"손해보험 설계사 시험은 손해보험 1~33번, 제3보험 18~50번을 채점한다.", a:true, e:"맞습니다. 두 영역이 18~33번에서 겹칩니다."},
-    {q:"손해보험과 제3보험 두 영역 모두 60점 이상이어야 합격이다.", a:true, e:"맞습니다. 한쪽이 60점 미만이면 과락입니다."},
-    {q:"18번 문항의 배점은 4점이다.", a:true, e:"맞습니다. 18번만 4점이고 나머지는 3점입니다."},
-    {q:"청구권대위는 보험금을 지급한 때, 잔존물대위는 전부 지급한 때 성립한다.", a:true, e:"맞습니다. '청구는 지급, 잔존물은 전부'로 외웁니다."},
-    {q:"보험회사가 보험금을 지급하면 보험계약자의 권리는 아무에게도 넘어가지 않는다.", a:false, e:"틀렸습니다. 회사가 지급한 범위에서 제3자에 대한 권리가 회사로 넘어갑니다(대위)."},
-    {q:"실손의료보험은 손해보험에 속한다.", a:true, e:"맞습니다. 실손은 손해보험 상품입니다."},
-    {q:"제3보험은 상해와 질병을 담보하는 보험이다.", a:true, e:"맞습니다. 제1보험 생명, 제2보험 손해, 제3보험 상해·질병입니다."},
-    {q:"생명보험은 제3보험에 해당한다.", a:false, e:"틀렸습니다. 생명보험은 제1보험입니다."},
-    {q:"보험료를 내지 않으면 별도의 최고 없이 계약이 즉시 해지된다.", a:false, e:"틀렸습니다. 최고를 거쳐 일정 기간이 지나야 해지됩니다."},
-    {q:"약관의 중요한 내용을 설명하지 않으면 회사는 그 내용을 계약의 내용으로 주장할 수 없다.", a:true, e:"맞습니다. 설명의무 위반 시 그 부분은 계약 내용으로 주장할 수 없습니다."},
-    {q:"화재보험의 보험가액은 사고가 발생한 때의 가액으로 평가한다.", a:true, e:"맞습니다. 보험가액은 사고 발생 시점의 가액이 기준입니다."},
-    {q:"보험계약자는 보험사고가 생긴 것을 안 때 회사에 지체 없이 알려야 한다.", a:true, e:"맞습니다. 사고 발생을 안 때의 통지의무입니다."},
-    {q:"보험수익자를 지정하거나 바꿀 때는 피보험자의 동의가 필요하다.", a:true, e:"맞습니다. 타인을 위한 보험이므로 피보험자의 동의가 필요합니다."},
-    {q:"보험의 목적에 피보험이익이 없으면 그 손해보험계약은 무효다.", a:true, e:"맞습니다. 피보험이익이 없는 손해보험계약은 무효입니다."},
-    {q:"실제 손해액보다 많은 보험금을 받을 수 있다.", a:false, e:"틀렸습니다. 초과보험은 초과 부분이 무효이고, 실제 손해액을 넘는 보험금은 지급되지 않습니다."}
-  ];
+  /* =========================================================
+     암기 드릴 2.0 — 4과목 × 1,000문항 · 20문제 세트
+     과목 선택 → 20문제 → 채점 대기(광고) → 점수·오답 해설
+     2026-12-07
+     ========================================================= */
+  var DLSUBJ = [
+    {n:"손해보험", d:"화재·자동차·보증·해상", note:"진짜 시험에 잘 나오는 핵심 기출 위주",
+     c1:"#3B5BDB", c2:"#6D8BFF", bg:"#EEF3FF", bd:"#D9E2FF",
+     ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2l7.2 3v5.5c0 4.3-2.9 7.6-7.2 9.1-4.3-1.5-7.2-4.8-7.2-9.1V6.2z"/><path d="M8.9 11.9l2.2 2.2 4-4.3"/></svg>'},
+    {n:"공통법규", d:"보험업법·모집질서·금소법", note:"법규 숫자와 벌칙은 한 번에 정리",
+     c1:"#B45309", c2:"#F59E0B", bg:"#FFF7EA", bd:"#FAE3BB",
+     ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4v17.2"/><path d="M5.6 7.2h12.8"/><path d="M5.6 7.2L3.2 13h4.8z"/><path d="M18.4 7.2L16 13h4.8z"/><path d="M8.2 20.6h7.6"/></svg>'},
+    {n:"제3보험", d:"상해·질병·간병·실손", note:"5세대 실손·간병 기준까지 콕",
+     c1:"#0B8F63", c2:"#34D399", bg:"#EDFBF4", bd:"#CDEFE0",
+     ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.2s-7.6-4.5-7.6-9.4A4.3 4.3 0 0 1 12 8.2a4.3 4.3 0 0 1 7.6 2.6c0 4.9-7.6 9.4-7.6 9.4z"/><path d="M8.6 12.4h2.2l1.1-2.2 1.6 4 1.1-1.8h1.9"/></svg>'},
+    {n:"생명보험", d:"종신·정기·변액·연금", note:"변액 최저보증·수익자 규칙까지",
+     c1:"#7C3AED", c2:"#A78BFA", bg:"#F5F0FF", bd:"#E3D7FF",
+     ic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.4c-4.4-2.6-7.4-5-7.4-8.6A3.9 3.9 0 0 1 12 9.4a3.9 3.9 0 0 1 7.4 2.4c0 3.6-3 6-7.4 8.6z"/><path d="M12 9.4V5.2"/><path d="M12 5.2c1.6 0 2.6-.9 2.6-2.2-1.6 0-2.6.9-2.6 2.2z"/></svg>'}];
 
-  var BLANK = [
-    {q:"청약철회는 보험증권을 받은 날부터 ___ 이내에 할 수 있습니다.", o:["7일","15일","30일","3개월"], a:1, e:"15일입니다. 통신판매(전화·인터넷)는 청약일부터 30일로 더 깁니다."},
-    {q:"통신판매로 체결한 보험계약의 청약철회 기간은 청약일부터 ___ 입니다.", o:["15일","20일","30일","3개월"], a:2, e:"30일입니다. 일반 계약의 15일과 구분해 외웁니다."},
-    {q:"품질보증해지는 보험이 성립한 날부터 ___ 동안 제공됩니다.", o:["1개월","2개월","3개월","6개월"], a:2, e:"3개월입니다. 기준은 '증권 수령일'이 아니라 '성립일'입니다."},
-    {q:"계약 전 알릴 의무 위반을 안 날부터 ___ 이 지나면 회사는 계약을 해지할 수 없습니다.", o:["14일","1개월","3개월","1년"], a:1, e:"1개월입니다. 성립일부터 3년과 함께 두 개의 시간 제한을 기억하세요."},
-    {q:"계약 전 알릴 의무 위반은 계약 성립일부터 ___ 이 지나면 이유로 해지할 수 없습니다.", o:["1년","2년","3년","5년"], a:2, e:"3년입니다."},
-    {q:"보험금 청구권의 소멸시효는 ___ 입니다.", o:["1년","2년","3년","5년"], a:2, e:"3년입니다. 고객의 권리는 3년입니다."},
-    {q:"보험료 반환청구권의 소멸시효는 ___ 입니다.", o:["1년","2년","3년","5년"], a:1, e:"2년입니다. 회사의 권리는 2년입니다."},
-    {q:"코인슈어런스는 보험가액의 ___ 이상을 가입해야 적용됩니다.", o:["60%","70%","80%","100%"], a:2, e:"80%입니다. 80% 이상이면 실제 손해액을 보상합니다."},
-    {q:"80% 미만 가입 시 보상액은 '손해액 × 가입금액 ÷ (보험가액 × ___)'로 계산합니다.", o:["60%","70%","80%","100%"], a:2, e:"분모의 80%가 핵심입니다. 보험가액의 80%를 기준으로 비례보상합니다."},
-    {q:"자동복원은 1회 사고 지급보험금이 보험가입금액의 ___ 미만일 때 가입금액이 채워지는 제도입니다.", o:["50%","70%","80%","90%"], a:2, e:"80%입니다. 가입금액 기준이라는 점이 코인슈어런스와 다릅니다."},
-    {q:"업무상 재해로 ___ 이상 요양이 필요하면 산재보험이 적용됩니다.", o:["2일","3일","4일","7일"], a:2, e:"4일입니다. 3일 이내는 회사가 근로기준법상 치료비를 부담합니다."},
-    {q:"18번 문항의 배점은 ___ 입니다.", o:["2점","3점","4점","5점"], a:2, e:"18번만 4점입니다."},
-    {q:"손해보험·제3보험 두 영역 모두 ___ 이상이어야 합격입니다.", o:["50점","55점","60점","70점"], a:2, e:"각 60점 이상입니다. 한쪽만 높아도 과락입니다."},
-    {q:"손해보험 설계사 시험의 손해보험 채점 범위는 ___ 번입니다.", o:["1~25번","1~33번","18~50번","1~50번"], a:1, e:"1~33번입니다."},
-    {q:"제3보험 채점 범위는 ___ 번입니다.", o:["1~33번","18~33번","18~50번","34~50번"], a:2, e:"18~50번입니다. 18~33번은 두 영역에서 함께 채점됩니다."},
-    {q:"18번을 제외한 문항의 배점은 ___ 입니다.", o:["2점","3점","4점","5점"], a:1, e:"3점입니다. 32문항×3점 + 18번 4점 = 100점입니다."},
-    {q:"청구권대위는 보험금을 ___ 때 성립합니다.", o:["청구한","지급한","약정한","통지한"], a:1, e:"지급한 때입니다."},
-    {q:"잔존물대위는 보험금을 ___ 지급한 때 성립합니다.", o:["일부","전부","절반","분할"], a:1, e:"전부 지급한 때입니다. '청구는 지급, 잔존물은 전부'."},
-    {q:"폭발·파열 손해는 ___ 에서만 기본으로 담보됩니다.", o:["공장물건","일반물건","주택물건","모든 물건"], a:2, e:"주택물건만 기본 담보입니다."},
-    {q:"공장 구내에 있는 기숙사는 ___ 으로 분류합니다.", o:["주택물건","일반물건","공장물건","특수물건"], a:2, e:"공장물건입니다. 그 밖의 콘도·오피스텔·기숙사는 일반물건입니다."},
-    {q:"콘도미니엄·오피스텔은 주택물건이 아니라 ___ 으로 분류합니다.", o:["공장물건","일반물건","상업물건","주택물건"], a:1, e:"일반물건입니다."},
-    {q:"2026년 8월 개정 교재부터 실손의료보험은 ___ 기준으로 출제됩니다.", o:["3세대","4세대","5세대","6세대"], a:2, e:"5세대입니다. 4세대는 개정 교재에서 나오지 않습니다."},
-    {q:"청약일부터 ___ 이 지나면 청약철회를 할 수 없습니다.", o:["15일","20일","30일","3개월"], a:2, e:"30일입니다. 15일이 남았더라도 청약일부터 30일이 넘으면 철회할 수 없습니다."},
-    {q:"피보험자와 같은 세대에 사는 가족 소유의 가재도구는 별도 약정 ___ 보험목적에 포함됩니다.", o:["이 있어야","없이도","을 맺어야","을 고지해야"], a:1, e:"약정 없이도 포함됩니다."}
-  ];
+  var DLN = 20, DLSTORAGE = "sonhae_drill2.v1";
+  var DLST = loadMap(DLSTORAGE), DLBANK = {}, DLMETA = null;
+  var DL = {mode:"ox", si:-1, phase:"pick", bank:null, set:[], i:0, ans:[], pick:null, right:0, t1:null, t2:null};
 
-  var drill = {mode:"ox", i:0, pick:null, right:0, wrong:0, done:false};
-  function drillSet(){ return drill.mode === "blank" ? BLANK : OX; }
-  function drillTop(){
-    var bd = document.querySelector("#scrDrill .dr-body");
-    if(bd) bd.scrollTop = 0;
+  function dlShuffle(a){
+    for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+    return a;
   }
-  function openDrill(mode){
-    drill.mode = (mode === "blank") ? "blank" : "ox";
-    drill.i = 0; drill.pick = null; drill.right = 0; drill.wrong = 0; drill.done = false;
+  function dlBank(mode, si, cb){
+    var key = mode + si;
+    if(DLBANK[key]) return cb(DLBANK[key]);
+    fetch("d/" + (mode==="ox" ? "ox" : "bl") + si + ".json")
+      .then(function(r){ if(!r.ok) throw new Error("http"); return r.json(); })
+      .then(function(a){ DLBANK[key] = a; cb(a); })
+      .catch(function(){ DL.phase = "pick"; DL.si = -1; dlRender();
+        toast("문제를 불러오지 못했어요", "잠시 후 다시 시도해 주세요"); });
+  }
+  function dlPickSet(bank, si){
+    var key = DL.mode + si;
+    var st = DLST[key];
+    if(!st || !Array.isArray(st.u)){ st = {u:[]}; DLST[key] = st; }
+    var used = {};
+    for(var i=0;i<st.u.length;i++) used[st.u[i]] = 1;
+    var fresh = [];
+    for(var i=0;i<bank.length;i++){ if(!used[i]) fresh.push(i); }
+    if(fresh.length < DLN){ st.u = []; fresh = bank.map(function(_, k){ return k; }); }
+    dlShuffle(fresh);
+    var seenG = {}, picked = [], rest = [];
+    for(var i=0;i<fresh.length && picked.length<DLN;i++){
+      var it = bank[fresh[i]];
+      if(it.g != null && seenG[it.g]){ rest.push(fresh[i]); continue; }
+      if(it.g != null) seenG[it.g] = 1;
+      picked.push(fresh[i]);
+    }
+    for(var i=0;i<rest.length && picked.length<DLN;i++) picked.push(rest[i]);
+    for(var i=0;i<picked.length;i++) st.u.push(picked[i]);
+    if(st.u.length > 900) st.u = st.u.slice(-900);
+    saveMap(DLSTORAGE, DLST);
+    return picked.map(function(k){ return bank[k]; });
+  }
+  function dlOpenPick(mode){
+    if(mode) DL.mode = (mode === "blank") ? "blank" : "ox";
+    clearTimeout(DL.t1); clearTimeout(DL.t2);
+    DL.phase = "pick"; DL.si = -1; DL.set = []; DL.ans = []; DL.pick = null;
+    dlRender();
     showScreen("scrDrill");
-    renderDrill();
-    drillTop();
+    var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+    if(!DLMETA){
+      fetch("d/meta.json").then(function(r){ return r.json(); }).then(function(m){ DLMETA = m; if(DL.phase==="pick") dlRender(); }).catch(function(){});
+    }
   }
-  function renderDrill(){
-    var set = drillSet(), item = set[drill.i];
-    var segs = document.querySelectorAll("#drSeg button");
-    for(var i=0;i<segs.length;i++) segs[i].classList.toggle("on", segs[i].getAttribute("data-dm") === drill.mode);
-    $("drCount").textContent = (drill.done ? set.length : (drill.i+1)) + " / " + set.length;
-    $("drBar").style.width = (drill.done ? 100 : Math.round(drill.i/set.length*100)) + "%";
-
-    if(drill.done){
-      var n = drill.right + drill.wrong, pc = n ? Math.round(drill.right/n*100) : 0;
-      var C2 = 2*Math.PI*44;
-      $("drCard").innerHTML = '<div class="dr-sum">'+
-        '<div class="rg"><svg viewBox="0 0 104 104"><circle cx="52" cy="52" r="44" fill="none" stroke="#EDF5F8" stroke-width="9"/>'+
-        '<circle cx="52" cy="52" r="44" fill="none" stroke="#16B8D6" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+(C2*pc/100).toFixed(1)+' '+C2.toFixed(1)+'"/></svg>'+
-        '<b>'+pc+'<small>%</small></b></div>'+
-        '<h3>'+set.length+'문제 중 '+drill.right+'개 정답</h3>'+
-        '<p>'+(pc>=90 ? "거의 다 외웠어요. 이 감각 그대로 시험장까지 가요." : pc>=70 ? "좋아요. 틀린 것만 한 번 더 보면 충분해요." : "숫자는 반복이 답이에요. 한 번 더 돌려 볼까요?")+'</p>'+
-        '<div class="sacts2"><button type="button" class="pri" data-drill-retry>한 번 더 풀기</button>'+
-        '<button type="button" data-drill-home>홈으로</button></div></div>';
-      $("drFoot").hidden = true;
-      return;
+  function dlStart(si){
+    DL.si = si;
+    DL.phase = "load";
+    dlRender();
+    dlBank(DL.mode, si, function(bank){
+      DL.bank = bank;
+      DL.set = dlPickSet(bank, si);
+      DL.ans = []; DL.i = 0; DL.pick = null; DL.right = 0;
+      DL.phase = "solve";
+      dlRender();
+      var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+    });
+  }
+  function dlPickHTML(){
+    var h = '<div class="pk-head"><b>오늘은 <em>어느 과목</em>부터?</b>'
+      + '<span>' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심 숫자 빈칸") + ' · 고른 과목에서 20문제씩 풀어요</span></div>';
+    for(var i=0;i<DLSUBJ.length;i++){
+      var x = DLSUBJ[i];
+      var cnt = DLMETA ? ((DLMETA[DL.mode==="ox" ? "ox" : "bl"][i] || 0).toLocaleString()) : (DL.mode==="ox" ? "1,000" : "—");
+      h += '<button type="button" class="pk-c" data-si="' + i + '" style="--c1:' + x.c1 + ';--c2:' + x.c2 + ';--bg:' + x.bg + ';--bd:' + x.bd + '">'
+        + '<span class="pk-ic">' + x.ic + '</span>'
+        + '<span class="pk-tx"><b>' + esc(x.n) + '</b><span>' + esc(x.d) + '</span><i>' + esc(x.note) + '</i></span>'
+        + '<span class="pk-n">' + cnt + '문항</span><span class="pk-go">›</span></button>';
     }
-    $("drFoot").hidden = false;
-
-    var h = '<div class="dr-head"><span class="dr-tag">'+(drill.mode === "ox" ? "핵심 암기 · OX" : "핵심 암기 · 빈칸")+'</span>'+
-      '<span class="dr-score">정답 '+drill.right+' · 오답 '+drill.wrong+'</span></div>';
-    var qh;
-    if(drill.mode === "ox"){
-      qh = esc(item.q);
-    } else {
-      var seg = String(item.q).split("___");
-      qh = esc(seg[0]) + '<u>' + (drill.pick === null ? '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' : esc(item.o[item.a])) + '</u>' + esc(seg[1] || "");
-    }
-    h += '<div class="dr-q">'+qh+'</div>';
-
-    var ai = (drill.mode === "ox") ? (item.a ? 1 : 0) : item.a;
-    if(drill.mode === "ox"){
+    h += '<div class="pk-tip">20문제를 채점하면 틀린 이유와 함정 포인트까지 정리해 드려요</div>';
+    return h;
+  }
+  function dlBlankMark(item, val){
+    var seg = String(item.q).split("___");
+    return esc(seg[0]) + '<u>' + (val == null ? '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;' : esc(val)) + '</u>' + esc(seg[1] || "");
+  }
+  function dlSolveHTML(){
+    var it = DL.set[DL.i], s = DLSUBJ[DL.si];
+    var h = '<div class="dr-head"><span class="dr-tag" style="color:' + s.c1 + ';background:' + s.bg + '">'
+      + esc(s.n) + ' · ' + (DL.mode==="ox" ? "OX" : "숫자 빈칸") + '</span></div>';
+    h += '<div class="dr-q">' + (DL.mode==="ox" ? esc(it.q) : dlBlankMark(it, DL.pick===null ? null : it.o[DL.pick])) + '</div>';
+    if(DL.mode==="ox"){
       h += '<div class="dr-opts">';
       var oxo = [{k:1, t:"O", l:"맞다"}, {k:0, t:"X", l:"아니다"}];
       for(var j=0;j<2;j++){
-        var cls = "dr-o";
-        if(drill.pick !== null){
-          if(oxo[j].k === ai) cls += " ok";
-          else if(oxo[j].k === drill.pick) cls += " no";
-          else cls += " dim";
-        }
-        h += '<button type="button" class="'+cls+'" data-pick="'+oxo[j].k+'"><span class="g">'+oxo[j].t+'</span><span class="gl">'+oxo[j].l+'</span></button>';
+        var cls = "dr-o" + (DL.pick === oxo[j].k ? " sel" : "");
+        h += '<button type="button" class="' + cls + '" data-pick="' + oxo[j].k + '"><span class="g">' + oxo[j].t + '</span><span class="gl">' + oxo[j].l + '</span></button>';
       }
       h += '</div>';
     } else {
       h += '<div class="dr-opts list">';
-      for(var k2=0;k2<4;k2++){
-        var c2 = "dr-o";
-        if(drill.pick !== null){
-          if(k2 === ai) c2 += " ok";
-          else if(k2 === drill.pick) c2 += " no";
-          else c2 += " dim";
-        }
-        h += '<button type="button" class="'+c2+'" data-pick="'+k2+'"><span class="lt">'+(k2+1)+'</span><span>'+esc(item.o[k2])+'</span></button>';
+      for(var k=0;k<4;k++){
+        var c2 = "dr-o" + (DL.pick === k ? " sel" : "");
+        h += '<button type="button" class="' + c2 + '" data-pick="' + k + '"><span class="lt">' + (k+1) + '</span><span>' + esc(it.o[k]) + '</span></button>';
       }
       h += '</div>';
     }
-    if(drill.pick !== null){
-      var okNow = (drill.pick === ai);
-      h += '<div class="dr-ex on"><b>'+(okNow ? "정답" : "오답")+'</b> · '+esc(item.e)+'</div>';
-    } else {
-      h += '<div class="dr-hint">정답을 고르면 바로 해설이 열려요</div><div class="dr-ex"></div>';
-    }
-    $("drCard").innerHTML = h;
-
-    var nx = $("drNext");
-    nx.disabled = (drill.pick === null);
-    nx.textContent = (drill.pick === null) ? "정답을 골라 주세요" : (drill.i === set.length-1 ? "결과 보기" : "다음 문제");
+    h += '<div class="dr-hint' + (DL.pick!==null ? " b" : "") + '">'
+      + (DL.pick===null ? "답을 고르면 다음 문제로 넘어가요" : (DL.i >= DL.set.length-1 ? "다 골랐어요 · 아래 ‘채점하기’를 눌러 주세요" : "선택 완료 · 아래 버튼으로 넘어갈 수 있어요"))
+      + '</div>';
+    return h;
   }
+  function dlGradeHTML(){
+    var C = 2*Math.PI*40;
+    return '<div class="dg-ic"><svg viewBox="0 0 92 92"><circle cx="46" cy="46" r="40" fill="none" stroke="#EDF3F7" stroke-width="6"/>'
+      + '<circle cx="46" cy="46" r="40" fill="none" stroke="#7C3AED" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C*0.22).toFixed(1) + ' ' + C.toFixed(1) + '" style="transform-origin:46px 46px;animation:dgSpin 1.1s linear infinite"/></svg>'
+      + '<i>🤖</i></div>'
+      + '<b>채점 중입니다</b>'
+      + '<p>AI가 20문항을 채점하고<br>오답 이유를 정리하고 있어요</p>'
+      + '<div class="dg-ad"><span class="ad">AD</span><div class="t">짧은 광고가 재생돼요<small>광고가 끝나면 결과와 오답 해설이 열려요</small></div><i>···</i></div>'
+      + '<div class="dg-bar"><i></i></div>';
+  }
+  function dlResultHTML(){
+    var n = DL.set.length, right = DL.right || 0, pct = n ? Math.round(right/n*100) : 0, s = DLSUBJ[DL.si];
+    var C = 2*Math.PI*46;
+    var h = '<div class="rs-head"><div class="rs-ring">'
+      + '<svg viewBox="0 0 104 104"><defs><linearGradient id="rsGrad" x1="0" y1="0" x2="1" y2="1">'
+      + '<stop offset="0" stop-color="' + s.c2 + '"/><stop offset="1" stop-color="' + s.c1 + '"/></linearGradient></defs>'
+      + '<circle cx="52" cy="52" r="46" fill="none" stroke="#EDF3F7" stroke-width="9"/>'
+      + '<circle cx="52" cy="52" r="46" fill="none" stroke="url(#rsGrad)" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (C*pct/100).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>'
+      + '<b>' + pct + '</b></div>'
+      + '<div class="rs-title">' + right + ' / ' + n + ' · ' + pct + '점</div>'
+      + '<div class="rs-sub">' + esc(s.n) + ' · ' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심 숫자 빈칸") + '</div>'
+      + '<span class="rs-pill">' + (pct>=90 ? "거의 다 외웠어요" : pct>=70 ? "합격권이에요" : pct>=50 ? "조금만 더!" : "오답부터 잡아요") + '</span></div>';
+    var wrongs = [];
+    for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] !== DL.set[i].a) wrongs.push(i); }
+    if(!wrongs.length){
+      h += '<div class="rs-perfect">20문제 전부 정답!<br>이 감각 그대로 시험장까지 가요 🎉</div>';
+    } else {
+      h += '<div class="rs-wt"><b>틀린 문제 ' + wrongs.length + '개</b><span>정답 근거 · 함정 포인트</span></div>';
+      for(var w=0; w<wrongs.length; w++){
+        var idx = wrongs[w], it = DL.set[idx];
+        var my = DL.mode==="ox" ? (DL.ans[idx] ? "O" : "X") : it.o[DL.ans[idx]];
+        var cr = DL.mode==="ox" ? (it.a ? "O" : "X") : it.o[it.a];
+        var q = DL.mode==="ox" ? esc(it.q) : dlBlankMark(it, it.o[it.a]);
+        h += '<div class="rs-i"><span class="rs-no">' + (idx+1) + '</span><div class="rs-q">' + q + '</div>'
+          + '<div class="rs-b"><span class="my">내 답 ' + esc(my) + '</span><span class="cr">정답 ' + esc(cr) + '</span></div>'
+          + '<div class="rs-why"><b>왜 틀렸나 · 핵심 이유</b>' + esc(it.e) + '</div></div>';
+      }
+    }
+    h += '<div class="rs-acts">'
+      + '<button type="button" class="pri" data-act="more">다른 20문제 더 풀기</button>'
+      + (wrongs.length ? '<button type="button" class="sec" data-act="wrong">오답만 다시 풀기 (' + wrongs.length + ')</button>' : '')
+      + '<button type="button" class="sec" data-act="pick">과목 바꾸기</button>'
+      + '<button type="button" class="gho" data-act="home">홈으로</button></div>';
+    return h;
+  }
+  function dlRender(){
+    var pick = $("drPick"), card = $("drCard"), grade = $("drGrade"), foot = $("drFoot");
+    var ph = DL.phase;
+    pick.hidden = (ph !== "pick");
+    card.hidden = !(ph === "solve" || ph === "result" || ph === "load");
+    grade.hidden = !(ph === "grade");
+    foot.hidden = (ph !== "solve");
+    card.classList.toggle("rs", ph === "result");
+    var segs = document.querySelectorAll("#drSeg button");
+    for(var i=0;i<segs.length;i++) segs[i].classList.toggle("on", segs[i].getAttribute("data-dm") === DL.mode);
+    var cnt = $("drCount"), bar = $("drBar");
+    if(ph === "pick"){ cnt.textContent = ""; bar.style.width = "0%"; }
+    else if(ph === "solve"){ cnt.textContent = (DL.i+1) + " / " + DL.set.length; bar.style.width = Math.round(DL.i/DL.set.length*100) + "%"; }
+    else if(ph === "grade"){ cnt.textContent = "채점 중"; bar.style.width = "94%"; }
+    else if(ph === "load"){ cnt.textContent = ""; bar.style.width = "8%"; }
+    else { cnt.textContent = DL.right + " / " + DL.set.length; bar.style.width = "100%"; }
 
-  $("drCard").addEventListener("click", function(e){
-    var rt = e.target.closest("[data-drill-retry]");
-    if(rt){ openDrill(drill.mode); return; }
-    if(e.target.closest("[data-drill-home]")){ goTab("home"); return; }
-    var b = e.target.closest("[data-pick]"); if(!b || drill.done) return;
-    if(drill.pick !== null) return;
-    var k = parseInt(b.getAttribute("data-pick"), 10);
-    var item = drillSet()[drill.i];
-    var ai = (drill.mode === "ox") ? (item.a ? 1 : 0) : item.a;
-    drill.pick = k;
-    if(k === ai) drill.right++; else drill.wrong++;
-    drillIds(drill.mode)[drill.i] = 1;
-    drillSave();
-    if(navigator.vibrate) try{ navigator.vibrate(k === ai ? 10 : [8, 40, 8]); }catch(err){}
-    renderDrill();
+    if(ph === "pick"){ pick.innerHTML = dlPickHTML(); card.innerHTML = ""; grade.innerHTML = ""; }
+    else if(ph === "load"){ card.innerHTML = '<div class="dr-q" style="text-align:center;padding:40px 0;color:#8A9AA6">문제를 불러오는 중…</div>'; }
+    else if(ph === "solve"){ card.innerHTML = dlSolveHTML(); dlFoot(); }
+    else if(ph === "grade"){ grade.innerHTML = dlGradeHTML(); }
+    else { card.innerHTML = dlResultHTML(); }
+  }
+  function dlFoot(){
+    var nx = $("drNext"), last = DL.i >= DL.set.length - 1;
+    if(DL.pick === null){ nx.disabled = true; nx.textContent = "정답을 골라 주세요"; }
+    else { nx.disabled = false; nx.textContent = last ? "채점하기" : "다음 문제"; }
+  }
+  function dlChoose(k){
+    if(DL.phase !== "solve" || DL.pick !== null) return;
+    DL.pick = k; DL.ans[DL.i] = k;
+    if(navigator.vibrate){ try{ navigator.vibrate(8); }catch(e){} }
+    var last = DL.i >= DL.set.length - 1;
+    dlRender();
+    if(last) return;
+    clearTimeout(DL.t1);
+    DL.t1 = setTimeout(function(){ if(DL.phase === "solve" && DL.pick !== null) dlNext(); }, 330);
+  }
+  function dlNext(){
+    clearTimeout(DL.t1);
+    if(DL.phase !== "solve" || DL.pick === null) return;
+    if(DL.i >= DL.set.length - 1){ dlGradeStart(); return; }
+    DL.i++; DL.pick = null;
+    dlRender();
+    var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+  }
+  function dlGradeStart(){
+    DL.right = 0;
+    for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] === DL.set[i].a) DL.right++; }
+    DL.phase = "grade"; DL.pick = null;
+    dlRender();
+    var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+    clearTimeout(DL.t2);
+    DL.t2 = setTimeout(function(){
+      if(DL.phase !== "grade") return;
+      DL.phase = "result"; dlRender();
+      var b2 = $("drBody"); if(b2) b2.scrollTop = 0;
+    }, 2850);
+  }
+  function dlAct(a){
+    if(a === "more"){ dlStart(DL.si); return; }
+    if(a === "wrong"){
+      var keep = [];
+      for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] !== DL.set[i].a) keep.push(DL.set[i]); }
+      DL.set = keep; DL.i = 0; DL.pick = null; DL.right = 0;
+      DL.ans = new Array(keep.length);
+      DL.phase = "solve"; dlRender();
+      var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+      return;
+    }
+    if(a === "pick"){ dlOpenPick(DL.mode); return; }
+    if(a === "home"){ goTab("home"); return; }
+  }
+  $("drPick").addEventListener("click", function(e){
+    var b = e.target.closest(".pk-c"); if(!b) return;
+    dlStart(parseInt(b.getAttribute("data-si"), 10));
   });
-  $("drNext").onclick = function(){
-    if(drill.pick === null) return;
-    var set = drillSet();
-    if(drill.i >= set.length - 1){ drill.done = true; renderDrill(); drillTop(); return; }
-    drill.i++; drill.pick = null;
-    renderDrill();
-    drillTop();
-  };
+  $("drCard").addEventListener("click", function(e){
+    var p = e.target.closest("[data-pick]");
+    if(p && DL.phase === "solve"){ dlChoose(parseInt(p.getAttribute("data-pick"), 10)); return; }
+    var a = e.target.closest("[data-act]");
+    if(a) dlAct(a.getAttribute("data-act"));
+  });
+  $("drNext").onclick = function(){ dlNext(); };
   $("drSeg").addEventListener("click", function(e){
     var b = e.target.closest("button[data-dm]"); if(!b) return;
-    openDrill(b.getAttribute("data-dm"));
+    var m = b.getAttribute("data-dm");
+    if(m === DL.mode && DL.phase === "pick") return;
+    dlOpenPick(m);
   });
-  $("drBack").onclick = function(){ goTab("home"); };
+  $("drBack").onclick = function(){
+    if(DL.phase === "pick"){ goTab("home"); return; }
+    if(DL.phase === "grade") return;
+    dlOpenPick(DL.mode);
+  };
+  function openDrill(mode){ dlOpenPick(mode); }
 
   /* =========================================================
      오늘의 공부 운세 · 풀스크린 (타로 3장 · 사주)  2026-12-07
@@ -4603,6 +4747,12 @@ var PENTS78 = [
       toast("생명보험은 준비 중이에요", "공개되면 가장 먼저 알려드릴게요");
       return;
     }
+    if(b.getAttribute("data-drill") != null){
+      var ds = parseInt(b.getAttribute("data-drill"), 10);
+      dlOpenPick("ox");
+      dlStart(ds);
+      return;
+    }
     var k = parseInt(b.getAttribute("data-part"), 10);
     if(isNaN(k)) return;
     subjFilter = k;
@@ -4925,7 +5075,7 @@ var PENTS78 = [
   showScreen("scrHome");
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
 
-  /* splash: 2.30초에 페이드아웃 시작, 페이드아웃이 끝나는 2.80초에 DOM 제거(터치하면 즉시 건너뜀) */
+  /* splash: 1단계 파란 체크(0~1.3s) → 2단계 보라 +(1.4~2.3s) → 2.72s부터 페이드아웃(3.14s 종료) 후 DOM 제거 */
   (function(){
     var sp = $("splash"); if(!sp) return;
     var closed = false, gone = false;
@@ -4944,14 +5094,14 @@ var PENTS78 = [
     });
     var still = false;
     try{ still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
-    if(still){ setTimeout(removeSplash, 700); return; }
+    if(still){ setTimeout(removeSplash, 350); return; }
     /* 페이드아웃 애니메이션이 끝나면 바로 제거, 안전장치로 3.1초 뒤에도 제거 */
     try{
       var anims = sp.getAnimations ? sp.getAnimations() : [], out = null;
       for(var i=0;i<anims.length;i++){ if(anims[i].animationName === "splashOut") out = anims[i]; }
       if(out && out.finished) out.finished.then(function(){ if(!closed) removeSplash(); }, function(){});
     }catch(e){}
-    setTimeout(removeSplash, 3100);
+    setTimeout(removeSplash, 3300);
   })();
 
   setTimeout(function(){
