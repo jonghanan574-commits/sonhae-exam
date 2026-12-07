@@ -3,9 +3,10 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261207d";
+const VERSION = "sonhae-cbt-v20261207e";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
+const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
 const CORE_ASSETS = [
   "/",
@@ -39,7 +40,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CORE && k !== DATA)
+          .filter((k) => k !== CORE && k !== DATA && k !== FONTS)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -85,6 +86,21 @@ async function staleWhileRevalidate(request, cacheName) {
   return hit || network || new Response("", { status: 504 });
 }
 
+async function staleWhileRevalidateAny(request, cacheName) {
+  // 교차 출처(opaque/cors) 응답까지 캐시 — Pretendard 웹폰트 오프라인 대비
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(request);
+  const network = fetch(request)
+    .then((res) => {
+      if (res && res.status === 200) {
+        cache.put(request, res.clone()).catch(() => null);
+      }
+      return res;
+    })
+    .catch(() => null);
+  return hit || network || new Response("", { status: 504 });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -95,6 +111,12 @@ self.addEventListener("fetch", (event) => {
   } catch (e) {
     return;
   }
+
+  if (url.hostname === "cdn.jsdelivr.net" && /\.(css|woff2)$/.test(url.pathname)) {
+    event.respondWith(staleWhileRevalidateAny(req, FONTS));
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;

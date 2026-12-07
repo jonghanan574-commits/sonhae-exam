@@ -9,6 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="보험설계사 쪽집게">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
@@ -32,7 +34,8 @@
   html,body{margin:0;padding:0;height:100%}
   body{
     background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
+    font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
+    -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
     font-size:16px;line-height:1.5;letter-spacing:-0.012em;
     overscroll-behavior-y:none;
   }
@@ -48,25 +51,34 @@
   #scrSolve.on{display:flex}
   .page{padding:0 16px}
 
-  /* ---------- splash ---------- */
-  .splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
-    background:#FFFFFF;color:var(--ink);
-    animation:splashOut .34s cubic-bezier(.4,0,.2,1) 2.00s forwards}
-  .splash .sp-mark{width:120px;height:120px;display:block;overflow:visible;margin-bottom:6px;
-    animation:spPop .68s cubic-bezier(.2,1.44,.42,1) .86s both}
+  /* ---------- splash · 로그인 화면과 같은 화이트·소프트 시안 톤 ---------- */
+  .splash{position:fixed;inset:0;z-index:300;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;
+    background:
+      radial-gradient(120% 300px at 50% -130px, #DDF7FE 0%, rgba(221,247,254,0) 70%),
+      radial-gradient(95% 420px at 112% 104%, #E7FBF6 0%, rgba(231,251,246,0) 62%),
+      radial-gradient(80% 320px at -12% 78%, #EAF7FF 0%, rgba(234,247,255,0) 66%),
+      linear-gradient(178deg,#FFFFFF 0%,#FCFEFE 46%,#F3FAFC 100%);
+    color:var(--ink);will-change:opacity;
+    animation:splashOut .50s cubic-bezier(.4,0,.6,1) 1.30s forwards}
+  .splash .sp-glow{position:absolute;left:50%;top:50%;width:360px;height:360px;margin:-186px 0 0 -180px;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, rgba(22,184,214,.13), rgba(22,184,214,.05) 46%, rgba(22,184,214,0) 70%);
+    opacity:0;animation:spGlow 1.5s ease-out .08s forwards;pointer-events:none}
+  .splash .sp-mark{position:relative;width:116px;height:116px;display:block;overflow:visible;margin-bottom:4px;
+    opacity:0;transform:scale(.975);animation:spMarkIn .80s cubic-bezier(.24,.62,.26,1) .04s forwards}
   .splash .sp-mark path{stroke-dasharray:1;stroke-dashoffset:1;opacity:0;
-    animation-name:spIn,spDraw;animation-fill-mode:forwards;animation-timing-function:ease,cubic-bezier(.25,.9,.3,1)}
-  .splash .sp-mark .g1{animation-duration:.38s,.50s;animation-delay:.03s,.09s}
-  .splash .sp-mark .g2{animation-duration:.38s,.50s;animation-delay:.10s,.16s}
-  .splash .sp-mark .a1{animation-duration:.34s,.46s;animation-delay:.10s,.14s}
-  .splash .sp-mark .a2{animation-duration:.34s,.54s;animation-delay:.17s,.36s}
-  .splash .sp-t{font-size:19.5px;font-weight:800;letter-spacing:-.045em;opacity:0;transform:translateY(9px);
-    animation:spUp .58s cubic-bezier(.22,.9,.3,1) .98s forwards}
-  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
+    animation-name:spIn,spDraw;animation-fill-mode:forwards;animation-timing-function:ease,cubic-bezier(.32,.72,.28,1)}
+  .splash .sp-mark .g1{animation-duration:.50s,.70s;animation-delay:.10s,.16s}
+  .splash .sp-mark .g2{animation-duration:.50s,.70s;animation-delay:.16s,.22s}
+  .splash .sp-mark .a1{animation-duration:.44s,.62s;animation-delay:.21s,.27s}
+  .splash .sp-mark .a2{animation-duration:.44s,.68s;animation-delay:.26s,.32s}
+  .splash .sp-t{position:relative;font-size:19.5px;font-weight:800;letter-spacing:-.045em;color:#0E2A34;opacity:0;transform:translateY(6px);
+    animation:spUp .58s cubic-bezier(.24,.8,.3,1) .40s forwards}
+  .splash.skip{animation:none;opacity:0;transition:opacity .20s ease}
   @keyframes spDraw{to{stroke-dashoffset:0}}
   @keyframes spIn{to{opacity:1}}
-  @keyframes spPop{0%{transform:scale(.96)}55%{transform:scale(1.028)}100%{transform:scale(1)}}
+  @keyframes spMarkIn{to{opacity:1;transform:scale(1)}}
   @keyframes spUp{to{opacity:1;transform:none}}
+  @keyframes spGlow{to{opacity:1}}
   @keyframes splashOut{to{opacity:0;visibility:hidden}}
   @media (prefers-reduced-motion:reduce){
     .splash,.splash *{animation:none !important;opacity:1 !important;transform:none !important;stroke-dashoffset:0 !important}
@@ -983,7 +995,7 @@
   .lg-in{position:relative;z-index:3;width:100%;max-width:430px;margin:0 auto;min-height:100%;
     display:flex;flex-direction:column;
     padding:calc(26px + env(safe-area-inset-top)) 26px calc(16px + env(safe-area-inset-bottom))}
-  .lg-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .lg-top{position:relative;display:flex;align-items:center;justify-content:center;gap:10px}
   .lg-mark{width:66px;height:66px;border-radius:21px;display:grid;place-items:center;cursor:pointer;
     background:linear-gradient(158deg,#FFFFFF,#F4FDFF 62%,#E8F9FE);
     border:1px solid #DCEFF6;
@@ -992,20 +1004,20 @@
     -webkit-tap-highlight-color:transparent;transition:transform .14s ease}
   .lg-mark:active{transform:scale(.96)}
   .lg-mark svg{width:38px;height:38px;display:block}
-  .lg-x{width:38px;height:38px;border-radius:50%;border:1px solid #E4EEF3;background:rgba(255,255,255,.86);
+  .lg-x{position:absolute;right:0;top:0;width:38px;height:38px;border-radius:50%;border:1px solid #E4EEF3;background:rgba(255,255,255,.86);
     color:#5E7783;font-size:14px;font-weight:900;cursor:pointer;display:grid;place-items:center;
     box-shadow:0 4px 12px rgba(10,62,78,.05)}
   .lg-x:active{background:#F2F8FA}
-  .lg-kick{display:inline-flex;align-items:center;gap:6px;margin:30px 0 0;font-size:10.5px;font-weight:900;
+  .lg-kick{display:inline-flex;align-items:center;gap:6px;margin:30px auto 0;font-size:10.5px;font-weight:900;
     color:#0A7E96;background:rgba(239,251,254,.9);border:1px solid #D9F1F9;border-radius:99px;padding:6px 11px;
-    letter-spacing:-.005em;align-self:flex-start}
+    letter-spacing:-.005em;align-self:center}
   .lg-kick i{width:5px;height:5px;border-radius:50%;background:#16B8D6;display:block;box-shadow:0 0 0 3px rgba(22,184,214,.13)}
-  .lg-h1{margin:13px 0 0;font-size:30px;line-height:1.27;font-weight:900;letter-spacing:-.062em;color:#07202A;word-break:keep-all}
+  .lg-h1{margin:13px 0 0;font-size:30px;line-height:1.27;font-weight:900;letter-spacing:-.062em;color:#07202A;word-break:keep-all;text-align:center}
   .lg-h1 em{font-style:normal;background:linear-gradient(96deg,#0A6F86 0%,#0E9FBA 48%,#2AC8E2 100%);
     -webkit-background-clip:text;background-clip:text;color:transparent}
-  .lg-sub{margin:11px 0 0;font-size:12.5px;font-weight:700;color:#6B8492;letter-spacing:-.012em;line-height:1.55}
+  .lg-sub{margin:11px 0 0;font-size:12.5px;font-weight:700;color:#6B8492;letter-spacing:-.012em;line-height:1.55;text-align:center}
   .lg-sub b{color:#0A4A5C;font-weight:900}
-  .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+  .lg-chips{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0;justify-content:center}
   .lg-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border-radius:99px;
     background:rgba(255,255,255,.86);border:1px solid #E3EFF4;font-size:10.5px;font-weight:800;color:#3D5B67;
     letter-spacing:-.02em;box-shadow:0 1px 2px rgba(10,62,78,.03)}
@@ -1019,11 +1031,11 @@
   .lg-stats span{display:block;font-size:9.5px;font-weight:800;color:#8098A4;margin-top:3px;letter-spacing:-.01em}
   .lg-stats>i{flex:0 0 auto;width:1px;height:26px;background:#E6F0F5}
   .lg-acts{margin:auto 0 0;padding-top:26px;display:flex;flex-direction:column;gap:9px}
-  .lg-b{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:54px;
+  .lg-b{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:54px;
     border-radius:16px;border:0;font-size:14.5px;font-weight:900;letter-spacing:-.035em;cursor:pointer;
     transition:transform .12s ease, box-shadow .16s ease, background .16s ease;font-family:inherit}
   .lg-b:active{transform:scale(.985)}
-  .lg-b .bi{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:23px;height:23px;display:grid;place-items:center}
+  .lg-b .bi{position:static;transform:none;flex:0 0 auto;width:23px;height:23px;display:grid;place-items:center;line-height:0}
   .lg-b .bi svg{display:block}
   .lg-b.kakao{background:#FEE500;color:#191919;box-shadow:0 10px 22px rgba(254,229,0,.26), inset 0 -1px 0 rgba(0,0,0,.04)}
   .lg-b.kakao:active{background:#F6DD00}
@@ -1166,17 +1178,18 @@
 <body>
 
 <div class="splash" id="splash" aria-hidden="true">
+  <div class="sp-glow" aria-hidden="true"></div>
   <svg class="sp-mark" viewBox="0 0 1024 1024" fill="none" aria-hidden="true">
     <defs>
       <linearGradient id="spGrad" x1="190" y1="200" x2="840" y2="730" gradientUnits="userSpaceOnUse">
-        <stop offset="0" stop-color="#76E6F8"/>
-        <stop offset="1" stop-color="#16B8D6"/>
+        <stop offset="0" stop-color="#4FDDEF"/>
+        <stop offset="1" stop-color="#0B93AF"/>
       </linearGradient>
     </defs>
-    <path class="g1" d="M276.58 506.14L403.57 644.85" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".3"/>
-    <path class="g2" d="M403.57 644.85L708.35 340.08" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".3"/>
-    <path class="a1" d="M315.65 545.21L442.64 683.92" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".84"/>
-    <path class="a2" d="M442.64 683.92L747.42 379.15" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".84"/>
+    <path class="g1" d="M276.58 506.14L403.57 644.85" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".26"/>
+    <path class="g2" d="M403.57 644.85L708.35 340.08" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".26"/>
+    <path class="a1" d="M315.65 545.21L442.64 683.92" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
+    <path class="a2" d="M442.64 683.92L747.42 379.15" pathLength="1" stroke="url(#spGrad)" stroke-width="123.08" stroke-linecap="round" stroke-opacity=".95"/>
   </svg>
   <div class="sp-t">보험설계사 쪽집게</div>
 </div>
