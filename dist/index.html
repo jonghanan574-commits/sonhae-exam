@@ -1224,6 +1224,7 @@
   #lkFull::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;z-index:6;pointer-events:none;
     background:linear-gradient(90deg,#0EA5E9 0%,#8B5CF6 34%,#F43F5E 66%,#F59E0B 100%)}
   .lf-top{position:relative;z-index:4;flex:0 0 auto;display:flex;align-items:center;gap:10px;background:#fff;
+    box-shadow:0 8px 18px -16px rgba(17,24,39,.5);
     padding:calc(11px + env(safe-area-inset-top)) 15px 8px}
   .lf-x{flex:0 0 auto;width:38px;height:38px;border-radius:50%;border:1px solid #E5E7EB;background:#fff;color:#374151;
     font-size:15px;font-weight:900;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(17,24,39,.05)}
@@ -1275,10 +1276,10 @@
   .lf-note{font-size:9.5px;font-weight:700;color:#9CA3AF;line-height:1.6;margin:0 0 2px}
 
   /* ---- tarot ---- */
-  .tf-head{text-align:center;padding:4px 0 0}
+  .tf-head{flex:0 0 auto;text-align:center;padding:4px 0 0}
   .tf-head b{font-size:18px;font-weight:900;letter-spacing:-.05em;color:#111827}
   .tf-head p{margin:5px 0 0;font-size:11px;font-weight:700;color:#6B7280;line-height:1.5}
-  .tf-slots{display:flex;gap:6px;margin-top:12px}
+  .tf-slots{display:flex;flex:0 0 auto;gap:6px;margin-top:12px}
   .tf-slot{flex:1 1 0;min-width:0;border-radius:13px;border:1px solid #E5E7EB;background:#fff;padding:7px 5px;text-align:center;transition:.22s}
   .tf-slot .n{display:block;font-size:8px;font-weight:900;color:#9CA3AF;letter-spacing:.02em}
   .tf-slot .v{display:block;font-size:10px;font-weight:800;color:#4B5563;margin-top:2px;letter-spacing:-.03em;
@@ -1289,7 +1290,7 @@
   .tf-slot.done{border-color:#C7F0DF;background:#F3FDF8;box-shadow:none}
   .tf-slot.done .n{color:#059669}
   .tf-slot.done .v{color:#065F46}
-  .tf-arc{position:relative;height:186px;margin:8px -20px 0}
+  .tf-arc{position:relative;height:186px;flex:0 0 auto;margin:8px -20px 0}
   .tf-arc .tc{position:absolute;bottom:4px;width:56px;height:90px;border:0;background:none;padding:0;cursor:pointer;
     transition:transform .34s cubic-bezier(.2,.8,.3,1),opacity .3s;will-change:transform}
   .tf-arc .tc:active{transform:scale(.96)}
@@ -1314,7 +1315,7 @@
   .tf-arc .tc.dim{opacity:.45}
   .tf-arc .tc.pop{animation:tcPop .5s cubic-bezier(.2,.9,.3,1)}
   @keyframes tcPop{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
-  .tf-count{margin:16px 0 0;text-align:center;font-size:10px;font-weight:800;color:#9CA3AF;font-variant-numeric:tabular-nums}
+  .tf-count{flex:0 0 auto;margin:16px 0 0;text-align:center;font-size:10px;font-weight:800;color:#9CA3AF;font-variant-numeric:tabular-nums}
   .tf-count b{color:#7C3AED}
   .tf-read{margin-top:10px;background:#fff;border:1px solid #E5E7EB;border-radius:19px;padding:14px 15px;
     box-shadow:0 1px 2px rgba(17,24,39,.03),0 8px 20px rgba(17,24,39,.05);animation:lfPane .32s ease both}
