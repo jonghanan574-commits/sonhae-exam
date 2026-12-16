@@ -1,484 +1,59 @@
 /* 1회 4~50번. 원본 1~3번의 Board, 색상, 효과음과 타임라인을 공유한다. */
-(function (art, scenes, scripts, align, anchor) {
+(function (art, scenes, scripts, align) {
   "use strict";
-  const {P, cardBox, badge, star, car, road, building, fire, smoke, sparks, answerBar} = art;
-  const clamp = p => Math.min(1, Math.max(0, p));
-  const ease = p => 1 - Math.pow(1 - clamp(p), 3);
-  const colors = [P.blue, P.purple, P.greenD];
-  const white = "#FFFFFF";
-  const paper = ["#EFF6FF", "#F4F1FF", "#E8FAF3"];
-  const number = "①②③④";
-  function korean(n) {
-    if (!n) return "영";
-    if (n>=10000) return korean(Math.floor(n/10000))+"만"+(n%10000?korean(n%10000):"");
-    let out = "";
-    for (let i=0; n; n=Math.floor(n/10), i++) {
-      const digit = n%10;
-      if (digit) out = (digit===1 && i ? "" : "영일이삼사오육칠팔구"[digit]) + ["","십","백","천"][i] + out;
-    }
-    return out;
-  }
-  function spoken(text) {
-    return anchor.pron(text).replace(/대인(배상)?Ⅱ/g, "대인$1 투").replace(/대인(배상)?Ⅰ/g, "대인$1 원")
-      .replace(/CDR/g, "씨디알").replace(/CIC/g, "씨아이씨").replace(/(\d),(?=\d{3})/g,"$1")
-      .replace(/0\.5/g, "영 점 오").replace(/\d+/g, n => korean(+n)).replace(/%/g," 퍼센트")
-      .replace(/(특약)(일|이)/g,"$1 $2").replace(/(십|백|천|만)원/g,"$1 원");
-  }
-
-  // 대본의 | 뒤가 강조 구절. 무음 재생에는 글자 수와 쉼표를 이용한 시간표를 쓴다.
-  function timing(text, start) {
-    const w = [];
-    let now = start, count = 0;
-    for (const word of text.split(/\s+/)) {
-      count += anchor.norm(word).length;
-      const duration = Math.max(1, anchor.norm(spoken(word)).length) * .181;
-      w.push([now, now+duration, count]);
-      now += duration + (/[,?.!]$/.test(word) ? .19 : .045);
-    }
-    return {s:start, e:Math.max(start+2.65, now+.38), w};
-  }
-
-  // 기기마다 발화 속도가 다르다. 각 문장의 시작·단어 경계·끝에서 판서 시간을 맞춘다.
-  // 한국어 음성이 없거나 응답이 끊겨도 자막과 애니메이션은 끝까지 진행한다.
-  function lessonClock(chunks, texts) {
-    let synth;
-    try { synth = window.speechSynthesis; } catch (_) {}
-    const now = () => performance.now()/1000;
-    let pos=0, rate=1, enabled=false, active=false, line=-1, base=0, since=0;
-    let utterance=null, deadline=0, waiting=false, silent=false;
-    function showVoiceStatus(unavailable) {
-      const button=document.getElementById("vodVoice");
-      const message=unavailable ? "한국어 음성을 사용할 수 없어 자막으로 재생합니다" : "음성";
-      button.title=message;
-      button.setAttribute("aria-label",message);
-      button.textContent=unavailable ? "자막" : (enabled ? "🔊" : "🔇");
-      document.getElementById("vodTalk").classList.toggle("on",!!enabled && !unavailable);
-    }
-    function useCaptions() {
-      cancel();
-      silent=true;
-      reset(pos);
-      showVoiceStatus(true);
-    }
-    function cancel() {
-      if (!utterance) return;
-      utterance = null;
-      try { synth.cancel(); } catch (_) {}
-    }
-    function stop() { active=false; cancel(); }
-    function seek(t) { stop(); pos=t; }
-    function reset(t) { base=t; since=now(); }
-    function begin(i) {
-      line=i;
-      const chunk = chunks[i];
-      reset(pos);
-      if (!chunk || !enabled || silent) return;
-      const words = texts[i].split(/\s+/);
-      let first = chunk.w.findIndex(m=>m[1] > pos);
-      if (first < 0 || chunk.e-pos < .48) return;
-      const parts = words.slice(first).map(spoken);
-      const phrase = parts.join(" ");
-      let offset = 0;
-      const ends = parts.map(part => (offset += part.length + 1) - 1);
-      try {
-        const voices = synth.getVoices();
-        const ko = voices.filter(v=>/^ko\b|^ko_/i.test(v.lang));
-        if (voices.length && !ko.length) { useCaptions(); return; }
-        const voice = ko.find(v=>/현수|hyunsu/i.test(v.name)) || ko.find(v=>v.localService) || ko[0];
-        const u = new SpeechSynthesisUtterance(phrase);
-        if (voice) u.voice=voice;
-        u.lang="ko-KR"; u.rate=rate;
-        utterance=u; waiting=true; deadline=now()+2.5;
-        function started(){
-          if (utterance !== u || !waiting) return;
-          waiting=false; reset(pos);
-          deadline=now()+2.2*(chunk.e-pos)/rate+2;
-        }
-        u.onstart=started;
-        u.onboundary = event => {
-          if (utterance !== u || event.name==="sentence") return;
-          started();
-          let idx = first;
-          while (idx+1 < words.length && ends[idx-first] < event.charIndex) idx++;
-          reset(Math.max(pos,chunk.w[idx][0]));
-        };
-        u.onend=()=>{
-          if (utterance !== u) return;
-          utterance=null;
-          reset(Math.max(pos,chunk.e-.40));
-        };
-        u.onerror=()=>{
-          if (utterance !== u) return;
-          utterance=null; useCaptions();
-        };
-        if (synth.paused) synth.resume();
-        synth.speak(u);
-      } catch (_) { useCaptions(); }
-    }
-    function start(t, speed, voice) {
-      seek(t);
-      active=true; rate=speed; silent=false;
-      enabled=voice && synth && window.SpeechSynthesisUtterance;
-      showVoiceStatus(voice && !enabled);
-      begin(chunks.findIndex(c=>c.e>t));
-    }
-    function time() {
-      if (!active || line<0 || line>=chunks.length) return pos;
-      if (utterance && now()>deadline) useCaptions();
-      if (utterance && waiting) return pos;
-      const end=chunks[line].e;
-      // 끝 이벤트가 오기 전에는 다음 자막으로 넘어가지 않는다.
-      pos=Math.max(pos, Math.min(end-(utterance ? .18 : 0), base+(now()-since)*rate));
-      if (pos>=end && line+1<chunks.length) begin(line+1);
-      return pos;
-    }
-    return {start, stop, seek, time};
-  }
-
-  function text(g, str, x, y, fs, col, k, width, align="center", weight=800) {
-    g.text(str, x, y, fs, col, k, {align, maxW:width, w:weight});
-  }
-  function gradient(g, top, bottom, c1, c2) {
-    return g.grad(g.W*.15,g.H*top,g.W*.85,g.H*bottom,[[0,c1],[1,c2]]);
-  }
-
-  // 벡터 소품은 중심과 한 변의 길이로 배치한다. 움직이는 소품과 글자는 따로 그린다.
-  function icon(g,id,x,y,size,k,t,tint=P.blue) {
-    if (k.a<=0 || size<=0) return;
-    const unit=size/100, a=k.a, p=ease(k.p), ink=P.ink2, gold="#F6A517", skin="#FFCC9C";
-    const px = v => x+(v-50)*unit, py = v => y+(v-50)*unit;
-    const rect=(l,b,w,h,r,c,c2,stroke)=>g.card(px(l),py(b),w*unit,h*unit,{
-      r:r*unit, fill:c, grad:c2 && g.grad(px(l),py(b),px(l+w),py(b+h),[[0,c],[1,c2]]),
-      stroke, sw:1.6*unit, shadow:false,alpha:a
-    });
-    const dot=(l,b,r,c,ry=r)=>g.ellipse(px(l),py(b),r*unit,ry*unit,{fill:c,alpha:a});
-    const line=(l,b,u,v,col,sw=4)=>g.line(px(l),py(b),px(u),py(v),{col,lw:unit*sw,alpha:a,sfx:false});
-    const poly=(pts,c)=>g.poly(pts.map(([u,v])=>[px(u),py(v)]),{fill:c,alpha:a});
-    const check=(u,v,r)=>{dot(u,v,r,P.green);g.check(px(u),py(v),r*.55*unit,white,k);};
-    const plus=(u,v,s,col)=>{line(u-s,v,u+s,v,col,s*.62);line(u,v-s,u,v+s,col,s*.62);};
-    function portrait(m,child,coat,gray) {
-      const hair=gray?"#ABB9D4":"#293A60";
-      rect(m-32,55,64,39,18,coat,tint);
-      rect(m-8,46,16,17,6,skin);
-      dot(m,32,24,hair,25); dot(m,36,20,skin,21);
-      dot(m-7,21,17,hair,7);dot(m+12,23,10,hair,7);
-      dot(m-8,36,2,ink);dot(m+8,36,2,ink);
-      line(m-3,45,m+3,45,"#D57960",2);
-      if (child) { dot(m-21,24,8,hair); dot(m+21,24,8,hair); rect(m-18,67,36,25,6,P.amber,P.orange); }
-      else { poly([[m-11,59],[m,78],[m+11,59]],white);poly([[m,63],[m-4,70],[m,84],[m+4,70]],P.red); }
-    }
-    function coin(u,v,r){
-      dot(u,v+3,r,"#DA7B19");dot(u,v,r,"#FFE38C");dot(u,v,r*.79,gold);
-      for(const j of [-1,1]) {line(u+j*r*.55,v-r*.35,u+j*r*.27,v+r*.37,white,r*.12);line(u+j*r*.27,v+r*.37,u,v-r*.25,white,r*.12);}
-      line(u-r*.61,v,u+r*.61,v,white,r*.11);
-    }
-    function doc(){
-      rect(17,6,67,88,9,white,"#E0EDFF","#B5C9F1");
-      rect(26,17,30,8,3,tint);
-      for(let j=0;j<4;j++)rect(26,35+j*12,(j===3?25:46)*ease(k.p*2-j*.18),4,2,"#ACBFDF");
-    }
-    g.push();
-    g.move(0,(1-p)*size*.09);
-    if (id!=="car" && id!=="taxi") dot(50,96,38,"rgba(20,47,99,.10)",4);
-    switch(id) {
-      case "person": case "child": case "senior": case "agent":
-        portrait(50,id==="child",id==="agent"?"#556D9D":"#7DBDFF",id==="senior"); break;
-      case "family": case "group":
-        for (let j=0;j<(id==="group"?5:3);j++) {
-          const back=id==="group" && j<2, m=back?32+36*j:18+32*(id==="group"?j-2:j);
-          const yy=back?14:50;
-          dot(m,yy+8,11,ink);dot(m,yy+11,10,skin);
-          rect(m-14,yy+21,28,22,9,[P.blue,P.green,P.purple,P.orange,P.blue][j]);
-        } break;
-      case "hurt": case "care": case "doctor":
-        portrait(46,false,id==="doctor"?white:"#8EDBDA",id==="care");
-        if (id==="hurt") {line(34,63,63,83,white,12);line(32,84,62,84,"#EBF5FF",10);}
-        dot(79,64,17,P.red);plus(79,64,9,white);break;
-      case "car": case "taxi":
-        car(g,{cx:x,gy:py(70),L:size,alpha:a,top:id==="taxi"?P.yellow:P.sky,mid:id==="taxi"?P.amber:P.blue,dark:id==="taxi"?P.orange:P.blueD});
-        if(id==="taxi")rect(41,33,17,8,3,ink);break;
-      case "bike": case "moto":
-        for(const m of [22,78]){ dot(m,72,18,ink);dot(m,72,13,white);dot(m,72,4,tint); }
-        line(22,72,45,70,tint);line(45,70,64,43,tint);line(22,72,35,45,tint);
-        line(34,45,64,43,tint);line(35,45,45,70,tint);line(78,72,62,30,ink);line(62,30,54,29,ink);
-        line(27,40,41,40,ink,6);
-        if(id==="moto"){rect(12,42,46,22,11,P.orange,P.red);dot(71,37,6,P.yellow);}
-        break;
-      case "plane":
-        poly([[4,45],[35,42],[25,8],[37,8],[59,41],[86,41],[98,49],[86,56],[59,56],[34,92],[23,92],[35,56],[4,53]],tint);
-        poly([[14,49],[3,29],[14,29],[28,48],[14,67],[3,67]],P.red);
-        for(let i=0;i<5;i++) dot(43+i*9,48,2.4,white); break;
-      case "bag":
-        rect(36,6,28,22,5,ink);rect(41,11,18,17,2,white);dot(29,91,6,ink);dot(72,91,6,ink);
-        rect(14,22,72,67,12,P.yellow,P.orange);rect(25,22,7,67,3,"#C16B23");rect(66,22,7,67,3,"#C16B23");
-        rect(44,38,17,23,3,white);dot(52,45,3,tint);break;
-      case "house": case "school": case "hospital": case "bank":
-        rect(12,36,76,56,4,white,"#D5E7FF","#B3CDF4");
-        poly([[3,38],[50,5],[97,38]],id==="school"?P.orange:tint);
-        rect(40,63,20,29,2,"#6291DC",P.blueD);
-        for(const j of [20,66]) {rect(j,49,14,25,2,P.skyL,P.sky);line(j,60,j+14,60,white,2);}
-        if(id==="hospital")plus(50,25,8,white);
-        else dot(50,25,7,P.yellow);
-        rect(5,90,90,6,3,tint);break;
-      case "lock": case "safe":
-        if (id==="lock"){rect(25,5,50,57,22,ink);rect(34,14,32,47,15,white);}
-        rect(10,id==="lock"?39:12,80,id==="lock"?54:80,11,P.sky,tint);
-        if (id==="safe"){
-          rect(17,19,66,65,9,ink,"#456198");
-          dot(45,51,22,P.skyL);dot(45,51,16,ink);dot(45,51,5,white);
-          for(let i=0;i<3;i++){const r=i*2.094+p;line(45,51,45+13*Math.cos(r),51+13*Math.sin(r),white);}
-          rect(70,36,6,29,2,P.amber);
-        } else {dot(50,60,9,white);rect(46,60,8,19,3,white);}
-        break;
-      case "money": case "coin": case "bill":
-        if (id==="bill") {doc();coin(71,70,24);}
-        else if (id==="coin") coin(50,49,39);
-        else {
-          for(let i=0;i<5;i++) rect(7,78-i*11*p,54,13,6,"#FFE681",gold,"#E79922");
-          coin(66,60,31);
-        } break;
-      case "clock": case "age":
-        dot(50,50,44,tint);dot(50,50,38,white);
-        for(let i=0;i<12;i++)dot(50+32*Math.sin(i*Math.PI/6),50-32*Math.cos(i*Math.PI/6),1.9,"#93AACE");
-        line(50,50,34,37,ink,5);line(50,50,50+28*Math.sin(p*4.1),50-28*Math.cos(p*4.1),P.red,4);dot(50,50,4,tint);break;
-      case "date":
-        rect(8,14,84,79,12,white,"#E3EEFF","#B5CCF6");rect(8,14,84,24,7,P.pink,P.red);
-        for(const j of [27,73]) rect(j-3,6,6,18,3,ink);
-        for(let j=0;j<6;j++)rect(22+(j%3)*22,46+Math.floor(j/3)*20,12,12,3,j===4?tint:"#C1D3EF");break;
-      case "gift":
-        for(const j of [-1,1]) { dot(50+14*j,26,19,P.red,15);dot(50+14*j,26,11,"#FFE1D3",7); }
-        rect(13,40,74,52,6,P.yellow,P.orange);rect(7,33,86,17,4,"#FFDC65",P.amber);rect(43,33,14,59,2,P.red);break;
-      case "medal":
-        poly([[19,7],[41,7],[58,45],[37,49]],P.red);poly([[59,7],[81,7],[61,49],[39,45]],tint);
-        dot(50,61,34,gold);dot(50,61,29,P.yellow);star(g,x,py(61),unit*20,k,white); break;
-      case "shield": case "ban":
-        if (id==="ban") { dot(50,50,44,P.red);dot(50,50,35,white);line(23,23,77,77,P.red,9); }
-        else {
-          poly([[50,4],[89,18],[84,63],[72,80],[50,96],[28,80],[16,63],[11,18]],tint);
-          poly([[50,4],[50,96],[28,80],[16,63],[11,18]],"rgba(255,255,255,.19)");
-          g.check(x,py(47),size*.23,white,k);
-        } break;
-      case "justice":
-        line(50,17,50,88,ink,6);line(25,90,75,90,ink,7);line(14,28,86,28,tint,6);
-        for(const m of [20,80]) {line(m,28,m-16,61,ink,2);line(m,28,m+16,61,ink,2);rect(m-18,60,36,13,7,P.amber,P.orange);}
-        dot(50,20,9,P.amber);break;
-      case "heart":
-        dot(33,37,26,P.red);dot(67,37,26,P.red);poly([[10,49],[90,49],[50,91]],P.red);
-        line(20,45,38,45,white);line(38,45,46,30,white);line(46,30,55,60,white);line(55,60,63,45,white);line(63,45,80,45,white);break;
-      case "tooth":
-        g.smooth([[px(7),py(10)],[px(50),py(20)],[px(95),py(6)],[px(77),py(98)],[px(60),py(94)],[px(50),py(47)],[px(35),py(95)],[px(23),py(95)]],{fill:white,stroke:tint,sw:unit*4,alpha:a});
-        star(g,px(78),py(20),size*.12,k); break;
-      case "chart":
-        [35,62,82].forEach((v,j)=>rect(10+j*28,90-v*p,21,v*p,4,P.sky,[P.blue,P.purple,P.greenD][j]));
-        line(5,92,95,92,ink);break;
-      case "peaks":
-        dot(69,22,14,P.amber);
-        poly([[2,87],[38,16],[78,87]],"#5A81BB");
-        poly([[24,44],[38,16],[54,44],[41,38],[35,43]],white);
-        poly([[34,87],[68,32],[98,87]],"#23A99B");
-        poly([[54,55],[68,32],[81,56],[71,51],[64,57]],white);
-        line(5,88,96,88,P.greenD);break;
-      case "dive":
-        dot(50,52,42,"#80D4FF");
-        rect(11,32,78,34,13,ink);rect(17,38,29,22,8,white,P.sky);rect(54,38,29,22,8,white,P.sky);
-        line(88,18,88,70,ink,6);line(88,70,72,80,ink,6);line(72,80,52,80,ink,6);
-        rect(83,12,10,16,3,P.orange);rect(42,75,22,9,4,P.yellow);
-        for(let j=0;j<3;j++)dot(14+j*10,25-((t*11+j*7)%20),4-j,white);
-        break;
-      case "door":
-        rect(14,3,72,94,6,ink);rect(19,8,62,89,2,"#C1E9FF");
-        rect(19,8,60*ease((t-k.t0)/.58),89,2,"#BC743F","#FFBE67");
-        dot(12+60*ease((t-k.t0)/.58),57,4,white);
-        break;
-      case "flag":
-        line(18,8,18,95,ink,6);
-        for(let i=0;i<12;i++)rect(20+(i%4)*17,10+Math.floor(i/4)*17,17,17,0,(i+Math.floor(i/4))%2?white:ink);break;
-      case "key":dot(32,35,25,gold);dot(32,35,13,white);line(49,52,85,88,gold,13);line(73,76,83,66,gold,10);break;
-      case "book":
-        rect(13,7,74,86,8,tint,P.ink2);rect(20,79,66,10,4,white);rect(24,9,4,67,2,"#B2D6FF");rect(37,23,40,21,3,P.yellow);line(45,34,68,34,ink);break;
-      case "sign": case "file": case "search": case "list":
-        doc();
-        if(id==="sign"){
-          const m=48+26*p;
-          line(37,81,m,81,tint,3);line(m,78,m+17,39,P.orange,9);line(m+17,39,m+21,31,ink,9);
-        } else if(id==="search"){
-          const m=48+13*p; dot(m,54,23,ink);dot(m,54,18,"#BAE3FF");line(m+16,71,m+31,88,ink,8);line(m-8,48,m,44,white,4);
-        } else if(id==="list") check(71,72,19);
-        break;
-      default: throw Error("Unknown illustration "+id);
-    }
-    g.pop();
-  }
-
-  function heading(g,t,chapter,title,index,k) {
-    badge(g,t,.31,.033,.38,.052,chapter,colors[index%3],k,.028);
-    text(g,title,.5,.146,.049,P.ink,k,.88);
-    for(let j=0;j<5;j++)g.card(g.W*(.325+j*.072),g.H*.175,g.W*.06,3,
-      {r:2,fill:j<=index?colors[index%3]:"#D8E1F2",shadow:false,alpha:k.a});
-  }
-
-  // 도로, 가게, 여행 경로, 상담 장면. 두 번째 설명에서 사건이 일어난다.
-  function story(g,t,kind,rows,beats) {
-    const W=g.W, H=g.H, y=H*.443, size=Math.min(.29*W,.195*H);
-    const [first,second,third]=beats, v=ease((t-first.t0)/1.4), u=ease((t-second.t0)/1.15);
-    const key=j=>g.kAt(t,beats[j].t0);
-    const prop=(j,x,yy,s=1)=>icon(g,rows[j][0],W*x,H*yy,size*s,key(j),t,colors[j]);
-    const link=(x1,x2,j)=>g.arrow(W*x1,H*.349,W*x2,H*.349,{k:key(j),col:colors[j],lw:2.5,head:6});
-    cardBox(g,g.kAt(t,first.s),.06,.211,.88,.29,{r:21,grad:gradient(g,.21,.5,"#DBEBFF","#FEFEFF"),stroke:"#CEE0FB"});
-    g.clipCard(.06*W,.211*H,.88*W,.29*H,21,()=>{
-      if (kind==="door") {
-        prop(0,.25,.37,.96);
-        prop(1,.5,.356,1.25);
-        const hit=second.t0+.45;
-        sparks(g,{cx:W*.58,cy:H*.365,r:.41*size,t,amt:clamp((t-hit)*12)*clamp(1-(t-hit)*1.5)});
-        g.cue(t,hit,"hit");
-        prop(2,.764,.37,.96);
-      } else if (kind==="roll") {
-        // 규약단체의 회원을 실제로 한 명씩 명부에 올린다.
-        for(let j=0;j<5;j++) {
-          const joined=g.kAt(t,first.t0+j*.3);
-          icon(g,"person",W*(.195+j*.152),H*.332,Math.min(W,H*.76)*.14,joined,t,[P.blue,P.purple,P.greenD,P.red,P.orange][j]);
-          g.check(W*(.195+j*.152),H*.43,Math.min(W,H*.76)*.022,P.greenD,g.kAt(t,third.t0+j*.13));
-        }
-        if(t>second.t0)g.line(W*.16,H*.402,W*.84,H*.402,{k:key(1),col:P.sky,lw:2});
-      } else if (["drive","crash","ride","race","handover","theft"].includes(kind)) {
-        const collision=kind==="crash"||kind==="ride";
-        road(g,y);
-        const len=Math.min(W*.32,H*.39);
-        const left=collision ? .46*W-len*.5 : .32*W;
-        const contact=collision ? u : v;
-        car(g,{cx:left-W*.44*(1-contact)+(kind==="theft"?W*.95*u:0),gy:y+H*.011,L:len,top:P.sky,mid:P.blue,dark:P.blueD,alpha:first.a});
-        if(kind==="crash") car(g,{cx:.46*W+len*.5+(1-v)*W*.17,gy:y+H*.011,L:len,dir:-1,alpha:first.a});
-        else if(kind==="ride") icon(g,rows[1][0],.46*W+size*.39,y-size*.32,size*.79,key(1),t);
-        else {
-          if(kind==="race")prop(1,.76,.348,.96);
-          else if(kind==="theft")prop(1,.32,.358,.82);
-          else prop(1,.75,.363,.80);
-          link(.51,.61,1);
-        }
-        if(collision) {
-          const hit=second.t0+.87;
-          sparks(g,{cx:W*.46,cy:y-.035*H,r:size*.5,t,amt:clamp((t-hit)*12)*clamp(1-(t-hit)*1.45)});
-          g.cue(t,hit,"hit");
-        }
-        if(kind==="theft")prop(2,.747,.35,.91);
-        else prop(2,.51,.278,.56);
-      } else if(kind==="burn"||kind==="store"){
-        g.rectPx(W*.06,y,W*.88,H*.064,{fill:"#CCE0F2"});
-        const w=Math.min(.31*W,.226*H), x=.325*W-w*.55;
-        building(g,{x,gy:y,w,h:H*.183,burn:kind==="burn"?u*.56:0,crack:kind==="burn"?u:0,t,alpha:first.a});
-        if(kind==="burn") {
-          smoke(g,{cx:W*.32,baseY:y,w,h:.065*H,t,amt:u});
-          fire(g,{cx:W*.32,baseY:y,w:w*.93,h:H*.19,t,amt:u});
-          g.cue(t,second.t0+.1,"hit");
-        } else prop(1,.56,.339,.61);
-        prop(2,.765,.366,.89);
-      } else if(kind==="trip"){
-        for(let j=0;j<13;j++) {
-          const f=j/12;
-          g.ellipse(W*(.18+.64*f),H*(.391-.117*Math.sin(Math.PI*f)),3,3,{fill:P.sky,alpha:v>f?1:.18});
-        }
-        prop(0,.19+.62*v,.391-.117*Math.sin(Math.PI*v),.77);
-        prop(1,.27,.39,.84);prop(2,.54,.373,.82);
-      } else {
-        const dir=kind==="back"?-1:1;
-        const left=.5-.276*dir, right=.5+.276*dir;
-        prop(0,left,.352,.92);
-        if(kind==="pair") {
-          link(.365,.42,1);prop(1,.5,.352,.67);link(.584,.646,2);prop(2,right,.352,.90);
-        } else {
-          prop(1,right,.352,.92);
-          const progress=ease((t-third.t0)/1.05);
-          if(kind==="block") {
-            link(.358,.46,1);
-            prop(2,.5,.35,.66);
-          } else {
-            link(.5-dir*.14,.5+dir*.14,1);
-            prop(2,.5+dir*(progress-.5)*.32,.306-.039*Math.sin(progress*Math.PI),.51);
-          }
-        }
-      }
-    });
-  }
-
-  function renderPage(g,t,page,idx,i,beats) {
-    const [kind,title,...rows]=page, W=g.W,H=g.H, short=Math.min(W,H*.70);
-    const at=j=>g.kAt(t,beats[j].t0), start=j=>g.kAt(t,beats[j].s);
-    heading(g,t,["상황 이해","핵심 원리","함정 확인"][idx],title,idx,start(0));
-    if(kind==="vs" || kind==="select") {
-      for(let j=0;j<2;j++){
-        const x=.062+j*.45, col=kind==="select" ? [P.redD,P.greenD][j] : colors[j];
-        const [id,label,value]=rows[j];
-        cardBox(g,start(j),x,.223,.425,.416,{grad:gradient(g,.22,.64,white,kind==="select"?(j?paper[2]:"#FFF1F3"):paper[j])});
-        icon(g,id,W*(x+.2125),H*.354,short*.235,start(j),t,col);
-        text(g,label,x+.2125,.516,.030,P.sub,start(j),.383);
-        text(g,value,x+.2125,.586,.043,col,at(j),.38);
-        if(kind==="select") (j?g.check:g.cross)(W*(x+.35),H*.271,short*.034,col,at(j));
-      }
-      const z=at(2);
-      g.arrow(W*.5,H*.655,W*.5,H*.712,{col:P.blue,k:start(2),lw:3});
-      cardBox(g,start(2),.06,.732,.88,.2,{stroke:"#BCDAFF",grad:gradient(g,.73,.93,white,"#EDF6FF")});
-      icon(g,rows[2][0],W*.197,H*.831,short*.167,z,t,P.greenD);
-      text(g,rows[2][1],.599,.808,.030,P.sub,start(2),.55);
-      text(g,rows[2][2],.599,.882,.044,P.blueD,z,.58);
-    } else if (["line","steps","bars","stack","math","split"].includes(kind)) {
-      const timeline=kind==="line"||kind==="steps", bars=kind==="bars"||kind==="math"||kind==="split";
-      for(let j=0;j<3;j++) {
-        const [id,label,value,,ratio]=rows[j], y=.224+j*.247, k=at(j), ka=start(j), col=colors[j];
-        const x=timeline ? .19:.065;
-        if (timeline){
-          const r=short*.048;
-          if(j)g.line(W*.115,H*(y-.145)+r,W*.115,H*(y+.102)-r,{k:ka,col,lw:3});
-          g.ellipse(W*.115,H*(y+.102),r,r,{fill:col,alpha:ka.a});
-          text(g,String(j+1),.115,y+.114,.03,white,ka,.06);
-        }
-        cardBox(g,ka,x,y,.935-x,.204,{grad:gradient(g,y,y+.204,white,paper[j]),stroke:"#D5E5FF"});
-        icon(g,id,W*(x+.127),H*(y+.1),short*.185,ka,t,col);
-        text(g,label,x+.253,y+(bars ? .057:.079),.03,P.sub,ka,.64-x,"left");
-        text(g,value,x+.253,y+(bars ? .126:.151),.043,col,k,.654-x,"left");
-        if(bars) {
-          const bar=(v,c)=>g.card(W*.318,H*(y+.155),W*.55*v,H*.018,{fill:c,shadow:false,r:8});
-          bar(1,"#DFE8F8");
-          if(k.a>0) bar(ratio*ease((t-k.t0)/.66),col);
-          // 한도에서 덜어 낸 금액 또는 두 회사의 몫을 첫 막대에도 표시한다.
-          if (!j && (kind==="math" || kind==="split")) {
-            const frac=rows[1][4], split=kind==="split", yy=H*(y+.155), bw=W*.55;
-            const progress=ease((t-beats[1].t0)/.66);
-            const amount=bw*frac*progress;
-            const l=W*.318+(split?0:bw-amount);
-            if(amount>0)g.card(l,yy,amount,H*.018,{r:7,fill:P.purple,shadow:false});
-            const remaining=bw*rows[2][4]*ease((t-beats[2].t0)/.66);
-            if (remaining>0)g.card(W*.318+(split?bw*frac:0),yy,remaining,H*.018,{r:7,fill:P.greenD,shadow:false});
-          }
-        }
-        if(kind==="math" && j<2) text(g,j===1?"=":"↓",.5,y+.24,.027,P.sub,start(j+1),.1);
-      }
-    } else {
-      story(g,t,kind,rows,beats);
-      for(let j=0;j<3;j++) {
-        const y=.537+.14*j;
-        cardBox(g,start(j),.06,y,.88,.114,{fill:j===2?"#EDFCF7":white,stroke:j===2?"#A4E7CF":P.line});
-        const x=.113;
-        g.ellipse(W*x,H*(y+.058),short*.016,short*.016,{fill:colors[j],alpha:start(j).a});
-        text(g,rows[j][1],.154,y+.069,.03,P.sub,start(j),.31,"left");
-        text(g,rows[j][2],.884,y+.071,.038,colors[j],at(j),.414,"right");
-      }
-    }
-    g.cue(t,beats[i].t0+.08,i===2?"chime":"pop");
-    if(t>=beats[i].t0 && t<beats[i].t0+.10)g.mark();
-  }
-
-  function review(g,t,i,choices,answer,wrong) {
-    const k=g.kAt(t,g._t0), y=.215+i*.182, hit=i===answer;
-    if(!i) heading(g,t,"보기 풀이",wrong?"틀린 설명을 골라요":"정답의 근거를 찾아요",3,k);
-    const [label,reason]=choices[i];
-    const color=hit?P.greenD:P.sub;
-    cardBox(g,k,.057,y,.886,.155,{fill:hit?"#E9FAF4":white,stroke:hit?"#6CD3AC":P.line,sw:hit?2:1});
-    text(g,number[i],.123,y+.093,.04,color,k,.085);
-    text(g,label,.197,y+.065,.032,P.ink,k,.688,"left");
-    text(g,reason,.197,y+.12,.027,color,k,.692,"left",700);
-    if(hit)g.cue(t,k.t0+.14,"chime");
-  }
+  const {P,cardBox,star,answerBar,text,icon,heading,gradient,review,renderPage}=art;
+  const number="①②③④",white="#FFFFFF";
+  // 음성 파일에서 측정한 문장 길이와 강조 지점의 밀리초 쌍.
+  const times=[[],
+    [],
+    [],
+    [3312, 1607, 4152, 2022, 3864, 2411, 4128, 2096, 4488, 2299, 3744, 1828, 4440, 2848, 4440, 2474, 4200, 630, 3936, 0, 3672, 0, 3840, 0, 4272, 0, 7416, 2169],
+    [4752, 2033, 3720, 750, 4440, 2680, 3864, 1312, 4176, 2348, 5784, 2220, 3432, 1506, 2520, 988, 3504, 1461, 2544, 0, 3600, 0, 2448, 0, 2880, 0, 6960, 2027],
+    [2880, 868, 3408, 1733, 4728, 2334, 5088, 3168, 4680, 2485, 3600, 1674, 3384, 741, 3288, 1864, 3672, 685, 2928, 0, 3960, 0, 2376, 0, 2760, 0, 7128, 2079],
+    [4296, 485, 2400, 1750, 3600, 454, 3600, 1363, 3336, 1166, 3240, 1253, 3408, 1415, 4392, 2245, 3576, 1495, 2160, 0, 3192, 0, 1872, 0, 4416, 0, 7464, 2184],
+    [4560, 1208, 3912, 1327, 4416, 2259, 3960, 2065, 4296, 2100, 3480, 1071, 3648, 1907, 2928, 1533, 3792, 1613, 3384, 0, 2616, 0, 3360, 0, 3192, 0, 6480, 1879],
+    [3336, 1166, 3288, 258, 3768, 1435, 3576, 1578, 3144, 1577, 3768, 1826, 3648, 587, 2088, 357, 4320, 1788, 3096, 0, 2136, 0, 2640, 0, 2688, 0, 7344, 2146],
+    [3696, 0, 2640, 1221, 3624, 1282, 2592, 679, 4320, 780, 3096, 1259, 4464, 2813, 3360, 1547, 3528, 1628, 2640, 0, 2664, 0, 3432, 0, 3000, 0, 6912, 2013],
+    [4416, 2664, 2568, 1074, 4176, 2123, 4440, 1286, 5472, 1793, 4080, 871, 3720, 2100, 3720, 1350, 3624, 1678, 2568, 0, 3000, 0, 3096, 0, 2784, 0, 6048, 1745],
+    [2976, 568, 3288, 1229, 4080, 1830, 3408, 1643, 3120, 426, 4560, 2415, 5064, 3649, 4608, 2899, 3600, 1363, 2928, 0, 2520, 0, 2712, 0, 3864, 0, 8088, 2377],
+    [4632, 1404, 4152, 2015, 4104, 1507, 4056, 2121, 3096, 1127, 4320, 2600, 3288, 2008, 3144, 1720, 4392, 1655, 2808, 0, 2952, 0, 2928, 0, 3480, 0, 6480, 1879],
+    [3168, 1302, 2472, 604, 4632, 878, 3240, 1692, 2904, 877, 5304, 3006, 2880, 820, 3480, 1611, 5736, 886, 3960, 0, 4080, 0, 4368, 0, 3048, 0, 6408, 1856],
+    [2640, 740, 2880, 173, 3240, 1336, 3000, 1577, 4056, 606, 3504, 1542, 3360, 535, 3672, 707, 3240, 627, 2544, 0, 2160, 0, 3408, 0, 2760, 0, 7704, 2258],
+    [3048, 0, 4032, 821, 2808, 1343, 4248, 2712, 3216, 1324, 4296, 2819, 2736, 1013, 3000, 1003, 3096, 630, 3168, 0, 3456, 0, 3000, 0, 3600, 0, 7224, 2109],
+    [2688, 850, 2208, 550, 3552, 1096, 3648, 615, 3600, 1156, 4440, 1855, 3120, 853, 3624, 1311, 3720, 1050, 3480, 0, 2760, 0, 3168, 0, 2952, 0, 5976, 1722],
+    [3984, 1136, 2064, 822, 4296, 2261, 4488, 2929, 4800, 2972, 3408, 1345, 3168, 824, 3432, 1369, 3600, 1012, 2520, 0, 1704, 0, 2640, 0, 4128, 0, 7008, 2042],
+    [2832, 754, 3504, 2685, 3744, 1209, 3816, 1132, 3120, 1050, 4464, 2426, 3144, 1498, 3576, 1353, 3312, 1012, 3408, 0, 3000, 0, 2352, 0, 2760, 0, 6216, 1797],
+    [3528, 981, 3144, 409, 3936, 799, 3840, 2176, 3936, 2397, 3480, 1683, 3096, 1487, 3288, 574, 3048, 1383, 2568, 0, 2880, 0, 3264, 0, 2568, 0, 5928, 1707],
+    [2400, 1320, 2856, 769, 4320, 2028, 4224, 2150, 3624, 1495, 4032, 688, 2664, 827, 4560, 2229, 4440, 1005, 2304, 0, 2448, 0, 2880, 0, 3048, 0, 7368, 2154],
+    [3312, 1522, 3432, 1095, 3456, 1301, 3672, 1858, 4056, 1897, 3696, 983, 5016, 919, 4704, 2221, 4128, 484, 2712, 0, 4824, 0, 2904, 0, 3864, 0, 7368, 2154],
+    [4920, 1167, 2976, 1704, 3792, 843, 3432, 2108, 3480, 1836, 4152, 373, 2904, 828, 3816, 2624, 4368, 1256, 2664, 0, 3192, 0, 2808, 0, 3744, 0, 7272, 2124],
+    [2568, 0, 3120, 1800, 3168, 1012, 3744, 2058, 2520, 788, 4536, 2287, 4128, 1187, 3120, 711, 4296, 843, 3216, 0, 2304, 0, 2952, 0, 2328, 0, 5640, 1618],
+    [2400, 582, 2592, 1222, 3000, 1577, 3768, 2073, 2928, 1584, 3024, 579, 3528, 1486, 3000, 951, 4200, 1361, 3288, 0, 2664, 0, 3144, 0, 3744, 0, 5928, 1707],
+    [3648, 1453, 3360, 560, 4248, 870, 4008, 2652, 4464, 1400, 4128, 1632, 3120, 1755, 2952, 447, 4680, 355, 2856, 0, 2760, 0, 2904, 0, 3768, 0, 6192, 1789],
+    [3432, 1268, 3480, 1947, 3240, 1633, 3912, 759, 3384, 889, 3888, 1357, 3600, 1817, 4272, 2086, 3936, 1376, 3456, 0, 3072, 0, 2520, 0, 3048, 0, 7320, 2139],
+    [3840, 1140, 3816, 647, 5088, 1037, 3408, 2092, 3000, 1290, 4488, 2373, 2832, 1072, 2016, 246, 4632, 2964, 2784, 0, 2976, 0, 2736, 0, 2760, 0, 6648, 1931],
+    [3000, 1669, 3408, 1281, 3216, 1619, 3672, 2262, 3672, 1922, 3456, 1278, 2880, 1777, 2520, 656, 3840, 1303, 2184, 0, 2808, 0, 2880, 0, 3480, 0, 5880, 1693],
+    [2808, 746, 2904, 1794, 3384, 468, 3120, 1137, 2592, 814, 3888, 2081, 4008, 2542, 3432, 1578, 4416, 2361, 2880, 0, 2712, 0, 3816, 0, 2472, 0, 6744, 1960],
+    [3000, 1419, 2808, 1327, 3648, 1130, 3336, 1021, 3432, 1643, 3720, 1800, 4536, 457, 3216, 1065, 4320, 2836, 4008, 0, 2352, 0, 2760, 0, 2856, 0, 6240, 1804],
+    [2424, 267, 3624, 1221, 3528, 888, 5016, 3283, 4128, 890, 3888, 1357, 3144, 1147, 4224, 2818, 3816, 1235, 2448, 0, 2856, 0, 3240, 0, 3000, 0, 6120, 1767],
+    [3168, 305, 3024, 868, 4320, 1138, 4968, 3200, 4680, 2282, 3960, 2414, 3960, 1770, 3216, 1316, 5160, 1404, 2376, 0, 3216, 0, 2688, 0, 2736, 0, 6984, 2035],
+    [4536, 0, 3288, 1291, 5160, 2288, 3840, 1140, 3312, 609, 5448, 1862, 4896, 2933, 3792, 1349, 4992, 2879, 2760, 0, 3096, 0, 3312, 0, 3552, 0, 6384, 1849],
+    [4560, 690, 2712, 674, 3048, 928, 3600, 2067, 3600, 1211, 3840, 2487, 2856, 1433, 2520, 919, 4368, 687, 3408, 0, 2328, 0, 3480, 0, 2880, 0, 6816, 1983],
+    [4056, 0, 2928, 1115, 4104, 2009, 4008, 2242, 3648, 1403, 4128, 1335, 2688, 667, 2928, 660, 3840, 1629, 2736, 0, 2256, 0, 2736, 0, 4080, 0, 7056, 2057],
+    [3624, 1373, 2616, 1292, 3960, 1475, 3600, 1590, 4536, 1900, 3840, 1629, 3288, 1864, 2880, 410, 3840, 1303, 2040, 0, 3384, 0, 2136, 0, 3000, 0, 7008, 2042],
+    [4224, 910, 2544, 796, 4680, 0, 3984, 2014, 3840, 1933, 3144, 1147, 3360, 1260, 3024, 1302, 3768, 167, 2568, 0, 3528, 0, 2544, 0, 3024, 0, 6384, 1849],
+    [3120, 0, 2688, 1201, 4632, 1755, 3888, 2456, 4080, 1830, 3360, 1393, 3504, 881, 3984, 1188, 4584, 1388, 3960, 0, 2640, 0, 2760, 0, 2376, 0, 5856, 1685],
+    [3624, 1602, 2880, 777, 3360, 1470, 3360, 1083, 2904, 966, 3072, 589, 3720, 1350, 3360, 1176, 4176, 2554, 2832, 0, 2808, 0, 2544, 0, 3720, 0, 7296, 2132],
+    [3960, 2414, 2760, 1685, 3384, 1186, 2976, 1704, 3816, 2470, 3648, 1998, 3576, 2367, 2808, 1545, 4152, 2109, 1632, 0, 3024, 0, 3600, 0, 3120, 0, 5568, 1596],
+    [4008, 2093, 2616, 824, 4632, 1228, 5256, 3224, 3600, 1156, 2784, 473, 4080, 2135, 3552, 1491, 3864, 470, 2688, 0, 1944, 0, 2400, 0, 2472, 0, 6336, 1834],
+    [2688, 1334, 3456, 1012, 3168, 868, 4224, 2130, 4296, 2481, 4224, 1323, 4368, 1974, 3624, 2039, 3840, 1629, 2520, 0, 2880, 0, 3240, 0, 2832, 0, 6456, 1871],
+    [2712, 539, 2472, 513, 4320, 1017, 3984, 1336, 4008, 2028, 2904, 877, 3480, 1071, 3288, 860, 4440, 1286, 2472, 0, 3264, 0, 3384, 0, 2952, 0, 6504, 1886],
+    [3144, 1362, 2256, 688, 2280, 967, 4152, 325, 3408, 896, 3768, 2009, 3000, 815, 3528, 1036, 4296, 2423, 3048, 0, 3000, 0, 3024, 0, 2448, 0, 6696, 1946],
+    [2280, 1262, 2952, 684, 3264, 1506, 2880, 1683, 3144, 1907, 3552, 2349, 2856, 1353, 3600, 1969, 3168, 1679, 2520, 0, 2736, 0, 2040, 0, 3456, 0, 7872, 2310],
+    [4344, 1024, 3336, 583, 3624, 1311, 2520, 900, 3432, 904, 3240, 2078, 3240, 987, 3096, 1127, 4488, 1627, 3504, 0, 2568, 0, 3240, 0, 2880, 0, 6288, 1819],
+    [3528, 989, 2736, 954, 2880, 410, 2688, 1468, 3600, 2067, 2568, 1227, 4680, 3067, 3816, 1034, 4992, 2462, 2328, 0, 3120, 0, 3024, 0, 2520, 0, 7512, 2199],
+    [3864, 344, 3984, 1634, 4296, 1130, 5568, 1827, 4080, 458, 4920, 540, 4056, 1666, 4008, 897, 4272, 2247, 3288, 0, 2784, 0, 3216, 0, 3864, 0, 6120, 1767],
+    [2688, 1276, 3192, 1751, 4992, 1583, 2880, 615, 3288, 1147, 4848, 354, 5592, 2101, 4248, 2233, 4800, 2453, 3744, 0, 4080, 0, 2952, 0, 3360, 0, 6936, 2020]];
 
   // 문제마다 상황 · 원리 · 함정 세 장, 네 개의 보기 풀이와 정답 요약을 순서대로 조립한다.
   // answer는 b1.json의 0부터 세는 선택지 번호, wrong은 틀린 보기를 고르는 문항이다.
@@ -489,10 +64,15 @@
       const texts=[], chunks=[], segs=[];
       let elapsed=0;
       function add(script,np,draw) {
-        const [prefix,focus]=script.split("|");
-        const cap=prefix+(focus||""), chunk=timing(cap,elapsed);
-        const hit=focus && anchor.make(cap,chunk)(focus);
-        const beat={s:elapsed,t0:hit==null?elapsed:Math.max(elapsed,hit-.22)};
+        const cap=script.replace("|",""), idx=segs.length*2;
+        const dt=times[n-1][idx]/1000, emphasis=times[n-1][idx+1]/1000;
+        const chunk={s:elapsed,e:elapsed+dt};
+        const beat={s:elapsed,t0:elapsed+Math.max(0,emphasis-.2)};
+        if(idx===2){
+          if(n===8)beat.impact=elapsed;
+          if(n===13)beat.impact=elapsed+dt*.36;
+          if(n===10||n===41)beat.impact=elapsed+dt*.64;
+        }
         segs.push({s:segs.length,np,cap,d:[draw]});
         texts.push(cap); chunks.push(chunk);
         elapsed=chunk.e;
@@ -525,7 +105,7 @@
       });
       scripts[key]=texts;
       align[key]={dur:elapsed,chunks};
-      return {key,sub:topic,segs,clock:lessonClock(chunks,texts)};
+      return {key,sub:topic,segs,audio:"/vod-m7-"+String(n).padStart(2,"0")+".mp3"};
     };
   }
 
@@ -628,13 +208,13 @@
   // 8. 무보험차량에 의해 상해를 입은 경우 보상받는 담보는?
   lesson(8, 0, false, "무보험차상해", "무보험차에 다친 내 몸은 무보험차상해", [
     ["crash", "차도 망가지고 나도 다쳤어요",
-      ["car", "상대 차량", "무보험", "정차해 있는데 |무보험 차량이 다가옵니다."],
-      ["hurt", "충돌 후", "내 몸에 상해", "쿵, 차가 찌그러지고 |팔도 다쳤어요."],
+      ["car", "상대 차량", "무보험", "내 차는 서 있는데 |맞은편에서 무보험 차가 다가오네요."],
+      ["hurt", "충돌 후", "내 몸에 상해", "차 앞쪽이 이렇게 찌그러졌어요. |저도 팔을 다쳤고요."],
       ["shield", "질문 속 피해", "사람의 상해", "문제에서 묻는 건 수리비일까요? |다친 사람 쪽입니다."],
     ],
     ["vs", "손해가 생긴 곳을 보세요",
       ["hurt", "무보험차로 입은 상해", "무보험차상해", "상대가 무보험이고 내가 다쳤다면 |무보험차상해를 찾아요."],
-      ["car", "내 차의 파손", "자기차량손해", "찌그러진 내 차의 수리비는 |자기차량손해 쪽이죠."],
+      ["wreck", "내 차의 파손", "자기차량손해", "찌그러진 내 차의 수리비는 |자기차량손해 쪽이죠."],
       ["search", "구분하는 단서", "내 몸과 내 차", "같은 사고에서도 |피해 대상에 따라 담보가 갈려요."],
     ],
     ["steps", "다른 보기는 언제 쓸까요?",
@@ -1657,4 +1237,4 @@
     ["보장제외금액과 자기부담금은 같다", "빼는 단계와 성격이 서로 달라요."],
   ]);
 
-})(window.VOD_ART, window.VOD_SCENES, window.VOD_TEXT, window.VOD_ALIGN, window.VOD_ANCHOR);
+})(window.VOD_ART, window.VOD_SCENES, window.VOD_TEXT, window.VOD_ALIGN);

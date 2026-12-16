@@ -3,13 +3,14 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261216k";
+const VERSION = "sonhae-cbt-v20261216m";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
 // 영상 버튼을 누른 뒤에만 내려받아 같은 버전의 오프라인 캐시에 보관한다.
-const LAZY_ASSETS = ["/vod-1.js"];
+const LAZY_ASSETS = ["/vod-1.js","/vod-art.js","/vod-bank.js"];
+const VOD_AUDIO = /^\/vod-m7-(?:\d{2}|unit-\d{2}|cues)\.mp3$/;
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -127,13 +128,16 @@ self.addEventListener("fetch", (event) => {
   // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
   if (path.startsWith("/api/")) return;
 
-  if (LAZY_ASSETS.includes(path)) {
+  const audio = VOD_AUDIO.test(path);
+  if (audio || LAZY_ASSETS.includes(path)) {
+    if (req.headers && req.headers.has("range")) return;
     event.respondWith((async () => {
       const cache = await caches.open(CORE);
       const cached = await cache.match(req);
       if (cached) return cached;
       const res = await fetch(req, {cache: "reload"});
-      if (res.ok && /javascript|ecmascript/i.test(res.headers.get("content-type") || "")) {
+      const mime=res.headers.get("content-type") || "";
+      if (res.status===200 && (audio ? /^audio\//i : /javascript|ecmascript/i).test(mime)) {
         await cache.put(req, res.clone()).catch(() => null);
       }
       return res;
