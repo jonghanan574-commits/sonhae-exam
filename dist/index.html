@@ -4992,16 +4992,17 @@ var PENTS78 = [
       '<p class="mm-d">' + it.d + '</p></div>';
   }
   function mmDraw() {
-    /* 과목(손해보험·공통법규·제3보험)에서 하나씩 뽑아 배지가 겹치지 않게 한다. 직전과 같은 조합이면 한 번 더. */
-    var g = [[], [], []], i, k, pick, key, prevKey, tries = 0;
+    /* 과목(손해보험·공통법규·제3보험)에서 하나씩 뽑아 배지가 겹치지 않게 한다.
+       다시 뽑을 때는 직전 카드가 2장 이상 겹치지 않을 때까지 새로 뽑는다. */
+    var g = [[], [], []], i, k, pick, overlap, prev = MM.idx, tries = 0;
     for (i = 0; i < MEMO_POOL.length; i++) g[MEMO_POOL[i].s].push(i);
-    prevKey = MM.idx.slice().sort(function (a, b) { return a - b; }).join(",");
     do {
       pick = [];
       for (k = 0; k < 3; k++) { var arr = g[k]; pick.push(arr[Math.floor(Math.random() * arr.length)]); }
-      key = pick.slice().sort(function (a, b) { return a - b; }).join(",");
+      overlap = 0;
+      for (i = 0; i < 3; i++) { if (prev.indexOf(pick[i]) >= 0) overlap++; }
       tries++;
-    } while (key === prevKey && tries < 10);
+    } while (prev.length === 3 && overlap >= 2 && tries < 25);
     MM.idx = pick.slice();
     var order = mmShuffleArr(pick), h = "";
     for (i = 0; i < order.length; i++) h += mmCardHTML(MEMO_POOL[order[i]], i, order.length);
