@@ -1552,6 +1552,40 @@
   .sj-acts button.pri{border:0;background:linear-gradient(135deg,#7C3AED,#A78BFA);color:#fff;box-shadow:0 10px 22px rgba(124,58,237,.24)}
   .sj-foot{margin:12px 0 0;font-size:9px;font-weight:700;color:#B0B7C3;line-height:1.6;text-align:center;word-break:keep-all}
 
+  /* ---- 리워드 · 광고 보고 결과 보기 (2026-12-16) ---- */
+  .rw{position:relative;display:block;width:100%;margin-top:14px;padding:13px 14px 14px;border:0;border-radius:19px;
+    text-align:left;font-family:inherit;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent;
+    background:linear-gradient(135deg,#FFFCF3 0%,#FFF8E7 44%,#F6F1FF 100%);
+    box-shadow:0 1px 2px rgba(17,24,39,.04),0 9px 22px rgba(190,150,60,.13),inset 0 0 0 1px rgba(232,205,146,.55);
+    transition:transform .12s ease}
+  .rw:active{transform:scale(.992)}
+  .rw::after{content:"";position:absolute;right:-52px;top:-64px;width:148px;height:148px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(253,230,138,.5),rgba(253,230,138,0) 70%)}
+  .rw .rw-top{position:relative;z-index:2;display:flex;align-items:center;gap:6px}
+  .rw .rw-pill{display:inline-flex;align-items:center;gap:4px;height:21px;padding:0 9px;border-radius:99px;
+    font-size:9px;font-weight:900;letter-spacing:-.01em;color:#8A5B00;
+    background:linear-gradient(135deg,#FDEFC4,#F7DF9C);box-shadow:0 2px 6px rgba(190,150,60,.2)}
+  .rw .rw-badge{margin-left:auto;font-size:8.5px;font-weight:900;color:#A98B4E;letter-spacing:-.01em;white-space:nowrap}
+  .rw .rw-s{position:relative;z-index:2;display:block;margin-top:7px;font-size:10.5px;font-weight:700;
+    color:#93805A;line-height:1.6;letter-spacing:-.01em;word-break:keep-all}
+  .rw .rw-go{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;gap:6px;
+    height:46px;margin-top:10px;border-radius:14px;font-size:13.5px;font-weight:900;letter-spacing:-.02em;
+    color:#2A1656;background:linear-gradient(135deg,#F8E7B4,#E3BF71 58%,#CFA653);
+    box-shadow:0 9px 20px rgba(190,150,60,.26)}
+  .rw .rw-go i{font-style:normal;font-size:9px;opacity:.8;display:inline-block;width:12px;text-align:center}
+  .rw .rw-go em{font-style:normal;font-size:14px;font-weight:900;opacity:.55;margin-left:2px;line-height:1}
+  .rw.busy{cursor:default}
+  .rw.busy .rw-go{opacity:.94}
+  .rw.busy .rw-go i{width:13px;height:13px;border-radius:50%;font-size:0;border:2px solid rgba(42,22,86,.22);
+    border-top-color:#2A1656;animation:rwSpin .72s linear infinite}
+  @keyframes rwSpin{to{transform:rotate(360deg)}}
+  .rw.dark{background:linear-gradient(150deg,#1B0D3D 0%,#2B1558 58%,#3A1D6E 100%);
+    box-shadow:0 12px 26px rgba(24,10,54,.24),inset 0 0 0 1px rgba(233,196,106,.32)}
+  .rw.dark::after{background:radial-gradient(circle,rgba(233,196,106,.3),rgba(233,196,106,0) 70%)}
+  .rw.dark .rw-pill{background:rgba(233,196,106,.16);border:1px solid rgba(233,196,106,.36);color:#F4DC9E;box-shadow:none}
+  .rw.dark .rw-badge{color:#B9A87E}
+  .rw.dark .rw-s{color:#B7A6DD}
+
 
   /* ---- 나와 보험 · 사주팔자 / 오늘의 운세 · 타로 2칸 (2026-12-16) ---- */
   .h-duo{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
@@ -2207,6 +2241,7 @@
           <button type="button" data-g="f">여성</button>
         </div>
         <p class="sj-err" id="sjErr" hidden></p>
+        <div id="sjRewardBox"></div>
         <button type="button" class="sj-go" id="sjGo">사주팔자 · 보험운 보기</button>
         <button type="button" class="sj-clear" id="sjClear">입력한 정보 지우기</button>
         <p class="sj-foot">입력한 생년월일·태어난 시는 이 기기에만 저장되고 서버로 보내지 않아요.</p>
@@ -2270,11 +2305,12 @@
 </div>
 
 <div class="sh" id="adminSheet" aria-hidden="true" role="dialog" aria-label="관리자 로그인">
-  <div class="sh-bd" data-sh-close="admin"></div>
+  <!-- 관리자 모드 고정: 바깥(배경)을 잘못 눌러도 닫히지 않는다. 닫기는 ✕ 버튼으로만. -->
+  <div class="sh-bd" id="admBd"></div>
   <div class="sh-panel">
     <div class="sh-grab"></div>
-    <div class="sh-head"><b>관리자 로그인</b><button type="button" class="sh-x" data-sh-close="admin" aria-label="닫기">✕</button></div>
-    <p class="sh-sub">관리자 계정으로 로그인하면 <b>기기 인증 및 관리 모드</b>로 전환됩니다.</p>
+    <div class="sh-head"><b id="admTitle">관리자 로그인</b><button type="button" class="sh-x" data-sh-close="admin" aria-label="닫기">✕</button></div>
+    <p class="sh-sub" id="admSub">관리자 계정으로 로그인하면 <b>기기 인증 및 관리 모드</b>로 전환됩니다.</p>
     <div class="sh-body" id="admBody"></div>
   </div>
 </div>
@@ -4386,6 +4422,81 @@ var PENTS78 = [
   }
 
   /* =========================================================
+     리워드형 결과 열기 — “광고 보고 결과 보기” · 2026-12-16
+     사주팔자·타로 결과를 보기 전에 짧은 보상형 광고를 거는 자리.
+     아직 AdMob 미연동이라 브릿지가 없으면 짧은 전환(0.85초) 후 바로 결과를 연다.
+     나중에 안드로이드 WebView 에서 실제 광고를 붙일 때는 아래 두 가지만 연결하면
+     이 파일을 다시 고치지 않아도 된다.
+       window.AndroidReward.showRewarded(kind)   // 광고 재생 (kind: "saju" | "tarot")
+       window.__sonhaeRewardDone(true|false)     // 시청 완료 / 중도 종료 콜백
+     ========================================================= */
+  var REWARDKEY = "sonhae_reward.v1";
+  function rwToday() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function rwLoad() { try { var o = JSON.parse(localStorage.getItem(REWARDKEY) || "{}"); return (o && typeof o === "object") ? o : {}; } catch (e) { return {}; } }
+  function rwSeen(kind) { return rwLoad()[kind] === rwToday(); }
+  function rwMark(kind) {
+    var m = rwLoad(); m[kind] = rwToday();
+    try { localStorage.setItem(REWARDKEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function rwBridge() {
+    try { if (window.AndroidReward && typeof window.AndroidReward.showRewarded === "function") return window.AndroidReward; } catch (e) {}
+    try { if (typeof window.__sonhaeShowReward === "function") return { showRewarded: window.__sonhaeShowReward }; } catch (e) {}
+    return null;
+  }
+  function rwAdReady() {
+    /* 광고 SDK 가 붙었는지 화면에서도 알 수 있게 (관리자 모드 확인용) */
+    return !!rwBridge();
+  }
+  function rwCard(kind, dark) {
+    var admin = lgIsAdmin(), seen = rwSeen(kind), br = rwAdReady();
+    var pill = admin ? "🛡 관리자 모드" : (seen ? "✓ 오늘 결과 확인함" : (br ? "🎬 무료 리워드 · 광고 1편" : "🎬 무료 리워드"));
+    var sub = admin ? "관리자 모드에서는 광고 없이 바로 열려요"
+      : (seen ? "오늘 이미 본 결과예요 · 광고 없이 바로 열어 드려요"
+        : ("짧은 광고 한 편을 보면 " + (kind === "tarot" ? "3장 종합 운세를" : "사주팔자·보험운을") + " 바로 열어 드려요"));
+    var go = (admin || seen) ? "바로 보기" : "광고 보고 결과 보기";
+    return '<button type="button" class="rw' + (dark ? " dark" : "") + '" id="rw_' + kind + '" aria-label="' + esc(go) + '">' +
+      '<span class="rw-top"><span class="rw-pill">' + pill + '</span><span class="rw-badge">' +
+      (kind === "tarot" ? "타로 3장" : "사주팔자 · 보험운") + '</span></span>' +
+      '<span class="rw-s">' + sub + '</span>' +
+      '<span class="rw-go"><i>▶</i><span>' + go + '</span><em>›</em></span></button>';
+  }
+  function rwGo(kind, btn, done) {
+    if (btn && btn.classList.contains("busy")) return;
+    if (lgIsAdmin() || rwSeen(kind)) { done(); return; }
+    var br = rwBridge();
+    var lab = btn ? btn.querySelector(".rw-go span") : null;
+    var sub = btn ? btn.querySelector(".rw-s") : null;
+    if (br) {
+      if (btn) btn.classList.add("busy");
+      if (lab) lab.textContent = "광고 재생 중…";
+      if (sub) sub.textContent = "광고가 끝나면 결과가 바로 열려요";
+      window.__sonhaeRewardDone = function (ok) {
+        window.__sonhaeRewardDone = null;
+        if (btn) btn.classList.remove("busy");
+        if (!ok) {
+          if (lab) lab.textContent = "광고 보고 결과 보기";
+          if (sub) sub.textContent = "광고를 끝까지 보면 결과가 열려요";
+          toast("광고를 끝까지 보면 결과가 열려요", "잠시 후 다시 시도해 주세요");
+          return;
+        }
+        rwMark(kind); done();
+      };
+      try { br.showRewarded(kind); return; } catch (e) { window.__sonhaeRewardDone = null; }
+    }
+    /* 광고 브릿지 없음 — 사용자가 막히지 않게 아주 짧은 전환만 보여 주고 결과로 */
+    if (btn) btn.classList.add("busy");
+    if (lab) lab.textContent = "결과 준비 중…";
+    if (sub) sub.textContent = "잠시만 기다려 주세요";
+    setTimeout(function () { rwMark(kind); done(); }, 850);
+  }
+  function rwRenderSaju() {
+    var box = $("sjRewardBox"); if (!box) return;
+    box.innerHTML = rwCard("saju", false);
+    var b = $("rw_saju");
+    if (b) b.onclick = function () { rwGo("saju", b, sjShow); };
+  }
+
+  /* =========================================================
      타로 78장 풀덱 · 금박 카드 렌더러 · 2026-12-07
      ========================================================= */
   var SUITS78 = {
@@ -4667,8 +4778,8 @@ var PENTS78 = [
     var hn = $("tfHint"); if (hn) hn.style.display = "none";
     var out = $("tfOut"); out.innerHTML = "";
     for (i = 0; i < 3; i++) out.insertAdjacentHTML("beforeend", tfReading(d[i].card, i, d[i].rev));
-    out.insertAdjacentHTML("beforeend", tfResult());
-    tfWireResult();
+    if (rwSeen("tarot")) { out.insertAdjacentHTML("beforeend", tfResult()); tfWireResult(); }
+    else { tfRevealGate(); }
     return true;
   }
   function tfReading(c, slot, rev) {
@@ -4712,10 +4823,7 @@ var PENTS78 = [
       try {
         localStorage.setItem(TAROTKEY, JSON.stringify({date: tfDate(), drawn: LKU.drawn.map(function (x) { return {id: x.card.id, rev: !!x.rev}; })}));
       } catch (e) {}
-      setTimeout(function () {
-        $("tfOut").insertAdjacentHTML("beforeend", tfResult());
-        tfWireResult();
-      }, 700);
+      setTimeout(tfRevealGate, 620);
     }
   }
   function tfOverall() {
@@ -4760,6 +4868,25 @@ var PENTS78 = [
       '<div class="tf-acts">' +
       '<button type="button" class="pri" id="tfGo" data-pick="' + pick + '">행운 문제 풀기</button>' +
       '<button type="button" id="tfAgain">다시 뽑기</button></div>';
+  }
+  /* 3장을 다 뽑은 뒤 바로 결과를 여는 대신 “광고 보고 결과 보기”를 거친다 (2026-12-16) */
+  function tfShowResult() {
+    var out = $("tfOut"); if (!out) return;
+    var g = out.querySelector(".rw"); if (g && g.parentNode) g.parentNode.removeChild(g);
+    out.insertAdjacentHTML("beforeend", tfResult());
+    tfWireResult();
+    setTimeout(function () {
+      try { var r = out.lastElementChild; if (r && r.scrollIntoView) r.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+    }, 140);
+  }
+  function tfRevealGate() {
+    var out = $("tfOut"); if (!out || out.querySelector(".rw")) return;
+    out.insertAdjacentHTML("beforeend", rwCard("tarot", true));
+    var b = $("rw_tarot");
+    if (b) b.onclick = function () { rwGo("tarot", b, tfShowResult); };
+    setTimeout(function () {
+      try { var g = out.lastElementChild; if (g && g.scrollIntoView) g.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+    }, 140);
   }
 
   /* ---- 사주팔자 · 나와 보험 (2026-12-16) ---- */
@@ -4823,6 +4950,7 @@ var PENTS78 = [
     for (var gi = 0; gi < gs.length; gi++) gs[gi].classList.toggle("on", gs[gi].getAttribute("data-g") === (SJ.g === "f" ? "f" : "m"));
     $("sjOut").innerHTML = "";
     $("sjForm").hidden = false;
+    rwRenderSaju();
     var sh2 = document.querySelector("#lfSaju .tf-head p");
     if (sh2) sh2.textContent = "생년월일과 태어난 시, 성별을 알려 주세요";
     lfShow("lfSaju");
@@ -4891,6 +5019,7 @@ var PENTS78 = [
   ];
 
   function sjShow() {
+    rwMark("saju");   /* 결과를 한 번 본 날은 다시 열 때 광고 없이 바로 */
     var by = +$("sjY").value, bm = +$("sjM").value, bd = +$("sjD").value;
     var max = new Date(by, bm, 0).getDate(); if (bd > max) bd = max;
     var gsel = (SJ.g === "f") ? "f" : "m", gTxt = gsel === "f" ? "여성" : "남성";
@@ -5022,6 +5151,7 @@ var PENTS78 = [
     var go = $("sjGoDrill"); if (go) go.onclick = function () { lfClose(); openDrill(seed % 2 === 0 ? "blank" : "ox"); };
     var back = $("sjBack"); if (back) back.onclick = function () {
       $("sjOut").innerHTML = ""; $("sjForm").hidden = false;
+      rwRenderSaju();
       var shb = document.querySelector("#lfSaju .tf-head p");
       if (shb) shb.textContent = "생년월일과 태어난 시, 성별을 알려 주세요";
       lfShow("lfSaju");
@@ -5076,6 +5206,7 @@ var PENTS78 = [
       var shc = document.querySelector("#lfSaju .tf-head p");
       if (shc) shc.textContent = "생년월일과 태어난 시, 성별을 알려 주세요";
       $("sjOut").innerHTML = ""; $("sjForm").hidden = false;
+      rwRenderSaju();
       toast("입력한 정보를 지웠어요");
     };
   })();
@@ -5105,6 +5236,7 @@ var PENTS78 = [
 
   /* ================= login / onboarding · hidden admin (2026-12-07) ================= */
   var LKEY = "sonhae_login.v1";
+  var LPREV = "sonhae_login.prev.v1";   /* 관리자 모드 전에 쓰던 로그인 기록 — 해제하면 여기로 돌아간다 */
   var ADMIN_ID = "ilhajob79";
   /* SHA-256("...") — 비밀번호 평문은 코드에 두지 않는다. 바꿀 때는 해시만 교체. */
   var ADMIN_HASH = "51711ab93caeb3f244f5614c83aa488610abf156924dc2df27db992da24b92ec";
@@ -5326,13 +5458,20 @@ var PENTS78 = [
   /* ---- 관리자 ---- */
   function lgAdminRender(){
     var body = $("admBody"); if(!body) return;
+    var tt = $("admTitle"), ss = $("admSub");
+    if(tt) tt.textContent = lgIsAdmin() ? "관리자 모드" : "관리자 로그인";
+    if(ss) ss.innerHTML = lgIsAdmin()
+      ? "이 기기에서 <b>관리자 모드</b>가 켜져 있어요."
+      : "관리자 계정으로 로그인하면 <b>기기 인증 및 관리 모드</b>로 전환됩니다.";
     if(lgIsAdmin()){
       body.innerHTML =
-        '<div class="adm-on"><span class="dot"></span><div><b>관리자 모드 사용 중</b><span>기기 인증됨 · 이 기기에서만 유지됩니다</span></div></div>'+
-        '<button type="button" class="sh-sec" id="admOff">관리자 로그아웃</button>'+
-        '<p class="adm-note">로그아웃하면 상단 관리자 배지가 사라지고 일반 화면으로 돌아갑니다.</p>';
+        '<div class="adm-on"><span class="dot"></span><div><b>관리자 모드 사용 중</b><span>기기 인증됨 · 이 기기에 고정됨</span></div></div>'+
+        '<button type="button" class="sh-sec" id="admOff">관리자 모드 해제</button>'+
+        '<p class="adm-note">관리자 모드는 로고를 더 눌러도 꺼지지 않습니다.<br>해제하려면 위 <b>관리자 모드 해제</b> 버튼을 눌러 주세요.</p>';
       var off = $("admOff"); if(off) off.onclick = function(){
-        lgRec = {mode:"guest", provider:"guest", at:new Date().toISOString()};
+        var back = null;
+        try{ var p = localStorage.getItem(LPREV); if(p){ back = JSON.parse(p); } localStorage.removeItem(LPREV); }catch(e){}
+        lgRec = (back && back.mode && back.mode !== "admin") ? back : {mode:"guest", provider:"guest", at:new Date().toISOString()};
         try{ localStorage.setItem(LKEY, JSON.stringify(lgRec)); }catch(e){}
         if(user && user.provider==="admin"){ user = {}; saveMap(UKEY, user); }
         try{ renderAccount(); }catch(e){}
@@ -5371,13 +5510,14 @@ var PENTS78 = [
       if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
       if(id === ADMIN_ID && h === ADMIN_HASH){
         var now = new Date().toISOString();
+        try{ var pv = localStorage.getItem(LKEY); if(pv){ var po = JSON.parse(pv); if(po && po.mode && po.mode !== "admin") localStorage.setItem(LPREV, pv); } }catch(e){}
         lgRec = {mode:"admin", provider:"admin", admin:true, agreed:true, at:now};
         try{ localStorage.setItem(LKEY, JSON.stringify(lgRec)); }catch(e){}
         lgRenderHeader(); lgShClose("admin");
         if($("login") && $("login").classList.contains("on")) lgHide();
         try{ renderAccount(); }catch(e2){}
         goTab("home");
-        toast("관리자 모드로 전환되었습니다", "기기 인증 완료 · 상단 배지에서 해제할 수 있어요");
+        toast("관리자 모드로 전환되었습니다", "이 기기에 고정됐어요 · 해제는 관리자 메뉴에서");
       } else {
         lgAdminErr("아이디 또는 비밀번호가 맞지 않습니다.");
         if(pwEl){ pwEl.value = ""; try{ pwEl.focus(); }catch(e){} }
@@ -5403,6 +5543,14 @@ var PENTS78 = [
   function lgBoot(){
     var oauthBack = /[?&](oauth|oauth_error)=/.test(location.search || "");
     if(FORCE_LOGIN_BOOT){
+      /* 관리자 모드는 고정 — 앱을 다시 열거나 새로고침해도 유지된다 (2026-12-16) */
+      try{ lgLoad(); }catch(e){}
+      if(lgIsAdmin()){
+        lgRenderHeader();
+        if(!oauthBack) lgHide();
+        if($("login")) $("login").setAttribute("aria-hidden","true");
+        return;
+      }
       lgRec = null;
       try{ localStorage.removeItem(LKEY); }catch(e){}
       lgRenderHeader();
@@ -5443,8 +5591,12 @@ var PENTS78 = [
     if(cx) cx.onclick = function(){ lgHide(); };
     var lo = $("lgLogout");
     if(lo) lo.onclick = function(){ lgLogoutAll(); };
-    /* 로고 5연타 → 관리자 로그인 */
+    /* 로고 5연타 → 관리자 로그인
+       2026-12-16: 관리자 모드가 한 번 켜지면 그 자리에서 추가 탭으로는 절대 꺼지지 않도록 고정한다.
+       (예전에는 6번째 탭이 시트 배경에 맞아 시트가 닫히며 꺼지는 것처럼 보였다.)
+       해제는 관리자 시트 안의 '관리자 모드 해제' 버튼으로만 한다. */
     function tapAdmin(){
+      if(lgIsAdmin()){ lgTap = 0; return; }   /* 고정 — 이미 관리자면 추가 탭 무시 */
       lgTap++;
       clearTimeout(lgTapT);
       lgTapT = setTimeout(function(){ lgTap = 0; }, 2500);
@@ -5456,6 +5608,8 @@ var PENTS78 = [
     }
     var mk = $("lgMark"); if(mk) mk.addEventListener("click", tapAdmin);
     var wd = $("lgWord"); if(wd) wd.addEventListener("click", tapAdmin);
+    /* 홈 상단 헤더 로고도 같은 5연타 — 관리자면 추가 탭해도 그대로 유지된다 */
+    try{ var hb = document.querySelector(".h-brand"); if(hb) hb.addEventListener("click", tapAdmin); }catch(e){}
     document.addEventListener("click", function(e){
       var c = e.target.closest("[data-sh-close]");
       if(c){ lgShClose(c.getAttribute("data-sh-close")); return; }
