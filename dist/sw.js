@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261216c";
+const VERSION = "sonhae-cbt-v20261216d";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
@@ -121,6 +121,9 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
+
+  // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
+  if (path.startsWith("/api/")) return;
 
   if (req.mode === "navigate" || path === "/" || path.endsWith("/index.html")) {
     event.respondWith(networkFirst(req, CORE, "/index.html"));
