@@ -108,7 +108,8 @@
   window.VOD_BANK=function(r,i,q){
     const [topicId,clip,wrong,answer,hash]=lessons[r-2][i];
     if(!q || q.a!==answer || q.n!==i+1 || fingerprint(q)!==hash)throw Error("Question data changed");
-    const [topic,type,caseText,trapText,pack,caseRange,trapRange]=topics[topicId];
+    const [,type,caseText,trapText,pack,caseRange,trapRange]=topics[topicId];
+    const topic=window.VOD_STUDY.topicName(r,i);
     const [point,start,length]=clip;
     const intro=wrong ? 16 : [17,18,19,21][(r+i)%4];
     const verdict=answer*4+(wrong?1:[0,2,3][(r+i)%3]);
@@ -121,16 +122,21 @@
     const basis=sentences.length>1 && sentences[0].length<15 ? sentences.slice(0,2).join(" ") : sentences[0];
     const flags=numbers(basis);
     const speech=[voice[intro][0],caseText,point,trapText,voice[verdict][0]];
+    const study=window.VOD_STUDY;
+    const sequence=study.plan(r,i,q,files,parts,speech,topicId);
     const segs=[], texts=[], chunks=[];
     let elapsed=0;
-    parts.forEach((part,j)=>{
+    sequence.forEach((item,index)=>{
+      const {part,j}=item;
+      const next=sequence[index+1];
       const start=elapsed, dur=part[2]*.024;
-      const group=captions(speech[j]);
+      const group=captions(item.caption);
       const weight=group.reduce((acc,s)=>acc+s.length,0);
       group.forEach((capText,line)=>{
         const s=segs.length, dt=dur*capText.length/weight, end=elapsed+dt;
         const draw=(g,t)=>{
-          if(t>=end&&line<group.length-1)return;
+          if(t>=end&&(line<group.length-1 || next?.continued))return;
+          if(item.kind)return study.draw(g,t,start,dur,item,topic,q);
           const k=g.kAt(t,start), show=g.kAt(t,start+.22);
           const W=g.W,H=g.H, unit=Math.min(W,H*.76);
           const stage=["문제 읽기","사례로 이해","정답 근거","함정 확인","한 줄 정리"];
@@ -145,7 +151,7 @@
             scene(g,t,k,type,matchIcon(q.q+" "+selected),caseText);
             cardBox(g,show,.06,.55,.88,.355,{stroke:"#D1E2FD"});
             text(g,"이런 상황을 생각해 보세요",.5,.625,.028,P.purple,show,.7);
-            copy(g,show,q.x,.753,25,.79,6,.028);
+            copy(g,show,caseText,.753,22,.79,5,.036);
           }else if(j===2){
             cardBox(g,k,.06,.217,.88,.23,{fill:wrong?"#FFF0F2":"#E5FBF4",stroke:wrong?"#FFC1CD":"#ACE7D4"});
             g.disc(answer+1,.155*W,.333*H,.055*unit,sign,white,k);
@@ -156,13 +162,17 @@
             cardBox(g,show,.06,.475,.88,.459,{stroke:"#CFDFF5"});
             text(g,wrong?"이 표현은 왜 틀릴까요?":"판단 기준",.5,.55,.032,blue,show,.77);
             copy(g,show,basis,flags.length ? .671 : .716,26,.79,flags.length?5:7,.027);
-            if(flags.length)figures(g,t,show,flags,.8,0);
+            if(flags.length){
+              figures(g,t,show,flags,.8,0);
+              study.pen(g,t,start+.68,"oval",.07+.43/flags.length,.848,Math.min(.235,.42/flags.length),.049);
+            }
+            study.pen(g,t,start+.31,"star",.85,.51,.041,.038);
             g.cue(t,start+.06,wrong?"alert":"pop");
           }else if(j===3){
             cardBox(g,k,.06,.225,.88,.69,{grad:gradient(g,.225,.91,"#FFF6E6",white),stroke:"#FFD790"});
             icon(g,matchIcon(q.c),.5*W,.362*H,.218*unit,k,t,P.orange);
             text(g,"헷갈리기 쉬운 부분",.5,.548,.035,"#9B4A09",k,.72);
-            copy(g,show,q.c,.709,24,.77,6,.03);
+            copy(g,show,trapText,.709,22,.77,5,.037);
             g.cue(t,start+.12,"alert");
           }else{
             cardBox(g,k,.06,.224,.88,.687,{grad:gradient(g,.22,.91,white,"#E8F1FF"),stroke:"#BCD4F7"});
@@ -171,15 +181,16 @@
             for(const x of [.288,.712])star(g,x*W,.392*H,unit*.038,z,P.amber);
             text(g,wrong?"정답 · 틀린 설명":"정답",.5,.574,.039,sign,z,.76);
             copy(g,z,selected,.734,21,.78,6,.034);
+            study.pen(g,t,start+.64,"oval",.5,.394,unit*.14/W,unit*.14/H);
             g.cue(t,start+.31,"chime");
           }
         };
         texts.push(capText);
-        segs.push({s,np:line===0,cap:capText,d:[draw]});
+        segs.push({s,np:line===0&&!item.continued,cap:capText,d:[draw]});
         chunks.push({s:elapsed,e:end}); elapsed=end;
       });
     });
-    return {key:r+"-"+(i+1),sub:topic,segs,texts,alignment:{chunks,dur:elapsed},files,parts};
+    return {key:r+"-"+(i+1),sub:topic,segs,texts,alignment:{chunks,dur:elapsed},files,parts:sequence.map(o=>o.part)};
   };
   // 생성 데이터. 프레임 경계에서만 자르므로 모바일에서도 음절이 섞이지 않는다.
   const voice=[

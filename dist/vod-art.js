@@ -379,7 +379,11 @@
     g.disc(i+1,g.W*.123,g.H*(y+.0775),Math.min(.036*g.W,.044*g.H),hit?P.greenD:"#E8EEF9",hit?white:P.ink2,k);
     text(g,label,.197,y+.065,.032,P.ink,k,.688,"left");
     text(g,reason,.197,y+.12,.027,color,k,.692,"left",700);
-    if(hit)g.cue(t,k.t0+.14,"chime");
+    if(hit){
+      g.cue(t,k.t0+.14,"chime");
+      window.VOD_STUDY?.pen(g,t,k.t0+.22,"oval",.123,y+.0775,.053,.047);
+      window.VOD_STUDY?.pen(g,t,k.t0+.67,"star",.883,y+.029,.038,.032);
+    }
   }
 
 

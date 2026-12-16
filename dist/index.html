@@ -8131,22 +8131,23 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     return modules[src];
   }
   async function loadLessons(r,i) {
-    if(r===1 && SCENES["1-"+(i+1)])return;
     await loadScript("/vod-art.js");
-    if(r===1){await loadScript("/vod-1.js");return;}
-    await loadScript("/vod-bank.js");
+    var tasks=[loadScript("/vod-study.js")];
+    if(r!==1)tasks.push(loadScript("/vod-bank.js"));
+    else if(!SCENES["1-"+(i+1)])tasks.push(loadScript("/vod-1.js"));
+    await Promise.all(tasks);
+    if(r===1)return window.VOD_STUDY.first(SCENES["1-"+(i+1)](),i);
     return window.VOD_BANK(r,i,window.vodQuestion(r,i));
   }
   async function requestVod(r,i,button) {
     var ticket=++requestId;
     if(!Number.isInteger(i)||i<0||i>=50||!Number.isInteger(r)||r<1||r>51)return;
     if(st.sfx)sac();
-    if(r===1 && SCENES["1-"+(i+1)]){ openVod(r,i); return; }
     var label=button.querySelector("i");
     if(label)label.textContent="로딩 중";
     button.setAttribute("aria-busy","true");
     function current(){
-      return ticket===requestId && button.isConnected && button.getClientRects().length>0;
+      return ticket===requestId && button.isConnected && (button.id==="vodProxy" || button.getClientRects().length>0);
     }
     try {
       var sc=await loadLessons(r,i);
