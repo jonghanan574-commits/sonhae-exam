@@ -1549,6 +1549,38 @@
   .sj-acts button.pri{border:0;background:linear-gradient(135deg,#7C3AED,#A78BFA);color:#fff;box-shadow:0 10px 22px rgba(124,58,237,.24)}
   .sj-foot{margin:12px 0 0;font-size:9px;font-weight:700;color:#B0B7C3;line-height:1.6;text-align:center;word-break:keep-all}
 
+  /* ---- 행운 문제 → 핵심 암기 카드 3개 (2026-12-16) ---- */
+  .mm-wrap{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .mm-card{position:relative;background:#fff;border:1px solid #E8ECF2;border-radius:18px;padding:15px 16px 14px;
+    box-shadow:0 12px 26px -22px rgba(17,24,39,.5);overflow:hidden;
+    animation:mmIn .42s cubic-bezier(.2,.9,.3,1) both}
+  .mm-card:nth-child(2){animation-delay:.06s}
+  .mm-card:nth-child(3){animation-delay:.12s}
+  @keyframes mmIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .mm-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#5468D4}
+  .mm-card.s0::before{background:#0E9F9F}
+  .mm-card.s1::before{background:#5468D4}
+  .mm-card.s2::before{background:#0E9F6E}
+  .mm-top{display:flex;align-items:center;gap:6px}
+  .mm-badge{flex:0 0 auto;font-size:9.5px;font-weight:900;letter-spacing:-.01em;padding:4px 8px;border-radius:8px;
+    background:#EEF1FF;color:#4152C0}
+  .mm-card.s0 .mm-badge{background:#E4F7F7;color:#0B7C7C}
+  .mm-card.s1 .mm-badge{background:#EEF1FF;color:#4152C0}
+  .mm-card.s2 .mm-badge{background:#E3F7EF;color:#0B7C55}
+  .mm-idx{margin-left:auto;font-size:9px;font-weight:900;color:#C3CAD6;letter-spacing:.02em}
+  .mm-t{margin:9px 0 0;font-size:14.5px;font-weight:900;color:#111827;letter-spacing:-.045em;line-height:1.32;word-break:keep-all}
+  .mm-n{display:inline-block;margin:8px 0 0;font-size:15px;font-weight:900;letter-spacing:-.04em;line-height:1.25;
+    padding:5px 10px;border-radius:10px;background:#F5F7FA;color:#111827;word-break:keep-all}
+  .mm-card.s0 .mm-n{background:#F1FBFB;color:#0B6E6E}
+  .mm-card.s2 .mm-n{background:#F1FBF6;color:#0B6E4B}
+  .mm-d{margin:9px 0 0;font-size:12px;line-height:1.78;color:#4B5563;font-weight:600;word-break:keep-all}
+  .mm-d b{color:#111827;font-weight:900}
+  .mm-acts{display:flex;gap:8px;margin-top:14px}
+  .mm-acts button{flex:1 1 0;height:50px;border-radius:15px;border:1px solid #E5E7EB;background:#fff;
+    font-size:12.5px;font-weight:800;color:#3C5766;cursor:pointer;font-family:inherit}
+  .mm-acts button.pri{flex:1.7 1 0;border:0;background:linear-gradient(135deg,#1F2937,#111827);color:#fff;
+    box-shadow:0 12px 24px -12px rgba(17,24,39,.55)}
+
   /* ---- 결과 열기 통합 버튼 — “🎬 광고 보고” 한 칸 (2026-12-16) ---- */
   .rwbtn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
     width:100%;height:62px;margin-top:14px;padding:0 14px;border:0;border-radius:16px;cursor:pointer;font-family:inherit;
@@ -2235,6 +2267,20 @@
         <p class="sj-foot">입력한 생년월일·태어난 시는 이 기기에만 저장되고 서버로 보내지 않아요.</p>
       </div>
       <div id="sjOut"></div>
+    </div>
+
+    <!-- 핵심 암기 카드 (행운 문제 풀기) -->
+    <div class="lf-pane" id="lfMemo">
+      <div class="tf-head">
+        <b>오늘의 핵심 암기 3개</b>
+        <p>시험에 자주 나오는 것만 뽑았어요. 한 번 읽고 다른 핵심으로 넘어가세요</p>
+      </div>
+      <div class="mm-wrap" id="mmWrap"></div>
+      <div class="mm-acts">
+        <button type="button" class="pri" id="mmAgain">↻ 다른 핵심 뽑기</button>
+        <button type="button" id="mmBack">← 결과로</button>
+      </div>
+      <p class="sj-foot">손해보험·제3보험 설계사 시험 단골 암기 포인트를 무작위로 골라 보여 드려요.</p>
     </div>
 
   </div>
@@ -4384,7 +4430,7 @@ var PENTS78 = [
     return d.getFullYear() + "년 " + (d.getMonth() + 1) + "월 " + d.getDate() + "일 " + wd + "요일";
   }
   function lfShow(pane) {
-    var ids = ["lfIntro", "lfTarot", "lfSaju"];
+    var ids = ["lfIntro", "lfTarot", "lfSaju", "lfMemo"];
     for (var i = 0; i < ids.length; i++) { var el = $(ids[i]); if (el) el.classList.toggle("on", ids[i] === pane); }
     var b = document.querySelector("#lkFull .lf-body"); if (b) b.scrollTop = 0;
   }
@@ -4795,7 +4841,7 @@ var PENTS78 = [
   }
   function tfWireResult() {
     var go = $("tfGo"), ag = $("tfAgain");
-    if (go) go.onclick = function () { lfClose(); openDrill(go.getAttribute("data-pick") || "ox"); };
+    if (go) go.onclick = function () { mmOpen("tarot"); };
     if (ag) ag.onclick = function () { lfTarotStart(true); };
   }
   function tfPick(i, btn) {
@@ -4887,6 +4933,84 @@ var PENTS78 = [
     setTimeout(function () {
       try { var g = out.querySelector(".rwbtn"); if (g && g.scrollIntoView) g.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
     }, 140);
+  }
+
+  /* =========================================================
+     행운 문제 풀기 → 핵심 암기 카드 3개 랜덤 · 2026-12-16
+     OX 문제로 넘기지 않고, 시험 단골 암기 포인트를 3장 뽑아 보여 준다.
+     내용은 이 앱의 해설·기출(b1~b6)과 표준약관·보험업법·금소법 기준으로 확인한 것만 넣는다.
+     ========================================================= */
+  var MEMO_POOL = [
+    /* s: 0=손해보험 · 1=공통·법규 · 2=제3보험 */
+    { s: 1, t: "청약철회 기간", n: "15일 · 30일", d: "보험증권을 받은 날부터 <b>15일</b>(통신판매는 30일)과 청약일부터 <b>30일</b> 중 빠른 날까지. 철회하면 3영업일 내 보험료 전액 환급, 의무보험(대인배상Ⅰ·대물배상)은 철회할 수 없습니다." },
+    { s: 1, t: "계약 전 알릴 의무 · 해지 기한", n: "1개월 · 3년", d: "회사는 고지의무 위반을 <b>안 날부터 1개월</b>, <b>계약 성립일부터 3년</b> 안에만 해지할 수 있습니다. 부활할 때도 알릴 의무는 다시 이행해야 합니다." },
+    { s: 1, t: "보험료 납입최고", n: "14일 이상", d: "2회 이후 보험료는 납입기일 다음 날부터 <b>다음 달 말일</b>까지, 최소 <b>14일 이상</b> 최고한 뒤 해지합니다. 최고기간 중 사고는 미납보험료를 공제하고 보험금을 지급합니다." },
+    { s: 1, t: "부활(효력회복)", n: "해지일부터 3년", d: "보험료 연체로 해지된 계약은 <b>해지일부터 3년 이내</b>에 부활을 청약할 수 있습니다. 부활 시 연체보험료와 이자를 내고, 계약 전 알릴 의무를 다시 이행합니다." },
+    { s: 1, t: "소멸시효", n: "3년 · 2년", d: "보험금청구권과 보험료·환급금 반환청구권은 <b>3년</b>, 보험회사의 보험료 청구권은 <b>2년</b>입니다. 시효가 끝나면 권리를 행사할 수 없습니다." },
+    { s: 1, t: "보험금 지급기일", n: "3영업일 · 50%", d: "서류를 접수한 날부터 <b>3영업일</b> 안에 지급합니다. 조사로 기일을 넘길 것이 명백하면 청구 시 추정 보험금의 <b>50%</b>를 가지급하고, 늦어지면 약정 이자를 더합니다." },
+    { s: 1, t: "특별이익 제공 금지", n: "10%와 3만 원 중 적은 금액", d: "최초 1년간 납입보험료의 <b>10%와 3만 원 중 적은 금액</b>까지만 기초서류에 근거해 제공할 수 있습니다. 위반하면 준 사람과 받은 계약자 모두 <b>3년 이하 징역 또는 3천만 원 이하 벌금</b>(쌍벌제)입니다." },
+    { s: 1, t: "3대 기본지키기", n: "3개월", d: "<b>자필서명 · 청약서 부본 전달 · 약관 전달 및 중요내용 설명</b>. 이를 어기면 계약자는 계약 성립일부터 <b>3개월 이내</b>에 계약을 취소할 수 있습니다." },
+    { s: 1, t: "금소법 6대 판매규제", n: "적합성 vs 적정성", d: "적합성 원칙·적정성 원칙·설명의무·불공정영업행위 금지·부당권유행위 금지·광고 규제. <b>적합성은 회사가 권유</b>할 때, <b>적정성은 고객이 요청</b>한 상품이 부적합할 때 확인받는 것입니다." },
+    { s: 1, t: "모집 금지행위 과태료", n: "1천만 원 이하", d: "자필서명 대행, 모집자 실명제 위반, 명의 대여·다른 모집종사자 명의 이용 등은 <b>1천만 원 이하 과태료</b>. 사실과 다른 내용을 알리는 것도 금지행위입니다." },
+    { s: 1, t: "보험사기 법정형", n: "5억 · 50억", d: "보험사기죄는 <b>10년 이하 징역 또는 5,000만 원 이하 벌금</b>. 이득액 5억~50억은 3년 이상 유기징역, <b>50억 이상은 무기 또는 5년 이상 징역</b>이며 미수범도 처벌합니다." },
+
+    { s: 0, t: "비례보상 계산", n: "손해액 × 가입금액 ÷ 보험가액", d: "가입금액이 보험가액보다 적은 <b>일부보험</b>에서 이렇게 계산합니다. 전부보험은 실제 손해액만(이득금지 원칙), 초과보험은 초과분에 보험금이 나오지 않습니다." },
+    { s: 0, t: "80% 코인슈어런스", n: "보험가액의 80%", d: "주택·일반물건은 가입금액이 보험가액의 <b>80% 이상</b>이면 손해액 전액(가입금액 한도). 80% 미만이면 <b>손해액 × 가입금액 ÷ (보험가액 × 80%)</b>. <b>공장물건에는 적용하지 않습니다.</b>" },
+    { s: 0, t: "보험가액 · 가입금액 · 손해액", n: "사고 발생 시점", d: "보험가액은 <b>사고 발생 당시</b> 목적의 교환가치(시가)입니다. 보험금은 보험가액과 가입금액 중 <b>작은 금액을 한도</b>로 손해액을 지급합니다." },
+    { s: 0, t: "보험자대위", n: "지급한 때 / 전부 지급한 때", d: "<b>청구권대위는 보험금을 지급한 때</b>, <b>잔존물대위는 전부 지급한 때</b> 권리가 이전됩니다. 인보험(생명·상해)에는 원칙적으로 보험자대위가 적용되지 않습니다." },
+    { s: 0, t: "자동차 의무보험 한도", n: "1억 5천 · 3천 · 2천만", d: "대인배상Ⅰ은 사망·후유장해 <b>1억 5,000만 원</b>, 부상 <b>3,000만 원</b>. 대물배상은 1사고당 <b>2,000만 원 이상</b>. 사업용 자동차만 대인배상Ⅱ 1억 원 이상도 의무입니다." },
+    { s: 0, t: "음주·무면허·뺑소니 사고부담금", n: "전액 · 1억 · 5천만", d: "2022.7.28 이후 사고는 대인배상Ⅰ과 대물배상(의무) <b>전액</b>, 대인배상Ⅱ <b>1억 원</b>, 대물배상(임의) <b>5,000만 원</b>을 가입자가 부담합니다." },
+    { s: 0, t: "과실상계", n: "12~14급 차량운전자", d: "손해액에서 피해자 과실만큼 빼고 지급. 대인배상Ⅰ은 상계 후 사망보험금이 <b>2,000만 원 미만</b>이면 2,000만 원까지 보장합니다. 경상사고 과실상계는 <b>12~14급 상해 차량운전자</b>에게 적용되고 이륜차·자전거는 빠집니다." },
+    { s: 0, t: "자기차량손해 자기부담금", n: "정률 20% + 최소·최대", d: "수리비에서 자기부담금을 뺀 금액을 지급합니다. 정률 계산액이 <b>최소 자기부담금보다 작으면 최소액</b>, <b>최대보다 크면 최대액</b>을 적용합니다." },
+    { s: 0, t: "장기손해보험 vs 일반손해보험", n: "3년 이상 / 1년 이하", d: "장기손해보험은 보험기간 <b>3년 이상</b>으로 해약환급금이 있고, 일반손해보험은 <b>1년 이하</b>입니다. 3개월 이상 보험료를 선납하면 예정이율로 할인되는 것도 장기손해보험입니다." },
+    { s: 0, t: "통지의무", n: "안 날부터 1개월", d: "위험의 변경·증가와 사고 발생을 지체 없이 알려야 합니다. 위반 자체가 곧 면책은 아니고, 회사는 <b>안 날부터 1개월</b> 안에 해지·증액 등을 할 수 있습니다. 화재보험은 <b>30일 이상 공실·15일 이상 수선</b> 시 통지합니다." },
+    { s: 0, t: "자동복원", n: "가입금액의 80% 미만", d: "장기화재보험에서 1회 사고로 지급한 보험금이 보험가입금액의 <b>80% 미만</b>이면 가입금액을 감액하지 않고 그대로 유지해 줍니다." },
+    { s: 0, t: "실손 독립책임액 비례보상", n: "독립책임액 비율", d: "실손보험을 여러 개 가입하면 각 계약이 단독으로 지급할 금액(독립책임액)의 <b>비율로 나누어</b> 지급합니다. 실제 부담한 의료비를 넘을 수 없습니다." },
+
+    { s: 2, t: "상해의 3요소", n: "우연성 · 외래성 · 급격성", d: "원인·결과가 예견되지 않고(<b>우연성</b>), 원인이 신체 외부에 있으며(<b>외래성</b>), 결과가 급박하게(<b>급격성</b>) 생겨야 상해입니다. 만성피로로 생긴 디스크는 급격성이 없어 질병입니다." },
+    { s: 2, t: "암보험 대기기간", n: "90일", d: "통상 <b>90일</b> 대기. 대기 중 암 진단이 확정되면 보험금 없이 해당 특약은 무효, 납입한 특약보험료는 환급합니다. <b>제자리암·갑상선암 등은 대기기간 없이</b> 보상합니다." },
+    { s: 2, t: "감액기간", n: "1년 · 50%", d: "보장개시 후 <b>1년 이내</b> 사고는 약정 보험금의 <b>50%</b>만 지급합니다. 사고 자체를 보장하지 않는 <b>대기(면책)기간과는 다릅니다.</b>" },
+    { s: 2, t: "후유장해 지급 기준", n: "3% 이상", d: "장해지급률 <b>3% 미만은 지급 대상이 아닙니다</b>. 한시적 장해가 5년 이상 남으면 해당 장해지급률의 <b>20%</b>를 지급합니다." },
+    { s: 2, t: "상해 입원일당 한도", n: "1회 입원 180일", d: "같은 상해로 2회 이상 입원하면 <b>1회 입원으로 보아 합산</b>하고, 1회 입원당 <b>180일</b>까지 지급합니다." },
+    { s: 2, t: "정액보상 vs 실손보상", n: "진단비=정액 / 의료비=실손", d: "암 진단비·입원일당·사망보험금은 <b>정액</b>, 입·통원 의료비는 실제 부담액을 한도로 하는 <b>실손</b>입니다. 질병통원의료비를 정액이라고 하면 오답입니다." },
+    { s: 2, t: "제3보험 보장개시", n: "제1회 보험료 납입일", d: "보장개시일은 <b>제1회 보험료를 납입한 날</b>입니다. 청약 전에 이미 진단된 질병은 원칙적으로 보장하지 않고, 통상 <b>5년</b>이 지나 완치 등 요건을 갖추면 보장이 재개됩니다." },
+    { s: 2, t: "5세대 실손 구조", n: "기본형 · 특약1 · 특약2", d: "<b>기본형</b>은 급여(입원 자기부담 20%), <b>특약1</b>은 중증(산정특례) 비급여, <b>특약2</b>는 비중증 비급여입니다. 기본형 한도는 입·통원 합산 연 5,000만 원(통원 회당 20만 원)입니다." },
+    { s: 2, t: "사망보험계약 무효", n: "15세 미만 · 심신상실 · 심신박약", d: "이들의 <b>사망</b>을 보험사고로 하는 계약은 상법상 무효입니다. 다만 <b>상해·질병·후유장해</b> 보장은 체결할 수 있습니다." }
+  ];
+  var MM = { src: "saju", idx: [] };
+  function mmShuffle(k) {
+    var a = [], i, j, t;
+    for (i = 0; i < MEMO_POOL.length; i++) a.push(i);
+    for (i = a.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a.slice(0, k);
+  }
+  function mmCardHTML(it, i, n) {
+    return '<div class="mm-card s' + it.s + '">' +
+      '<div class="mm-top"><span class="mm-badge">' + esc(SUBJ[it.s]) + '</span>' +
+      '<span class="mm-idx">' + (i + 1) + ' / ' + n + '</span></div>' +
+      '<p class="mm-t">' + it.t + '</p>' +
+      '<span class="mm-n">' + it.n + '</span>' +
+      '<p class="mm-d">' + it.d + '</p></div>';
+  }
+  function mmDraw() {
+    var idx = mmShuffle(3), prev = MM.idx, same = (prev.length === 3), i;
+    if (same) { for (i = 0; i < 3; i++) { if (prev.indexOf(idx[i]) < 0) { same = false; break; } } }
+    if (same) idx = mmShuffle(3);
+    MM.idx = idx;
+    var h = "";
+    for (i = 0; i < idx.length; i++) h += mmCardHTML(MEMO_POOL[idx[i]], i, idx.length);
+    var w = $("mmWrap"); if (w) w.innerHTML = h;
+    var b = document.querySelector("#lkFull .lf-body"); if (b) b.scrollTop = 0;
+  }
+  function mmOpen(src) {
+    MM.src = (src === "tarot") ? "tarot" : "saju";
+    lfTitle("핵심 암기 3개", false);
+    mmDraw();
+    lfShow("lfMemo");
+  }
+  function mmBackTo() {
+    if (MM.src === "tarot") { lfTitle("오늘의 운세 · 타로", true); lfShow("lfTarot"); }
+    else { lfTitle("나와 보험 · 사주팔자", false); lfShow("lfSaju"); }
   }
 
   /* ---- 사주팔자 · 나와 보험 (2026-12-16) ---- */
@@ -5148,7 +5272,7 @@ var PENTS78 = [
     $("sjOut").innerHTML = h;
     var sh = document.querySelector("#lfSaju .tf-head p");
     if (sh) sh.textContent = "생년월일 " + by + "." + bm + "." + bd + " · " + (lunar ? "음력" : "양력") + " · " + gTxt + (hb != null ? " · " + BR[hb] + "시" : "");
-    var go = $("sjGoDrill"); if (go) go.onclick = function () { lfClose(); openDrill(seed % 2 === 0 ? "blank" : "ox"); };
+    var go = $("sjGoDrill"); if (go) go.onclick = function () { mmOpen("saju"); };
     var back = $("sjBack"); if (back) back.onclick = function () {
       $("sjOut").innerHTML = ""; $("sjForm").hidden = false;
       rwRenderSaju();
@@ -5168,6 +5292,8 @@ var PENTS78 = [
       if (mo) { var md = mo.getAttribute("data-mode"); if (md === "tarot") lfTarotStart(true); else lfSajuStart(); }
     });
     $("lfRandom").onclick = function () { lfOpen(Math.random() < 0.5 ? "tarot" : "saju"); };
+    $("mmAgain").onclick = mmDraw;
+    $("mmBack").onclick = mmBackTo;
     $("tfArc").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest(".tf-card") : null; if (!b) return;
       tfPick(+b.getAttribute("data-i"), b);
