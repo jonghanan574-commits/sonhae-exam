@@ -583,6 +583,7 @@
   .mbox .mb ul{margin:0 0 8px;padding-left:16px}
   .mbox .mb li{margin-bottom:4px}
   .mbox .mb .mt{font-size:11px;color:var(--sub);font-weight:700;background:#F7F9FD;border-radius:12px;padding:10px 12px;margin-top:12px}
+  .mbox .mb .mt.doc-web-mt a{color:var(--brand);font-weight:800;text-decoration:underline;text-underline-offset:2px}
   .mbox .mf{padding:12px 16px calc(14px + env(safe-area-inset-bottom));flex:0 0 auto;border-top:1px solid #F1F4FA;display:flex;gap:8px}
   .mbox .mf button{flex:1 1 0;height:48px;border-radius:15px;border:1.4px solid var(--line);background:#fff;
     font-size:13px;font-weight:800;color:#3A4767;cursor:pointer}
@@ -1171,6 +1172,7 @@
   .sh-doc li{margin:2px 0}
   .sh-doc .mt{margin-top:14px;background:#F6FAFC;border-radius:11px;padding:10px 12px;font-size:10.5px;
     color:#7B909C;font-weight:700;line-height:1.6}
+  .sh-doc .mt.doc-web-mt a{color:#0A5E70;font-weight:800;text-decoration:underline;text-underline-offset:2px}
   .sh-doc b{color:#0C4A6E}
   .sh-ok{width:100%;height:50px;margin-top:14px;border:0;border-radius:14px;background:#F1F7FA;color:#374151;
     font-family:inherit;font-size:13px;font-weight:900;letter-spacing:-.02em;cursor:pointer}
@@ -3058,28 +3060,28 @@
     if(e.target.closest("[data-mclose]")){ closeModal(); }
   });
 
-  var TODAY = "2026-12-07";
+  var TODAY = "2026-12-16";
   var DOCS = {
     terms: {t:"이용약관", h:
       '<p>본 약관은 보험설계사 쪽집게(이하 "앱")가 제공하는 손해·생명보험 설계사 자격시험 학습 서비스의 이용 조건을 정합니다.</p>'+
       '<h3>제1조 (목적)</h3><p>앱은 손해·생명보험 설계사 자격시험 대비를 위한 모의고사 문제, 해설, 학습 기록 기능을 제공합니다.</p>'+
-      '<h3>제2조 (학습 자료의 성격)</h3><p>수록된 2,550문항은 학습을 돕기 위해 자체 제작한 연습 문제이며, 실제 시험의 기출문제를 그대로 재현한 것이 아닙니다. 실제 시험의 문제·정답과 다를 수 있고, 시험 출제 기준은 예고 없이 바뀔 수 있습니다.</p>'+
+      '<h3>제2조 (학습 자료의 성격)</h3><p>수록된 문제는 학습을 돕기 위해 자체 제작한 연습 문제이며, 실제 시험의 기출문제를 그대로 재현한 것이 아닙니다. 실제 시험의 문제·정답과 다를 수 있고, 시험 출제 기준은 예고 없이 바뀔 수 있습니다.</p>'+
       '<h3>제3조 (이용자의 의무)</h3><ul><li>앱의 문제와 해설을 무단으로 복제·배포·판매할 수 없습니다.</li><li>타인의 학습 기록을 함부로 열람하거나 변경해서는 안 됩니다.</li></ul>'+
       '<h3>제4조 (서비스의 변경·중단)</h3><p>앱은 내용을 개선하거나 문제를 보완하기 위해 문항을 수정·추가·삭제할 수 있으며, 서버 점검 등으로 일시 중단될 수 있습니다.</p>'+
       '<h3>제5조 (책임의 한계)</h3><p>앱은 학습을 돕는 도구이며, 시험 합격이나 자격 취득을 보장하지 않습니다. 이용자가 앱의 내용을 신뢰해 내린 판단과 그 결과에 대해 앱은 책임을 지지 않습니다. 다만 오류 신고는 언제든 받아 수정합니다.</p>'+
       '<h3>제6조 (지식재산권)</h3><p>앱의 화면 구성, 문제, 해설, 이미지에 대한 권리는 운영자에게 있습니다.</p>'+
-      '<h3>제7조 (문의)</h3><p>서비스 문의와 오류 신고는 일하잡(ilhajob.com)을 통해 받습니다.</p>'+
-      '<div class="mt">시행일: '+TODAY+' · 운영: 일하잡</div>' },
+      '<h3>제7조 (문의)</h3><p>서비스 문의와 오류 신고는 일하잡(ilhajob.com) 또는 이메일(jonghanan574@gmail.com)로 받습니다.</p>'+
+      '<div class="mt">시행일: '+TODAY+' · 운영: 일하잡 · 문의: jonghanan574@gmail.com</div>' },
     privacy: {t:"개인정보처리방침", h:
-      '<p>앱은 이용자의 개인정보를 최소한으로 다루며, 아래와 같이 처리합니다.</p>'+
-      '<h3>1. 수집하는 정보</h3><ul><li>이용자가 직접 입력한 닉네임(선택)</li><li>학습 기록: 회차별 답안, 채점 결과, 북마크, 필기 — 모두 <b>이용자 기기(브라우저 저장소)</b>에만 저장됩니다.</li></ul>'+
-      '<h3>2. 이용 목적</h3><p>이어풀기, 오답노트, 합격통계 등 학습 기능 제공을 위해서만 사용합니다.</p>'+
-      '<h3>3. 보관과 파기</h3><p>학습 기록은 기기에 남으며, 이용자가 앱 데이터를 삭제하거나 회차를 초기화하면 함께 지워집니다. 서버로 전송되지 않습니다.</p>'+
-      '<h3>4. 제3자 제공</h3><p>이용자의 학습 기록과 닉네임을 제3자에게 제공하지 않습니다. 광고·분석 목적의 추적도 하지 않습니다.</p>'+
-      '<h3>5. 카카오 로그인</h3><p>현재 앱은 카카오 로그인 버튼을 기기 저장 프로필로 동작시킵니다. 카카오 로그인 연동이 켜지면 카카오 계정의 닉네임 등 최소 정보만 받아 동일한 학습 기록에 연결하며, 그 시점에 본 방침을 갱신해 알립니다.</p>'+
-      '<h3>6. 이용자의 권리</h3><p>이용자는 언제든지 자신의 기록을 초기화하거나 닉네임을 바꿀 수 있습니다. 문의는 일하잡(ilhajob.com)으로 받습니다.</p>'+
+      '<p>보험설계사 쪽집게(이하 "앱")는 이용자의 개인정보를 최소한으로 다루며, 아래와 같이 처리합니다.</p>'+
+      '<h3>1. 수집하는 정보</h3><ul><li>이용자가 직접 입력한 닉네임(선택)</li><li>운세 기능 이용 시 입력한 생년월일·태어난 시(선택)</li><li>학습 기록: 회차별 답안, 채점 결과, 북마크, 필기 — 모두 <b>이용자 기기(브라우저 저장소)</b>에만 저장됩니다.</li></ul><p>위 정보는 서버로 전송되지 않으며, 전화번호·위치·연락처 등 다른 개인정보는 수집하지 않습니다.</p>'+
+      '<h3>2. 이용 목적</h3><p>이어풀기, 오답노트, 합격통계, 공부 운세 등 앱의 학습 기능을 제공하기 위해서만 사용합니다.</p>'+
+      '<h3>3. 보관과 파기</h3><p>입력한 정보와 학습 기록은 기기에만 남으며, 이용자가 앱 데이터를 삭제하거나 기록을 초기화하면 함께 지워집니다. 서버로 전송되지 않습니다.</p>'+
+      '<h3>4. 제3자 제공</h3><p>이용자의 학습 기록과 닉네임 등 입력 정보를 제3자에게 제공하지 않습니다. 광고·분석 목적의 추적도 하지 않습니다.</p>'+
+      '<h3>5. 소셜 로그인</h3><p>현재 앱은 카카오·네이버·Google 로그인 버튼을 기기 저장 프로필로 동작시킵니다. 소셜 로그인 연동이 켜지면 해당 계정의 닉네임 등 최소 정보만 받아 동일한 학습 기록에 연결하며, 그 시점에 본 방침을 갱신해 알립니다.</p>'+
+      '<h3>6. 이용자의 권리</h3><p>이용자는 언제든지 자신의 기록을 초기화하거나 닉네임을 바꿀 수 있습니다. 문의는 일하잡(ilhajob.com) 또는 이메일(jonghanan574@gmail.com)로 받습니다.</p>'+
       '<h3>7. 아동의 개인정보</h3><p>만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다.</p>'+
-      '<div class="mt">시행일: '+TODAY+' · 문의: 일하잡(ilhajob.com)</div>' },
+      '<div class="mt">시행일: '+TODAY+' · 운영: 일하잡 · 문의: jonghanan574@gmail.com</div>' },
     about: {t:"앱 정보", h:
       '<p><b>보험설계사 쪽집게</b> · 2026 손해·생명보험 설계사 자격시험 대비</p>'+
       '<h3>수록 범위</h3><ul><li>1~40회 · 학습 모드 (보기를 고르면 즉시 해설)</li><li>41~50회 · 실전 모드 (제출 후 채점)</li><li>51회 · 12월 최신 기출 보강</li><li>총 51회 × 50문항 = 2,550문항</li></ul>'+
@@ -3088,13 +3090,19 @@
       '<div class="mt">버전 2026.12.07 · 운영: 일하잡</div>' }
   };
   var modalBack = null;
+  function docWebLink(key){
+    return (key === "terms" || key === "privacy")
+      ? '<div class="mt doc-web-mt"><a href="/privacy.html#'+key+'" target="_blank" rel="noopener">웹에서 전체 보기 (privacy.html)</a></div>'
+      : '';
+  }
   function showDoc(key, back){
     var d = DOCS[key] || DOCS.about;
+    var body = d.h + docWebLink(key);
     if(back){ modalBack = back;
-      openModal(d.t, d.h, '<button type="button" id="mBack">← 돌아가기</button><button type="button" class="pri" data-mclose>확인</button>');
+      openModal(d.t, body, '<button type="button" id="mBack">← 돌아가기</button><button type="button" class="pri" data-mclose>확인</button>');
       var mb = $("mBack"); if(mb) mb.onclick = function(){ var f = modalBack; modalBack = null; f(); };
     } else {
-      openModal(d.t, d.h, '<button type="button" class="pri" data-mclose>확인</button>');
+      openModal(d.t, body, '<button type="button" class="pri" data-mclose>확인</button>');
     }
   }
   document.addEventListener("click", function(e){
@@ -4941,7 +4949,7 @@ var PENTS78 = [
   function lgDocRender(){
     var body = $("shDocBody"); if(!body) return;
     var d = DOCS[lgDocTab] || DOCS.terms;
-    body.innerHTML = d.h;
+    body.innerHTML = d.h + '<div class="mt doc-web-mt"><a href="/privacy.html#'+lgDocTab+'" target="_blank" rel="noopener">웹에서 전체 보기 (privacy.html)</a></div>';
     var tabs = document.querySelectorAll("#docSheet [data-doc-tab]");
     for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle("on", tabs[i].getAttribute("data-doc-tab")===lgDocTab);
   }
