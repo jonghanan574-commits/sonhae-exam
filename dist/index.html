@@ -4871,7 +4871,7 @@ var PENTS78 = [
   }
   /* 3장을 다 뽑은 뒤 바로 결과를 여는 대신 “광고 보고 결과 보기”를 거친다 (2026-12-16) */
   function tfShowResult() {
-    var out = $("tfOut"); if (!out) return;
+    var out = $("tfOut"); if (!out || LKU.drawn.length < 3) return;
     var g = out.querySelector(".rw"); if (g && g.parentNode) g.parentNode.removeChild(g);
     out.insertAdjacentHTML("beforeend", tfResult());
     tfWireResult();
@@ -4880,7 +4880,8 @@ var PENTS78 = [
     }, 140);
   }
   function tfRevealGate() {
-    var out = $("tfOut"); if (!out || out.querySelector(".rw")) return;
+    var out = $("tfOut");
+    if (!out || LKU.drawn.length < 3 || out.querySelector(".rw")) return;
     out.insertAdjacentHTML("beforeend", rwCard("tarot", true));
     var b = $("rw_tarot");
     if (b) b.onclick = function () { rwGo("tarot", b, tfShowResult); };
