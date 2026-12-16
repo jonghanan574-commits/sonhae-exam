@@ -5027,7 +5027,19 @@ var PENTS78 = [
     toast("로그아웃했어요", "다음에 다시 로그인할 수 있어요");
   }
 
+  /* 2026-12-16: 앱을 새로 열 때마다 가입/로그인 첫 화면부터 시작 (테스트용 강제 진입).
+     예전 로그인·게스트 기록이 기기에 남아 있어도 항상 첫 화면을 띄웁니다.
+     false로 바꾸면 저장된 로그인 기록이 있을 때 예전처럼 홈으로 바로 들어갑니다. */
+  var FORCE_LOGIN_BOOT = true;
   function lgBoot(){
+    if(FORCE_LOGIN_BOOT){
+      lgRec = null;
+      try{ localStorage.removeItem(LKEY); }catch(e){}
+      lgRenderHeader();
+      lgShow(false);
+      if($("login")) $("login").setAttribute("aria-hidden", "false");
+      return;
+    }
     lgLoad();
     lgRenderHeader();
     if(!lgLogged()) lgShow(false);
