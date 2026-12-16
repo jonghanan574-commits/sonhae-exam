@@ -2232,6 +2232,31 @@
   var UKEY = "sonhae_user.v1";
   var OLDKEYS = ["sonhae_exam30.v1","sonhae_exam50.v1","sonhae_exam50.v2"];
 
+  /* ===== 1회성 학습 기록 초기화 (2026-12-16 요청) =====
+     이 에포크 키가 없는 기기에서 한 번만 실행:
+     풀이·진도·이어풀기·오답·북마크·필기·소거·암기드릴 기록을 모두 지우고
+     로그인/프로필/설치플래그/사주 입력은 유지한다. */
+  var RESET_EPOCH_KEY = "sonhae_reset_epoch_v1";
+  (function(){
+    try{
+      if(localStorage.getItem(RESET_EPOCH_KEY) === "1") return;
+      var keep = {
+        "sonhae_login.v1": 1,
+        "sonhae_user.v1": 1,
+        "sonhae_installed.v1": 1,
+        "sonhae_saju.v1": 1,
+        "sonhae_reset_epoch_v1": 1
+      };
+      var del = [];
+      for(var i=0;i<localStorage.length;i++){
+        var k = localStorage.key(i);
+        if(k && k.indexOf("sonhae_") === 0 && !keep[k]) del.push(k);
+      }
+      for(var j=0;j<del.length;j++) localStorage.removeItem(del[j]);
+      localStorage.setItem(RESET_EPOCH_KEY, "1");
+    }catch(e){}
+  })();
+
   var DB = new Array(ROUNDS), BUNDLE = {}, LOADING = {};
 
   function $(id){ return document.getElementById(id); }
@@ -2794,7 +2819,6 @@
     var cls = rev ? (wrong?"wrong":"right") : (ex && chosen!==null ? "pending" : "");
     var lines = String(q.q).split("\n"), stem = lines.shift(), pass = lines.join("\n");
     var bm = !!(bms[r] && bms[r][qIdx]);
-    var ck = (checks[r] && checks[r][qIdx]) || [0,0,0,0];
     var si = q.s|0;
 
     var h = '<div class="qwrap '+cls+'" id="qwrap">';
@@ -2808,9 +2832,8 @@
       var oc = "opt";
       if(!rev){ if(chosen===k) oc += " sel"; }
       else{ if(k===q.a) oc += " correct"; else if(chosen===k) oc += " mine-wrong"; }
-      h += '<div class="'+oc+'" data-k="'+k+'" data-ck="'+(ck[k]||0)+'">'+
-           '<span class="ltr">'+LETTER[k]+'</span><span class="otx">'+esc(q.o[k])+'</span>'+
-           '<button class="chk" type="button" data-chk="'+k+'" aria-label="'+LETTER[k]+' 체크">'+CHK[ck[k]||0]+'</button></div>';
+      h += '<div class="'+oc+'" data-k="'+k+'">'+
+           '<span class="ltr">'+LETTER[k]+'</span><span class="otx">'+esc(q.o[k])+'</span></div>';
     }
     h += '</div></div>';
     $("qbodyWrap").innerHTML = h;
