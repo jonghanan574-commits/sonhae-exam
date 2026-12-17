@@ -676,7 +676,13 @@
 
   /* 컨트롤 */
   .vodCtl{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:8px 10px calc(9px + env(safe-area-inset-bottom));
-    background:#fff;border-top:1px solid #E6EDF9}
+    background:#fff;border-top:1px solid #E6EDF9;
+    transition:margin-bottom .24s cubic-bezier(.22,.8,.3,1),visibility 0s}
+  .vodCtl.away{margin-bottom:calc(0px - var(--bar-height));pointer-events:none;
+    visibility:hidden;transition-delay:0s,.24s}
+  @media (prefers-reduced-motion:reduce){
+    .vodCtl,.vodCtl.away{transition:none}
+  }
   .vcb{flex:0 0 auto;height:32px;min-width:30px;padding:0 7px;border-radius:10px;border:1px solid #E4EAF6;
     background:#F5F8FD;color:#16223C;font-size:11.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:3px}
   .vcb.play{background:linear-gradient(135deg,#1B45B8,#2F6BFF);border-color:#2F6BFF;color:#fff;width:42px;font-size:14px;
@@ -2373,7 +2379,7 @@
       <div class="vodHint" id="vodHint"><b>▶ 재생을 누르면 설명이 시작됩니다</b></div>
       <div class="vodFeedback" id="vodFeedback" role="status" aria-live="polite"></div>
     </div>
-    <div class="vodCtl">
+    <div class="vodCtl" id="vodControls">
       <button type="button" class="vcb play" id="vodPlay" aria-label="재생">▶</button>
       <button type="button" class="vcb" id="vodReplay" aria-label="다시 보기">↺</button>
       <div class="vodProg" id="vodProg"><div class="tr"><i id="vodProgBar"></i></div></div>
@@ -7936,21 +7942,33 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function resize() {
     var wrap = $("vodBoardWrap"); if (!st.open || !wrap) return;
     setStage();
+    var ctl=$("vodControls"), barStyle=getComputedStyle(ctl);
+    if(ctl.classList.contains("away") && ctl.style.getPropertyValue("--bar-height")!==barStyle.height)
+      ctl.style.setProperty("--bar-height",barStyle.height);
     var w=wrap.clientWidth, h=wrap.clientHeight, ratio=Math.min(2.5,window.devicePixelRatio||1);
-    if(!w || !h || (board && BW===w && BH===h && dpr===ratio && board.wide===wide))return;
-    clearTaps();
+    if(!w || !h)return;
+    var cv=$("vodBoard"), drop=-parseFloat(barStyle.marginBottom);
+    var newView=!board || BW!==w || dpr!==ratio || board.wide!==wide;
+    var sliding=!newView && drop>0 && drop<parseFloat(barStyle.height)-.05;
+    if(!newView && BH===h && (sliding || cv.height===Math.round(h*ratio)))return;
+    // 재생바가 움직이는 동안에도 양끝 두 번 터치의 첫 입력은 보존한다.
+    if (newView) clearTaps();
     dpr=ratio;
     BW = w; BH = h;
-    var cv = $("vodBoard");
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    bctx = cv.getContext("2d");
+    // 이동 중에는 기존 캔버스와 배경을 재사용한다.
+    if(!sliding){
+      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      bctx = cv.getContext("2d");
+      bg = paintBg();
+    }
     // 긴 가로 화면에서도 배경과 터치 영역은 유지하고 판서만 가운데 모은다.
     // 양쪽 여백은 각각 최대 1/6, 작은 화면은 조작부 너비를 확보한다.
-    var lessonWidth = wide ? Math.min(w, Math.round(Math.max(480, w * 2 / 3, h * 2.1))) : w;
+    // 재생바가 사라져 높이가 늘어도 판서의 가로 여백은 유지한다.
+    var baseH = wide ? Math.round(parseFloat(getComputedStyle(wrap).height) - drop) : h;
+    var lessonWidth = wide ? Math.min(w, Math.round(Math.max(480, w * 2 / 3, baseH * 2.1))) : w;
     if (wide) wrap.parentElement.style.setProperty("--lesson-width",lessonWidth+"px");
     board = Board(bctx, lessonWidth, h);
     window.__board = board;   /* 검수용(화면에는 없음): 카드 사각형 계측 */
-    bg = paintBg();
     drawAt(st.playing?curTime():st.t);
   }
 
@@ -7997,7 +8015,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function drawAt(t) {
     if (!bctx || !board || !st.ops.length) return;
-    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bctx.setTransform(dpr, 0, 0, bctx.canvas.height / BH, 0, 0);
     bctx.clearRect(0, 0, BW, BH);
     if (bg) bctx.drawImage(bg, 0, 0, BW, BH);
     bctx.save();
@@ -8078,6 +8096,22 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
 
   /* ============ 재생 제어 ============ */
+  var controlsTimer=0;
+  function showControls() {
+    clearTimeout(controlsTimer);
+    var bar=$("vodControls");
+    bar.classList.remove("away");
+    if(!st.open || !st.playing)return;
+    controlsTimer=setTimeout(function(){
+      if(!st.open || !st.playing || document.hidden)return;
+      if($("vod").matches(":active") || bar.querySelector(":focus-visible")){
+        showControls();
+        return;
+      }
+      bar.style.setProperty("--bar-height",getComputedStyle(bar).height);
+      bar.classList.add("away");
+    },3000);
+  }
   // 음성은 문항을 열 때만 요청한다. 재생 속도와 자막, 효과음은 한 개의 재생 시계를 쓴다.
   function setTalk(on) { $("vodTalk").classList.toggle("on",!!on && st.voice && st.mode==="audio"); }
   function showHint(text) {
@@ -8086,6 +8120,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function resetPlayer() {
     st.playing=false; vc.running=false;
+    showControls();
     cancelAnimationFrame(rafId);
     if(audio)audio.pause();
     setTalk(false);
@@ -8108,6 +8143,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if (st.t >= st.dur - .1) setT(0);
     if (st.sfx) sac();
     st.playing=true; st.lastSfx=st.t-1;
+    showControls();
     $("vodPlay").textContent="❚❚";
     $("vodPlay").setAttribute("aria-label","일시 정지");
     $("vodHint").style.display="none";
@@ -8206,7 +8242,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       el.addEventListener("pointercancel",clearTaps);
       el.addEventListener("click",tap);
     });
-    $("vod").querySelector(".vodCtl").addEventListener("click",clearTaps,true);
+    $("vodControls").addEventListener("click",clearTaps,true);
   }
 
   // TWA가 세로 창을 고정하거나 브라우저가 화면 잠금을 거부해도 영상만 회전한다.
@@ -8222,6 +8258,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if(!w || !h)return;
     if(nativeWide!==(w>h)){
       nativeWide=w>h;
+      showControls();
       turn=sensed=0;
       manualTurn=false;
       cancelTurn();
@@ -8245,6 +8282,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     cancelTurn();
     if(turn===next || nativeWide || !st.open)return;
     turn=next;
+    showControls();
     clearTaps();
     resize();
   }
@@ -8483,6 +8521,15 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       this.classList.toggle("off", !st.sfx);
     });
     installTaps();
+    var root=$("vod");
+    root.addEventListener("click",showControls);
+    root.addEventListener("pointermove",function(e){
+      if(e.pointerType==="mouse" && st.playing)showControls();
+    });
+    root.addEventListener("focusin",showControls);
+    $("vodControls").addEventListener("transitionend",function(e){
+      if(e.propertyName==="margin-bottom")resize();
+    });
     $("vodRotate").addEventListener("click",toggleStage);
     if(window.ResizeObserver){
       var observer=new ResizeObserver(resize);
@@ -8491,7 +8538,11 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     }
     window.addEventListener("resize",resize);
     window.addEventListener("orientationchange",function(){if(st.open)setTimeout(resize,220);});
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && st.open) closeVod(); });
+    document.addEventListener("keydown", function (e) {
+      if (!st.open) return;
+      if (e.key === "Escape") closeVod();
+      else if (e.key === "Tab") showControls();
+    });
     document.addEventListener("visibilitychange", function () { if(document.hidden){cancelTurn();clearTaps();if(st.open && st.playing)pause();}else if(st.open)resize(); });
   });
 
