@@ -87,8 +87,15 @@ function audible(enemy,style,success,win,combo){
   const f=random(.92,1.07),m=enemy.material;
   sample(style===3?19:style===0?18:17,now,style===3 ? .105 : .24,f*(heavy ? .88 : 1.16),.28);
   if(!success){
-    sample(pick([28,30,42]),t,.32,1.05*f);
-    tone(t,485,249,.17,.12,'triangle');
+    // The blow lands on the knight's breastplate. Let the vocal follow the metal.
+    const cry=pick([0,1,2,3,6,7,11,12,15,16].filter(n=>n!==lastCry));lastCry=cry;
+    const thud=pick([20,21,22,23].filter(n=>n!==lastHit));lastHit=thud;
+    sample(thud,t,.89,heavy ? .76:f);
+    sample(pick([28,29,30]),t+.006,.51,f*(heavy ? .77:1.08),.39);
+    sample(pick(materials[m]),t+.03,.34,f);
+    tone(t,heavy?157:218,44,heavy ? .19:.13,.35);
+    tone(t+.018,925*f,554*f,.16,.074,'triangle');
+    sample(cry,t+random(.045,.075),.44,random(.88,1.05),.36);
     return;
   }
   const thud=pick([20,21,22,23].filter(n=>n!==lastHit));lastHit=thud;
@@ -376,7 +383,7 @@ function knight(style){
     path('M-8-25-9-37 5-37 6-25Z',gold)+
     path('M-32-4Q-30-36 1-34Q28-34 31-7L29 10Q-2 25-31 9Z',steel,ink,3.7)+
     path('M-13-12Q1-16 31-13L30 4Q8 12-11 4Z','#222744')+
-    line('M2-7v6m19-7v6','#69fdff',5)+line('M-26-17Q-21-27-12-27',white,5)+
+    group(line('M2-7v6m19-7v6','#69fdff',5),'','mb-visor')+group(line('M0-8l6 4-6 4m25-8-6 4 6 4','#ffeb8f',3),'','mb-wince')+line('M-26-17Q-21-27-12-27',white,5)+
     path('M-17-16-3-19 9-15 16-20 33-16 31-10 15-12 10-8 4-11-16-9Z',gold)+
     dot(-20,-5,8,gold,ink)+dot(-20,-5,3,'#ac5636')+
     path('M-38 13-24 7-8 12-10 28-24 39-37 29Z',gold)+
@@ -386,11 +393,10 @@ function knight(style){
 const strike=[230,310,200,285];
 const colors=['#ffaf23','#fb4c32','#03dbfa','#ac62ff'];
 function impact(style,hit){
-  const color=hit?colors[style]:'#79bbef';
+  const color=hit?colors[style]:['#f13060','#ff4821','#a03cfd','#f835a5'][style];
   const shards=Array.from({length:11},(_,i)=>group(i%3===1?
-    path('M0-7Q9 4 0 5Q-8 4 0-7Z',hit?'#f6344c':white,white,1.4):
+    path('M0-7Q9 4 0 5Q-8 4 0-7Z','#f6344c',white,1.4):
     paint('M0-10 3 0 0 10-3 0Z',i%3?color:white),'','mb-shard')).join('');
-  const guard=path('M-8-35 14-26 12 9Q8 21-8 31Q-24 19-26 9L-29-26Z','#318bdc',white,4)+line('M-16-4-10 3 2-10',white,5);
   const burst=path('M-12-12-40-38-8-23 2-48 10-20 43-33 21-6 48 1 20 11 29 38 5 22-7 47-13 15-41 33-23 6-62-4Z',color,white,3)+
     paint('M-9-6-18-22 1-11 14-24 10-5 26 0 11 6 15 25 0 11-15 30-9 5-31 1Z',white);
   const slash=[
@@ -399,8 +405,9 @@ function impact(style,hit){
     'M-105 33-1-18 26-20-5-5Z',
     'M-99-5-6-14 10 0-3 12Z'
   ][style];
-  return group(group(path(slash,white,color,3),'','mb-swipe')+
-    group(hit?burst:guard,'','mb-burst')+shards,'translate(278 65)','mb-fx');
+  const claws=[-14,0,14].map(x=>group(path('M-53-32Q8-10 24 27Q-3 0-53-32Z',white,color,2),`translate(${x} 0)`)).join('');
+  return group(group(!hit&&style===0?claws:path(slash,white,color,3),'','mb-swipe')+
+    group(burst,'','mb-burst')+shards,hit?'translate(278 65)':'translate(92 65) scale(-1 1)','mb-fx');
 }
 
 const css=`
@@ -416,7 +423,13 @@ const css=`
 #scrParts button.mb-audio svg{width:29px;height:29px;padding:6px;background:#191d3cca;box-shadow:inset 0 0 0 1px #fff7;border-radius:100%}
 #scrParts .mb-creature{stroke-linejoin:round;stroke-linecap:round}
 #scrParts .mb-far{opacity:.55}
-#scrParts .mb-hurt,#scrParts .mb-fx{opacity:0}
+#scrParts .mb-hurt,#scrParts .mb-fx,#scrParts .mb-wince{opacity:0}
+#scrParts .mb-stage .mb-info{top:5%}
+#scrParts .mb-info .mb-life{background:linear-gradient(#62f6eb,#00adba 55%,#017394)}
+#scrParts .mb-stage.mb-counter .mb-word{left:14%;top:19%;color:#fff8b4;transform:rotate(9deg)}
+#scrParts .mb-stage.mb-fallen .mb-dash{transform:translateY(12px) rotate(-15deg) scale(.95,.8);filter:grayscale(.6)}
+#scrParts .mb-fallen .mb-visor{opacity:0}
+#scrParts .mb-fallen .mb-wince{opacity:1}
 #scrParts .mb-word{position:absolute;left:66%;top:25%;font-size:clamp(19px,6vw,28px);font-weight:1000;color:#fff;-webkit-text-stroke:4px #36203d;paint-order:stroke fill;line-height:1;pointer-events:none;transform:rotate(-9deg);opacity:0;filter:drop-shadow(0 2px 0 #42224780)}
 #scrParts .mb-stage.mb-won .mb-enemy{opacity:0}
 #scrParts .mb-stage.mb-won .mb-info{background:#433280}
@@ -455,17 +468,19 @@ function reduced(){
 // All distances are in the same 380 x 118 coordinate space, even on a foldable.
 function animate(stage,enemy,style,hit,win,hp){
   const delay=strike[style],heavy=style===1,still=reduced();
-  const fx=(target,frames,duration,start=delay,easing='ease-out')=>{
+  const fx=(target,frames,duration,start=delay,easing='ease-out',fill='backwards')=>{
     const node=typeof target==='string'?stage.querySelector(target):target;
-    node?.animate?.(frames,{duration,delay:start,easing,fill:'backwards'});
+    node?.animate?.(frames,{duration,delay:start,easing,fill});
   };
   const pop=(target,transforms,dur,start)=>fx(target,{transform:transforms},dur,start);
   const word=stage.querySelector('.mb-word');
   fx(word,{opacity:[0,1,1,1,0],transform:still?[]:['translateY(12px)','translateY(-14px)']},720);
-  if(hit){
-    fx('.mb-gauge i',{transform:[`scaleX(${(hp+5)/100})`,`scaleX(${hp/100})`]},still?1:320);
-    fx('.mb-gauge .mb-prev',{opacity:[1,1]},delay,0);
-    fx('.mb-gauge .mb-current',{opacity:[0,0]},delay,0);
+  const target=hit?'.mb-foe ':'.mb-self ';
+  const life=hit?hp:Number(stage.dataset.life);
+  {
+    fx(target+'i',{transform:[`scaleX(${(life+5)/100})`,`scaleX(${life/100})`]},still?1:440);
+    fx(target+'.mb-prev',{opacity:[1,1]},delay,0);
+    fx(target+'.mb-current',{opacity:[0,0]},delay,0);
   }
   if(still)return;
   const rest='translate(0,0)',poses=[
@@ -476,16 +491,33 @@ function animate(stage,enemy,style,hit,win,hp){
   ][style];
   const end=poses[2],recovery=heavy?470:370;
   if(style!==3){
-    // Keep the gauge visible without covering the knight's face mid-swing.
-    const up='translateY(-71%)';
-    fx('.mb-info strong',{opacity:[1,0,0,1],offset:[0,.08,.94,1]},delay+recovery,0);
-    fx('.mb-info',{transform:[rest,up,up,rest],offset:[0,.17,.81,1]},delay+recovery,0,'ease-in-out');
+    // Clear the flight path, then bring back both gauges as the hit registers.
+    fx('.mb-info',{transform:[rest,'translateY(-110%)','translateY(-110%)',rest],offset:[0,.18,.57,1]},delay+recovery,0,'ease-in-out');
   }
-  fx('.mb-dash',{transform:[rest,...poses],offset:[0,.32,.63,1]},delay,0,'ease-in');
-  fx('.mb-dash',{transform:[end,end,'translate(94px,-12px)',rest]},recovery,delay,'ease-in-out');
-  pop('.mb-arm',['rotate(0)','rotate(-84deg)',`rotate(${[63,48,42,45][style]}deg)`],delay,0);
-  fx('.mb-arm',{transform:[`rotate(${[63,48,42,45][style]}deg)`,'rotate(0)']},recovery-100,delay+100);
-  if(style===3)fx('.mb-bolt',{transform:['translate(130px,73px)','translate(278px,65px)'],opacity:[0,1,1]},delay-86,86,'ease-in');
+  if(hit){
+    fx('.mb-dash',{transform:[rest,...poses],offset:[0,.32,.63,1]},delay,0,'ease-in');
+    fx('.mb-dash',{transform:[end,end,'translate(94px,-12px)',rest]},recovery,delay,'ease-in-out','none');
+    pop('.mb-arm',['rotate(0)','rotate(-84deg)',`rotate(${[63,48,42,45][style]}deg)`],delay,0);
+    fx('.mb-arm',{transform:[`rotate(${[63,48,42,45][style]}deg)`,'rotate(0)']},recovery-100,delay+100,'ease-out','none');
+    if(style===3)fx('.mb-bolt',{transform:['translate(130px,73px)','translate(278px,65px)'],opacity:[0,1,1]},delay-86,86,'ease-in');
+  }else{
+    const charge=[
+      'translate(-190px,3px) rotate(-19deg)',
+      'translate(-214px,3px) scale(1.12,.88)',
+      'translate(-180px,-4px) rotate(18deg)',
+      'translate(9px,0) rotate(7deg)'
+    ][style];
+    const mid=heavy?'translate(-100px,-31px)':style===3?'translate(-13px,0) scale(1.1)':'translate(-80px,0)';
+    fx('.mb-enemy',{transform:[rest,'translate(10px,1px) scale(.94,1.06)',mid,charge,charge,'translate(-28px,-7px)',rest],
+      offset:[0,.12,.24,delay/(delay+recovery),(delay+67)/(delay+recovery),.83,1]},delay+recovery,0,'linear');
+    if(style===3)fx('.mb-bolt',{transform:['translate(263px,65px)','translate(88px,63px)'],opacity:[0,1,1]},delay-75,75,'ease-in');
+    const recoil=['translate(-18px,0) rotate(-23deg)','translate(-11px,13px) scale(1.1,.67)','translate(-14px,-16px) rotate(-17deg)','translate(-19px,6px) rotate(-12deg) scale(.81)'][style];
+    pop('.mb-dash',[rest,recoil,recoil,'translate(4px,2px) rotate(7deg)',rest],465);
+    pop('.mb-arm',['rotate(0)','rotate(45deg)','rotate(-12deg)','rotate(0)'],390);
+    fx('.mb-visor',{opacity:[0,0,0,1]},530);
+    fx('.mb-wince',{opacity:[1,1,1,0]},530);
+    fx('.mb-dash',{filter:['brightness(2) sepia(1)','brightness(1)']},200);
+  }
   fx('.mb-fx',{opacity:[1,1,1,1,0]},530);
   fx('.mb-swipe',{opacity:[1,1,0],transform:['scale(.6)','scale(1.22)']},175);
   fx('.mb-burst',{opacity:[1,1,0],transform:['scale(.45)','scale(1.18)','scale(.98)']},hit?206:323);
@@ -494,9 +526,9 @@ function animate(stage,enemy,style,hit,win,hp){
     const points=[0,.25,.5,.75,1].map(t=>`translate(${x*t}px,${y*t+48*t*t-27*t}px) rotate(${90+i*33+66*t}deg) scale(${1.05-.88*t})`);
     fx(node,{transform:points},random(320,470),delay,'linear');
   });
-  if(!hit)return;
   const weight=heavy?6:style===3?2:4;
   pop('.mb-field',[rest,`translate(${-weight}px,${weight}px)`,`translate(${weight}px,-2px)`,'translate(-2px,1px)',rest],heavy?255:145);
+  if(!hit)return;
   const soft=enemy.material==='soft',solid=['rock','steel','shell'].includes(enemy.material);
   const offset=solid?9:soft?16:20;
   const flinch=[
@@ -543,22 +575,26 @@ export function createBattle(el){
     const hp=100-score*5,hit=result==='hit',win=hp===0;
     // One attack per newly saved answer. Rendering a review never replays damage.
     const count=answers.filter(Number.isInteger).length;
+    const life=100-(count-score)*5;
+    const counter=result==='counter';
+    const gauge=(own,value,damaged)=>`<div class="mb-gauge ${own?'mb-self':'mb-foe'}" role="progressbar" aria-label="${own?'내':enemy.name} 체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}">
+        <i class="${own?'mb-life':''}" style="transform:scaleX(${value/100})"></i>
+        <b class="mb-current">${own?'내':'적'} HP ${value} / 100</b>
+        ${damaged?`<b aria-hidden="true" class="mb-prev">${own?'내':'적'} HP ${value+5} / 100</b>`:''}
+      </div>`;
     const style=(enemy.id+Math.max(0,count-(result?1:0)))%4;
-    return `<div class="mb-stage${win?' mb-won':''}" data-hp="${hp}" data-boss="${enemy.id}" data-style="${style}">
+    return `<div class="mb-stage${win?' mb-won':''}${counter?' mb-counter':''}${life===0?' mb-fallen':''}" data-life="${life}" data-hp="${hp}" data-boss="${enemy.id}" data-style="${style}">
       <svg class="mb-field" viewBox="0 0 380 118" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
         ${scenery(enemy)}
         ${group(group(knight(style),'','mb-dash'),'translate(66 64) scale(.82)')}
         ${group(group(beast(enemy,'arena'),'','mb-enemy')+group(cup,'','mb-trophy'),'translate(302 64) scale(.85)')}
-        ${style===3?'<g class="mb-bolt" opacity="0">'+dot(0,0,17,'#b27aff99')+dot(0,0,9,white,'#9743fd',4)+'</g>':''}
+        ${style===3?'<g class="mb-bolt" opacity="0">'+dot(0,0,17,'#b27aff99')+dot(0,0,9,white,counter?essences[enemy.element][2]:'#9743fd',4)+'</g>':''}
         ${result?impact(style,hit):''}
       </svg>
       <div class="mb-info"><strong>${win?'몬스터 격파!':enemy.name}</strong>
-        <div class="mb-gauge" role="progressbar" aria-label="${enemy.name} 체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}">
-          <i style="transform:scaleX(${hp/100})"></i><b class="mb-current">HP ${hp} / 100</b>
-          ${hit?`<b aria-hidden="true" class="mb-prev">HP ${hp+5} / 100</b>`:''}
-        </div>
+        ${gauge(false,hp,hit)}${gauge(true,life,counter)}
       </div>
-      ${result?`<span class="mb-word" aria-hidden="true">${hit?'−5':'방어!'}</span>`:''}
+      ${result?`<span class="mb-word" aria-hidden="true">−5</span>`:''}
       <button type="button" class="mb-audio" aria-label="전투 효과음" aria-pressed="${sound}">${soundIcon()}</button>
     </div>`;
   }
@@ -569,8 +605,8 @@ export function createBattle(el){
     for(let i=answers.filter(Number.isInteger).length-1;i>=0&&answers[i]===qs[i].a;i--)combo++;
     try{audible(enemy,style,hit,hp===0,combo);}catch{cancelAudio();}
     if(stage.animate)animate(stage,enemy,style,hit,hp===0,hp);
-    if(hit&&sound&&!reduced()&&navigator.vibrate){
-      buzz=setTimeout(()=>{if(stage.isConnected)navigator.vibrate([14,28,10,18][style]);},strike[style]);
+    if(sound&&!reduced()&&navigator.vibrate){
+      buzz=setTimeout(()=>{if(stage.isConnected)navigator.vibrate(hit?[14,28,10,18][style]:[22,28,12]);},strike[style]);
     }
     const panel=el.querySelector('.pe-analysis');
     panel.style.scrollMarginTop=(el.querySelector('.pe-top').offsetHeight+10)+'px';

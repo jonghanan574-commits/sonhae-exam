@@ -1,3 +1,4 @@
+import { movie } from './part-lesson.js';
 import { createBattle } from './part-battle.js';
 import { createMap } from './part-map.js';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
@@ -24,7 +25,6 @@ const correctIndex = a => Number.isInteger(a) && a>=0 && a<4;
 const button = (action,label,cls='',attrs='') =>
   `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const meter = (n,total) => `<div class="pe-meter"><i style="width:${100*n/total}%"></i></div>`;
-const highlight = text => esc(text).replace(/(\d[\d,.]*(?:%|만 원|억 원|원|명|일|년|회|배|개월)|옳지 않은|잘못|틀린|아닌|가장 적절한|맞지 않는|옳은 것)/g,'<mark>$1</mark>');
 const style = `
 #scrParts{background:linear-gradient(170deg,var(--ps),#f8fafc 300px);padding:0 0 calc(env(safe-area-inset-bottom) + 20px);color:#172139;word-break:keep-all;overflow-wrap:anywhere}
 #scrParts *{box-sizing:border-box}
@@ -74,14 +74,8 @@ const style = `
 #scrParts .pe-tabs .pe-now{background:var(--pc);color:white}
 #scrParts .pe-stage{min-height:clamp(300px,53dvh,540px);display:flex;flex-direction:column;gap:14px;align-items:stretch;justify-content:center;padding:20px 16px;text-align:center;line-height:1.55;isolation:isolate}
 #scrParts .pe-stage h2{margin:0;font-size:clamp(19px,5vw,25px)}
-#scrParts .pe-stage .pe-chip{align-self:center}
 #scrParts .pe-stage strong{font-weight:880}
-#scrParts .pe-story{white-space:pre-line;font-size:clamp(15px,4vw,19px);font-weight:680}
-#scrParts mark{color:#192958;background:linear-gradient(transparent 44%,#ffe587 44%);font-weight:860}
 #scrParts .pe-key{padding:13px 10px;background:var(--ps);color:var(--pc);border-radius:16px;font-size:17px;font-weight:850}
-#scrParts .pe-values{display:flex;gap:7px;justify-content:center}
-#scrParts .pe-values div{padding:11px 2px;border-radius:14px;min-width:0;flex:1;color:var(--pc);background:var(--ps);font-size:clamp(13px,3.7vw,17px);font-weight:880}
-#scrParts .pe-values small{margin-bottom:4px;font-size:11px}
 #scrParts .pe-track{height:16px;overflow:hidden;border-radius:6px;background:#eaf0f6;position:relative}
 #scrParts .pe-track i{display:block;background:linear-gradient(90deg,var(--pc),#32c5cd);height:100%;transform-origin:left}
 #scrParts .pe-row{border-radius:13px;padding:11px 10px;background:#f1f5f9;font-weight:730;white-space:pre-line}
@@ -117,13 +111,12 @@ const style = `
  #scrParts .pe-stage{min-height:0;height:100%;overflow-y:auto;gap:5px;padding:7px 12px;line-height:1.35;justify-content:safe center;border-radius:15px}
  #scrParts .pe-stage>*{flex-shrink:0}
  #scrParts .pe-stage h2{font-size:17px}
- #scrParts .pe-stage .pe-chip{font-size:11px;padding:2px 8px}
  #scrParts .pe-caption{min-height:18px;line-height:1.32;font-size:13px}
- #scrParts .pe-compare,#scrParts .pe-story,#scrParts .pe-key,#scrParts .pe-row,#scrParts .pe-values div{font-size:14px;padding:4px 9px}
- #scrParts .pe-values small{display:inline;margin-right:6px}
+ #scrParts .pe-compare,#scrParts .pe-row{font-size:14px;padding:4px 9px}
  #scrParts .pe-math{font-size:19px}
  #scrParts .pe-frac{line-height:1.28}
- #scrParts .pe-track{height:9px}
+ #scrParts .pe-key{padding:13px 10px;background:var(--ps);color:var(--pc);border-radius:16px;font-size:17px;font-weight:850}
+#scrParts .pe-track{height:9px}
  #scrParts .pe-controls{position:static;padding:3px 7px;border-radius:13px}
  #scrParts .pe-controls button{width:37px;min-height:35px;border-radius:11px}
 }
@@ -197,7 +190,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
     }
     if(state.view==='movie' && correctIndex(answers[i])){
       el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+'<div class="pe-movie"></div>';
-      stopMovie=movie(el.querySelector('.pe-movie'),questions[i],answers[i]);
+      stopMovie=movie(el.querySelector('.pe-movie'),questions[i],answers[i],playIcon,pauseIcon);
       return;
     }
     question();
@@ -205,7 +198,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
   function question(fresh=false){
     const {s,set,i}=state, q=questions[i], chosen=record.answers[i], answered=correctIndex(chosen);
     const right=chosen===q.a,count=record.answers.filter(correctIndex).length;
-    const arena=battle.html(s,set,questions,record.answers,fresh?(right?'hit':'guard'):'');
+    const arena=battle.html(s,set,questions,record.answers,fresh?(right?'hit':'counter'):'');
     el.innerHTML=header(subjects[s].nm+' · '+(set+1)+'세트',`${i+1}번 / 20문제`,false,arena)+
       `<div class="pe-wrap"><div class="pe-card">
       <div class="pe-line"><span class="pe-chip">${subjects[s].tag}</span><small>${count} / 20 풀이</small></div>
@@ -269,172 +262,4 @@ export function createParts(el,subjects,read,save,go,back,home) {
     }
   });
   return {render,stop};
-}
-
-// 도표, 강조, 자막은 하나의 재생 시각으로 계산한다. 되감기도 같은 프레임을 만든다.
-const arrow = '<svg width="39" height="25" viewBox="0 0 39 25" fill="currentColor" aria-hidden="true"><path d="M1 10h23V2l14 10.5L24 23v-8H1z"/></svg>';
-const chip = text => `<div class="pe-chip">${esc(text)}</div>`;
-const keyBox = text => `<div class="pe-key" data-in=".25">${esc(text)}</div>`;
-const story = text => `<div class="pe-story" data-in=".15">${highlight(text)}</div>`;
-const clamp = v=> Math.max(0,Math.min(1,v));
-const clock = t=> Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-function slides(q,choice){
-  const {m,o,a}=q, wrong=a!==choice;
-  const frames=[];
-  const add=(phase,seconds,content,caption)=>frames.push({phase,seconds,content,caption});
-  const answer=(n,title,color,delay=0)=>`<div class="pe-row pe-compare ${color}" data-in="${delay}">
-    <b class="pe-num">${n+1}번</b><div><small>${title}</small>${highlight(o[n])}</div></div>`;
-  const down=`<div class="pe-accent" data-in=".31" style="height:29px;transform:rotate(90deg)">${arrow}</div>`;
-  // 단위가 같은 수치만 길이로 비교한다.
-  const unit=v=>v.replace(/^[0-9,]+/,'');
-  const value=v=>parseFloat(v.replaceAll(',',''));
-  function miniBar(v){
-    if(!/^(만 원|원|명|일|회)$/.test(unit(v))) return '';
-    const same=m.v.map(row=>row[1]).filter(x=>unit(x)===unit(v));
-    if(same.length<2)return '';
-    const scale=value(v)/Math.max(...same.map(value));
-    return `<span style="display:block;height:5px;margin:6px 6px 2px;background:#dfe8f1;border-radius:6px;overflow:hidden"><i data-scale="${scale}" style="display:block;background:currentColor;height:100%;transform-origin:left"></i></span>`;
-  }
-  const values=m?`<div class="pe-values">${m.v.map(([label,value],idx)=>
-    `<div data-in="${.12+idx*.21}"><small>${esc(label)}</small>${esc(value)}${miniBar(value)}</div>`).join('')}</div>`:'';
-  const negative=/않은|않는|옳지|틀린|틀렸|잘못|아닌|볼 수 없|적절하지|거리가 먼/.test(q.q.split('\n')[0]);
-  const task=negative?'틀린 내용이나 예외를 찾으세요.':'조건에 맞는 설명을 찾으세요.';
-  add(0,Math.max(8,q.q.length/10),chip('핵심 포인트')+`<h2>${esc(q.t)}</h2>`+story(q.q),
-    m?'문제에서 주어진 수치와 구하려는 값의 단위를 먼저 살펴보세요.':task);
-  if(m){
-    add(0,6,chip('주어진 값')+values+down+keyBox(m.f),'숫자를 넣기 전에 계산 기준과 순서를 확인해요.');
-    const work=(i)=>`<div class="pe-row" data-in=".17">${esc(m.w[i][0])}<strong data-in=".46">= ${esc(m.w[i][1])}</strong></div>`;
-    const duration = m.r ? 20 : 30;
-    let fractionShown=false;
-    for(let i=0;i<m.w.length;i++){
-      const part=m.w[i], caption=part[0]+' = '+part[1];
-      if(m.r && !fractionShown && (i===m.w.length-1 || /%|÷|\//.test(part.join(' ')))){
-        const [x,y,u,v]=m.r;
-        const percent=100*Number(u.replaceAll(',',''))/Number(v.replaceAll(',',''));
-        const factor=Number(x.replaceAll(',',''))/Number(u.replaceAll(',',''));
-        const frac=(top,bottom,strike)=>`<div class="pe-frac"><span>${top}${strike}</span><span>${bottom}${strike}</span></div>`;
-        add(1,10,chip('비율을 간단하게')+keyBox(m.f)+
-          `<div class="pe-math"><div>${frac(x,y,'<i data-cut></i>')}</div><span class="pe-accent" data-in=".34">${arrow}</span>
-           <div class="pe-accent" data-in=".43">${frac(u,v,'')}</div></div>
-           <div class="pe-track"><i data-fill="${percent/100}"></i></div>
-           <strong data-in=".61">${u} / ${v} ${Number.isInteger(percent)?'=':'≈'} ${Number(percent.toFixed(2))}%</strong>`,
-           `분자와 분모를 같은 수로 나눠요. 둘 다 ÷ ${factor.toLocaleString('ko-KR')} → ${u}/${v}`);
-        fractionShown=true;
-      }
-      add(1,duration/m.w.length,chip(`숫자 대입 · ${i+1} / ${m.w.length}`)+values+keyBox(m.f)+
-        (i?`<small>앞 단계에서 구한 값 · ${esc(m.w[i-1][1])}</small>`:'')+work(i),caption);
-    }
-  }else{
-    const dist=wrong?choice:(a+1)%4;
-    const prompt=q.k||q.t;
-    add(0,7,chip('판단 기준')+keyBox(prompt)+
-      `<div class="pe-values"><div data-in=".25">문제의 조건</div><span class="pe-accent" style="align-self:center">${arrow}</span><div data-in=".53">${negative?'예외 찾기':'근거 찾기'}</div></div>`+
-      answer(choice,'내가 고른 답','',.65),task);
-    add(1,9,chip('두 보기 비교')+answer(dist,wrong?'내가 고른 오답':'비교할 보기','pe-bad',.06)+
-      answer(a,negative?'잘못된 설명이므로 정답':'정답에 해당하는 보기','pe-good',.45),
-      negative?'빨간색은 고르면 오답인 보기입니다. 이 문제는 예외나 틀린 설명이 정답입니다.':'두 보기에서 적용 대상이나 조건이 달라지는 부분을 비교해 보세요.');
-    const sentences=q.e.replace(/\. +/g,".\n").split(/\n+/).filter(Boolean);
-    const blocks=[];
-    for(const text of sentences){
-      if(blocks.length && blocks[blocks.length-1].length+text.length<96) blocks[blocks.length-1]+=' '+text;
-      else blocks.push(text);
-    }
-    blocks.forEach((text,i)=>{
-      const msg=blocks.length===1?'정답의 근거':i===0?'먼저 확인할 내용':i===blocks.length-1?'판단 근거':'조건 살펴보기';
-      add(1,Math.max(7,21/blocks.length,text.length/9),chip(msg)+keyBox(prompt)+down+story(text),
-        blocks.length>1?`${q.t} · ${i+1} / ${blocks.length}  ${msg}`:'이 기준을 보기의 표현과 하나씩 대조해 보세요.');
-    });
-  }
-  add(2,7,chip(wrong?'내 답 다시 보기':'정답 확인')+`<h2>${esc(q.t)}</h2>`+
-    (wrong?answer(choice,'내가 고른 답','pe-bad',.08):'')+
-    answer(a,'정답','pe-good',wrong ? .36 : .22),wrong?`${choice+1}번을 골랐지만 정답은 ${a+1}번입니다.`:`맞았어요. 정답은 ${a+1}번입니다.`);
-  add(2,Math.max(9,q.c.length/9),chip('함정 정리')+story(q.c)+
-    (m?keyBox(m.f):'')+answer(a,negative&&!m?'정답 · 예외를 고르는 문제':'정답','pe-good',.55),
-    '다시 풀 때는 이 차이를 떠올려 보세요.');
-  return frames;
-}
-
-function movie(root,q,choice){
-  const list=slides(q,choice);
-  let duration=0;
-  for(const f of list){ f.start=duration;duration+=f.seconds; }
-  duration=Math.ceil(duration);
-  const names=['1 핵심','2 '+(q.m?'계산':'풀이'),'3 정답·함정'];
-  root.innerHTML=`<div class="pe-tabs">${names.map((name,i)=>`<button type="button" data-phase="${i}">${name}</button>`).join('')}</div>
-    <div class="pe-stage pe-card"></div><div class="pe-caption"></div>
-    <div class="pe-controls"><button type="button" class="pe-solid" aria-label="일시정지">${pauseIcon}</button>
-      <input aria-label="영상 진행" type="range" min="0" max="${duration}" step="0.05" value="0">
-      <small></small><button type="button" aria-label="처음부터 재생" style="font-size:23px;background:var(--ps);color:var(--pc)">↺</button></div>`;
-  const stage=root.querySelector('.pe-stage'), caption=root.querySelector('.pe-caption');
-  const tabs=[...root.querySelectorAll('[data-phase]')];
-  const bar=root.querySelector('input'),time=root.querySelector('.pe-controls small');
-  const [toggle,restart]=root.querySelectorAll('.pe-controls button');
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t=0,last=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],fill;
-  function draw(){
-    let k=0;
-    while(k+1<list.length && list[k+1].start<=t) k++;
-    const f=list[k], fraction=clamp((t-f.start)/f.seconds);
-    if(active!==k){
-      active=k;
-      stage.innerHTML=f.content;
-      stage.scrollTop=0;
-      caption.textContent=f.caption;
-      items=[...stage.querySelectorAll('[data-in]')];
-      bars=[...stage.querySelectorAll('[data-scale]')];
-      cuts=[...stage.querySelectorAll('[data-cut]')];
-      fill=stage.querySelector('[data-fill]');
-      tabs.forEach((b,i)=>{
-        b.classList.toggle('pe-now',i===f.phase);
-        b.setAttribute('aria-pressed',String(i===f.phase));
-      });
-    }
-    for(const node of items){
-      const p=reduce?1:1-(1-clamp((fraction-Number(node.dataset.in))*7))**3;
-      node.style.opacity=String(p);
-      node.style.translate=`0 ${(1-p)*10}px`;
-    }
-    for(const bar of bars)bar.style.transform=`scaleX(${Number(bar.dataset.scale)*(reduce?1:clamp((fraction-.25)*1.65))})`;
-    for(const line of cuts)line.style.transform=`rotate(-10deg) scaleX(${reduce?1:clamp((fraction-.17)*7)})`;
-    if(fill)fill.style.transform=`scaleX(${Number(fill.dataset.fill)*(reduce?1:clamp((fraction-.4)*3.3))})`;
-    bar.value=t;
-    const tick=clock(t)+' / '+clock(duration);
-    if(time.textContent!==tick)time.textContent=tick;
-  }
-  function frame(now){
-    t=Math.min(duration,t+Math.max(0,(now-last)/1000));last=now;draw();
-    if(t>=duration)setPlaying(false);
-    else if(playing)raf=requestAnimationFrame(frame);
-  }
-  function setPlaying(next){
-    cancelAnimationFrame(raf);
-    playing=next;
-    if(next && t>=duration)t=0;
-    toggle.innerHTML=next?pauseIcon:playIcon;
-    toggle.setAttribute('aria-label',next?'일시정지':'재생');
-    last=performance.now();draw();
-    if(next)raf=requestAnimationFrame(frame);
-  }
-  function seek(value){t=value;last=performance.now();draw();if(t>=duration)setPlaying(false);}
-  tabs.forEach((b,i)=>b.onclick=()=>seek(list.find(f=>f.phase===i).start));
-  toggle.onclick=()=>setPlaying(!playing);
-  restart.onclick=()=>{seek(0);setPlaying(true);};
-  bar.oninput=()=>seek(Number(bar.value));
-  let tap;
-  stage.addEventListener('pointerup',e=>{
-    const bounds=stage.getBoundingClientRect(),x=(e.clientX-bounds.left)/bounds.width;
-    const side=x<.32?-1:x>.68?1:0;
-    if(side && tap?.side===side && e.timeStamp-tap.t<350){
-      seek(Math.max(0,Math.min(duration,t+side*10)));tap=null;
-    }else tap={side,t:e.timeStamp};
-  });
-  stage.onclick=e=>{
-    const b=stage.getBoundingClientRect();
-    const x=(e.clientX-b.left)/b.width;
-    if(x>=.32 && x<=.68)setPlaying(!playing);
-  };
-  const onHide=()=>{if(document.hidden)setPlaying(false);};
-  document.addEventListener('visibilitychange',onHide);
-  setPlaying(true);
-  return ()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',onHide);};
 }
