@@ -944,7 +944,7 @@
   .inst-btn{background:linear-gradient(135deg,#0284C7,#00B4D8);color:#fff;box-shadow:0 6px 14px rgba(2,132,199,.24)}
 
   /* =========================================================
-     암기 드릴 (OX · 빈칸)
+     암기 드릴 (OX · 핵심카드)
      ========================================================= */
   #scrDrill{padding:0;overflow:hidden;background:
     radial-gradient(130% 260px at 50% 102%, #E4F7FC 0%, rgba(228,247,252,0) 72%),
@@ -1026,8 +1026,12 @@
   .pk-tx b{font-size:16px;font-weight:900;letter-spacing:-.045em;color:#111827}
   .pk-tx span{font-size:11px;font-weight:700;color:#5E7482;letter-spacing:-.025em}
   .pk-tx i{font-style:normal;margin-top:3px;font-size:9.5px;font-weight:800;color:var(--c1);opacity:.85;letter-spacing:-.02em}
-  .pk-n{flex:0 0 auto;font-size:9.5px;font-weight:900;color:var(--c1);background:#fff;border:1px solid var(--bd);
-    border-radius:99px;padding:5px 0;text-align:center;white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+  .pk-progress{position:relative;flex:0 0 44px;height:44px;display:grid;place-items:center;border-radius:50%;
+    color:var(--c1);background:#fff;font-size:11px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+  .pk-progress svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--bd);stroke-width:4;transform:rotate(-90deg)}
+  .pk-progress .pk-fill{stroke:var(--c1)}
+  .pk-progress.full{font-size:9.5px}
+  @media(max-width:340px){.pk-c{gap:8px}}
   .pk-go{flex:0 0 auto;color:#B9C6CF;font-size:20px;font-weight:700;line-height:1;margin-left:-2px}
   .pk-tip{margin:4px 2px 0;font-size:10px;font-weight:700;color:#A2B2BD;text-align:center;letter-spacing:-.02em}
 
@@ -1322,7 +1326,7 @@
 
   /* =========================================================
      2026-12-07 · 다채로운 팔레트
-     스카이 메인 + 에메랄드(OX·합격) · 바이올렛(타로·운세) · 앰버(빈칸·포인트) · 코랄(오답·실전)
+     스카이 메인 + 에메랄드(OX·합격) · 바이올렛(타로·운세) · 앰버(핵심카드·포인트) · 코랄(오답·실전)
      ========================================================= */
   :root{
     --viol:#7C3AED; --viol-soft:#F5F0FF; --viol-line:#DDD2FE; --viol-ink:#5B21B6;
@@ -1927,7 +1931,7 @@
         </svg>
       </span>
       <span class="cx">
-        <b>핵심 숫자 빈칸</b>
+        <b>핵심카드</b>
         <span>청약철회·소멸시효 숫자만 콕</span>
       </span>
       <span class="go">›</span>
@@ -2066,7 +2070,7 @@
   </nav>
 </section>
 
-<!-- ============ 암기 드릴 (OX · 빈칸) ============ -->
+<!-- ============ 암기 드릴 (OX · 핵심카드) ============ -->
 <section class="screen" id="scrDrill">
   <div class="dr-top">
     <button class="dr-back" id="drBack" type="button" aria-label="뒤로">
@@ -2074,7 +2078,7 @@
     </button>
     <div class="dr-seg" id="drSeg">
       <button type="button" data-dm="ox" class="on">OX</button>
-      <button type="button" data-dm="blank">빈칸</button>
+      <button type="button" data-dm="blank">핵심카드</button>
     </div>
     <span class="dr-count" id="drCount"></span>
   </div>
@@ -3886,11 +3890,10 @@
     if(!Array.isArray(st.u)) st.u = [];
     return st;
   }
-  function dlTotalSets(mode, si){
+  function dlQuestionCount(mode, si){
     var bank = DLBANK[mode + si], counts = DLMETA && DLMETA[mode === "ox" ? "ox" : "bl"];
     // meta.json 로딩 전이나 오프라인에서도 현재 문제은행 기준으로 표시한다.
-    var n = (bank && bank.length) || (counts && counts[si]) || (mode === "ox" ? 1000 : [123,120,126,184][si]);
-    return Math.ceil(n / DLN);
+    return (bank && bank.length) || (counts && counts[si]) || (mode === "ox" ? 1000 : [123,120,126,184][si]);
   }
   function dlCompletedSets(st){
     // u는 출제 즉시 저장되는 중복 방지 목록이므로 완료 기록에 포함하지 않는다.
@@ -3900,7 +3903,7 @@
   }
   function dlRecordSet(){
     if(DL.review || DL.set.length !== DLN) return;
-    var st = dlSubjectState(DL.mode + DL.si), total = dlTotalSets(DL.mode, DL.si);
+    var st = dlSubjectState(DL.mode + DL.si), total = Math.ceil(dlQuestionCount(DL.mode, DL.si) / DLN);
     var done = dlCompletedSets(st);
     if(done >= total) return;
     st.completedSets = done + 1;
@@ -3969,17 +3972,28 @@
       var bd = $("drBody"); if(bd) bd.scrollTop = 0;
     });
   }
+  function dlProgress(mode, si){
+    var total = dlQuestionCount(mode, si);
+    var done = Math.min(total, dlCompletedSets(DLST[mode + si]) * DLN);
+    var pct = Math.round(done * 100 / total);
+    // 반지름 20, 선 두께 4인 원에서 둥근 양끝이 차지하는 길이까지 맞춘다.
+    var cap = 100 * 4 / (2 * Math.PI * 20);
+    var arc = pct === 100 ? '' : pct <= cap ? ' stroke-dasharray="' + pct + ' 100"' :
+      ' stroke-linecap="round" stroke-dashoffset="-' + cap/2 + '" stroke-dasharray="' + (pct - cap) + ' 100"';
+    return '<span class="pk-progress' + (pct === 100 ? ' full' : '') + '" role="img" aria-label="학습 진도 ' + pct + '%">'
+      + '<svg aria-hidden="true" viewBox="0 0 44 44"><circle cx="22" cy="22" r="20"/>'
+      + (pct ? '<circle class="pk-fill" cx="22" cy="22" r="20" pathLength="100"' + arc + '/>' : '')
+      + '</svg>' + pct + '%</span>';
+  }
   function dlPickHTML(){
     var h = '<div class="pk-head"><b>오늘은 <em>어느 과목</em>부터?</b>'
-      + '<span>' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심 숫자 빈칸") + ' · 고른 과목에서 20문제씩 풀어요</span></div>';
+      + '<span>' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심카드") + ' · 고른 과목에서 20문제씩 풀어요</span></div>';
     for(var i=0;i<DLSUBJ.length;i++){
       var x = DLSUBJ[i];
-      var total = dlTotalSets(DL.mode, i);
-      var done = Math.min(total, dlCompletedSets(DLST[DL.mode + i]));
       h += '<button type="button" class="pk-c" data-si="' + i + '" style="--c1:' + x.c1 + ';--c2:' + x.c2 + ';--bg:' + x.bg + ';--bd:' + x.bd + '">'
         + '<span class="pk-ic">' + x.ic + '</span>'
         + '<span class="pk-tx"><b>' + esc(x.n) + '</b><span>' + esc(x.d) + '</span><i>' + esc(x.note) + '</i></span>'
-        + '<span class="pk-n" style="width:' + (DL.mode === "ox" ? 7 : 6) + 'em">' + done + ' / ' + total + '세트</span><span class="pk-go">›</span></button>';
+        + dlProgress(DL.mode, i) + '<span class="pk-go">›</span></button>';
     }
     h += '<div class="pk-tip">20문제를 채점하면 틀린 이유와 함정 포인트까지 정리해 드려요</div>';
     return h;
@@ -3991,7 +4005,7 @@
   function dlSolveHTML(){
     var it = DL.set[DL.i], s = DLSUBJ[DL.si];
     var h = '<div class="dr-head"><span class="dr-tag" style="color:' + s.c1 + ';background:' + s.bg + '">'
-      + esc(s.n) + ' · ' + (DL.mode==="ox" ? "OX" : "숫자 빈칸") + '</span></div>';
+      + esc(s.n) + ' · ' + (DL.mode==="ox" ? "OX" : "핵심카드") + '</span></div>';
     h += '<div class="dr-q">' + (DL.mode==="ox" ? esc(it.q) : dlBlankMark(it, DL.pick===null ? null : it.o[DL.pick])) + '</div>';
     if(DL.mode==="ox"){
       h += '<div class="dr-opts">';
@@ -4034,7 +4048,7 @@
       + '<circle cx="52" cy="52" r="46" fill="none" stroke="url(#rsGrad)" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + (C*pct/100).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>'
       + '<b>' + pct + '</b></div>'
       + '<div class="rs-title">' + right + ' / ' + n + ' · ' + pct + '점</div>'
-      + '<div class="rs-sub">' + esc(s.n) + ' · ' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심 숫자 빈칸") + '</div>'
+      + '<div class="rs-sub">' + esc(s.n) + ' · ' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심카드") + '</div>'
       + '<span class="rs-pill">' + (pct>=90 ? "거의 다 외웠어요" : pct>=70 ? "합격권이에요" : pct>=50 ? "조금만 더!" : "오답부터 잡아요") + '</span></div>';
     var wrongs = [];
     for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] !== DL.set[i].a) wrongs.push(i); }
