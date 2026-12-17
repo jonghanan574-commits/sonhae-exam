@@ -155,7 +155,7 @@
     if(p<.24)g.mark();
   }
   function para(g,k,s,mid,max=5,fs=.038,col=P.ink,width=.76,x=.5,height=.285){
-    cell(g,wrap(s,fs>=.038?18:22,max),x,mid,fs,col,k,width,height);
+    cell(g,g.wide ? [s] : wrap(s,fs>=.038?18:22,max),x,mid,fs,col,k,width,height);
   }
   function keys(s){
     const found=s.match(/\d[\d,.]*(?:[~∼]\d+)?\s*(?:[천만억]*\s*원|%|개월|년|일|회|등급|명|점|층|세|시간|주|㎡|배|건)(?:\s*(?:미만|이상|초과|이하|이내))?/g)||[];

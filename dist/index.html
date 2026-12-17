@@ -696,34 +696,38 @@
     .vodCtl #vodSpeed{width:40px;font-family:Arial,sans-serif}
     .vodCap{padding-inline:9px;font-size:12px}
   }
-  /* 가로 영상은 판서에 화면 높이를 모두 쓰고 자막과 버튼을 옆에 둔다. */
+  /* 가로에서도 한 장의 판서를 사용한다. 제목과 닫기는 상단 모서리에 두고
+     판서 아래의 자막과 조작부는 기기의 안전 영역 안에 한 줄씩 배치한다. */
   @media (orientation:landscape) {
-    .vodPanel{max-width:none;display:grid;grid-template-columns:minmax(0,3fr) minmax(212px,2fr);
-      grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"board top" "board caption" "board controls";
-      padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      background:white}
-    .vodBoardWrap{grid-area:board;min-width:0}
-    .vodTop{grid-area:top;padding:8px 10px;gap:5px;min-width:0}
-    .vodTop .vt{flex:1}
-    .vodTop .vt b{font-size:clamp(13px,2vw,18px)}
-    .vodTop .vt span{font-size:clamp(11px,1.55vw,14px)}
-    .vodTop .vodX{width:36px;height:36px}
-    .vodCap{grid-area:caption;height:auto;min-height:0;max-height:none;padding:6px clamp(10px,2.3vw,28px);
-      border:0;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere;
-      font-size:clamp(14px,min(2.35vw,5vh),26px);text-wrap:balance}
-    .vodCtl{grid-area:controls;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
-      gap:8px 5px;padding:6px 10px 9px}
-    .vodTime{grid-area:1/4/2/6;text-align:right;font:700 clamp(10px,1.45vw,14px) Arial,sans-serif}
-    .vodProg{grid-area:1/1/2/4;height:16px}
-    .vodCtl .vcb{width:100%;min-width:0;height:clamp(34px,10vh,48px);padding:0;font-size:clamp(12px,1.75vw,16px)}
+    .vodPanel{max-width:none;padding:env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);background:#F4F7FD}
+    .vodBoardWrap{flex:1 1 0;width:100%}
+    .vodTop{position:absolute;z-index:3;pointer-events:none;top:env(safe-area-inset-top);
+      left:env(safe-area-inset-left);right:env(safe-area-inset-right);
+      gap:6px;padding:3px clamp(6px,1.4vw,20px);border:none;background:none}
+    .vodTop .vt{flex-direction:row;align-items:baseline;gap:6px;max-width:26%}
+    .vodTop .vt b{font-size:clamp(12px,1.7vw,17px);white-space:nowrap}
+    .vodTop .vt span{font-size:clamp(11px,1.3vw,15px)}
+    .vodTop .vodX{pointer-events:auto;width:clamp(32px,9vh,44px);height:clamp(32px,9vh,44px);
+      color:#16223C;background:rgba(255,255,255,.93);box-shadow:0 2px 8px #1B325516}
+    .vodTop .vodTalk{margin-left:0}
+    .vodCap{order:1;min-height:0;max-height:none;height:2.72em;line-height:1.28;
+      font-size:clamp(12px,min(2.1vw,4.2vh),22px);padding:0 2.4%;border:0}
+    .vodCtl{order:2;gap:clamp(5px,1.05vw,14px);border:0;padding:2px 2% 5px}
+    .vodCtl .vcb{height:clamp(32px,9.5vh,46px);min-width:clamp(36px,5.8vw,60px);
+      padding:0 7px;font-size:clamp(13px,1.8vw,17px)}
+    .vodCtl .vcb.play{width:clamp(44px,7vw,74px)}
+    .vodTime{white-space:nowrap;font-size:clamp(11px,1.55vw,15px);font-family:Arial,sans-serif}
   }
-  @media (orientation:landscape) and (max-width:700px) {
-    .vodTop .vnew{display:none}
-    .vodTop,.vodCtl{padding-inline:6px}
+  @media (orientation:landscape) and (max-width:660px) {
+    .vodTop .vnew,.vodTop .vt span{display:none}
+    .vodTop .vodTalk{margin-left:auto}
+    .vodTop .vodX{margin-left:auto}
+    .vodTop .vodTalk.on + .vodX{margin-left:0}
   }
   @media (orientation:landscape) and (max-height:320px) {
-    .vodTop,.vodCtl{padding-block:3px;row-gap:3px}
-    .vodCap{font-size:13px;line-height:1.35;padding:2px 8px}
+    .vodCtl{padding-block:1px 3px}
+    .vodTop{padding-block:1px}
   }
 
   /* =========================================================
@@ -6024,10 +6028,11 @@ function kick(g, t, txt, col) {
   if (a <= 0.004) return;
   var c = col || P.blue;
   var w = Math.min(0.46, Math.max(0.22, txt.length * 0.028 + 0.08));
-  g.card(X(g, 0.5 - w / 2), Y(g, 0.038), X(g, w), Y(g, 0.034), {
+  var h = g.wide ? .052 : .034;
+  g.card(X(g, 0.5 - w / 2), Y(g, .055-h/2), X(g, w), Y(g, h), {
     r: 12, fill: "#FFFFFF", stroke: c, sw: 1.2, shadow: "rgba(20,36,70,.06)", sb: 6, sy: 2, alpha: a
   });
-  g.text(txt, 0.5, 0.055, 0.0195, c, k, { middle:true, maxH:.027, align: "center", w: 800, maxW: w * 0.90 });
+  g.text(txt, 0.5, 0.055, g.wide ? .029 : .0195, c, k, { middle:true, maxH:h*.8, align: "center", w: 800, maxW: w * 0.90 });
 }
 function h1(g, t, txt, y, fs, col, ph, opt) {
   opt = opt || {};
@@ -6104,8 +6109,8 @@ function optCard(g, t, n, y, txt, state, why, ph) {
   g.text(txt, x + 0.105, y + h * (why ? .32 : .5), 0.031, P.ink, k, { middle:true, maxH:h*.35, maxW: 0.56, w: 800 });
   if (why) g.text(why, x + 0.105, y + h*.71, 0.0245, ok ? P.greenD : (no ? P.red : P.sub), k, { middle:true, maxH:h*.32, maxW: 0.58, w: 700 });
   /* 표시 */
-  if (ok) g.check(X(g, x + w - 0.055), Y(g, y + h / 2), X(g, 0.020), P.green, k);
-  else if (no) g.cross(X(g, x + w - 0.055), Y(g, y + h / 2), X(g, 0.018), P.red, k);
+  if (ok) g.check(X(g, x + w - 0.055), Y(g, y + h / 2), Math.min(g.W,g.H)*0.020, P.green, k);
+  else if (no) g.cross(X(g, x + w - 0.055), Y(g, y + h / 2), Math.min(g.W,g.H)*0.018, P.red, k);
 }
 function answerBar(g, t, y, txt, k, cue) {
   var gr = g.grad(X(g, 0.07), Y(g, y), X(g, 0.93), Y(g, y + 0.09),
@@ -6436,6 +6441,9 @@ function rubble(g, o) {
 }
 
 /* ================= 1회 1번 — 청구권대위 · 잔존물대위 ================= */
+function crashWidth(g) {
+  return g.wide ? Math.min(g.W, g.H * 1.16) : g.W;
+}
 function scene1() {
   return {
     key: "q1", sub: "청구권대위 · 잔존물대위", audio: "/vod-m7-01.mp3", segs: [
@@ -6476,12 +6484,12 @@ function scene1() {
       {
         s: 3, np: true, cap: "대위 = 보험금을 낸 뒤 청구권을 대신 받는 것", d: [function (g, t) {
           kick(g, t, "대위란?", P.blue);
-          h1(g, t, "보험금을 낸 뒤,", 0.135, 0.046, P.ink, "대위가 뭐냐");
-          h1(g, t, "청구권을 대신 받는다", 0.190, 0.046, P.blueD, "대위가 뭐냐", { ul: true, ulc: P.blue });
+          h1(g, t, "보험금을 낸 뒤,", g.wide ? .147 : .135, 0.046, P.ink, "대위가 뭐냐");
+          h1(g, t, "청구권을 대신 받는다", g.wide ? .211 : .190, 0.046, P.blueD, "대위가 뭐냐", { ul: true, ulc: P.blue });
           var k1 = g.k(t, "보험회사가 보험금을"), k2 = g.k(t, "보험금을 내주고"), k3 = g.k(t, "대신 받아가는");
           cardBox(g, k1, 0.13, 0.255, 0.48, 0.100, { fill: "#FFF1F3", stroke: "#FFC9D1" });
-          g.text("가해자", 0.37, 0.288, 0.030, P.redD, k1, { middle:true, align: "center", w: 900 });
-          g.text("손해를 물어야 할 상대", 0.37, 0.322, 0.020, "#A85663", k1, { middle:true, align: "center", w: 700 });
+          g.text("가해자", 0.37, g.wide ? .283 : .288, 0.030, P.redD, k1, { middle:true, align: "center", w: 900 });
+          g.text("손해를 물어야 할 상대", 0.37, g.wide ? .327 : .322, 0.020, "#A85663", k1, { middle:true, align: "center", w: 700 });
           g.arrow(X(g, 0.37), Y(g, 0.357), X(g, 0.37), Y(g, 0.384), { col: P.faint, lw: 2.6, k: k2, sfx: false });
           g.text("손해", 0.405, 0.378, 0.020, P.faint, k2, { w: 700 });
           cardBox(g, k2, 0.13, 0.390, 0.48, 0.086, { fill: "#F1F7FF", stroke: "#C7DCFA" });
@@ -6493,7 +6501,7 @@ function scene1() {
           var k4 = g.k(t, "청구할 권리를");
           g.arrow(X(g, 0.645), Y(g, 0.556), X(g, 0.645), Y(g, 0.318), { col: P.orange, lw: 3.2, k: k4, sfx: false });
           g.text("청구권", 0.76, 0.415, 0.024, P.orange, k4, { align: "center", w: 800 });
-          g.text("대위", 0.76, 0.452, 0.024, P.orange, k4, { align: "center", w: 800 });
+          g.text("대위", 0.76, g.wide ? .463 : .452, 0.024, P.orange, k4, { align: "center", w: 800 });
           note(g, t, "보험사가 가해자에게 청구할 권리를 대신 받아가는 것", 0.665, 0.027, P.ink2, "대신 받아가는");
         }]
       },
@@ -6502,8 +6510,8 @@ function scene1() {
         s: 4, cap: "내 권리를 보험사가 대신 행사", d: [function (g, t) {
           var k = g.k(t, "내 권리를");
           cardBox(g, k, 0.07, 0.706, 0.86, 0.115, { fill: "#FFFFFF", stroke: "#D9E5FA" });
-          g.text("내 권리를", 0.5, 0.7405, 0.028, P.sub, k, { middle:true, align: "center", w: 700 });
-          g.text("보험사가 대신 행사", 0.5, 0.7865, 0.034, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.blue });
+          g.text("내 권리를", 0.5, g.wide ? .734 : .7405, 0.028, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("보험사가 대신 행사", 0.5, g.wide ? .790 : .7865, 0.034, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.blue });
           g.cue(t, k.t0 + 0.15, "chime");
         }]
       },
@@ -6548,21 +6556,22 @@ function scene1() {
       {
         s: 8, np: true, cap: "실전 사례 — 신호 위반 차량과 내 차", d: [function (g, t) {
           kick(g, t, "실전 사례", P.red);
-          note(g, t, "이제 실제 사례로 확인해 봅니다", 0.098, 0.024, P.sub, "실제 사례");
           road(g, Y(g, 0.470));
-          if (t >= window.VOD_ALIGN.q1.chunks[9].s) return;
+          var intro = t < window.VOD_ALIGN.q1.chunks[9].s;
+          if (intro || !g.wide) note(g, t, "이제 실제 사례로 확인해 봅니다", g.wide ? .154 : .098, .024, P.sub, "실제 사례");
+          if (!intro) return;
           var k = g.k(t, "사례");
-          var W = g.W, gy = Y(g, 0.545);
-          car(g, { cx: W * 0.645, gy: gy, L: W * 0.40, dir: -1, spin: 0, top: "#7FB6FF", mid: "#2F6BFF", dark: "#123FA8", alpha: k.a });
+          var W = crashWidth(g), gy = Y(g, 0.545), offset = (g.W-W)/2;
+          car(g, { cx: offset + W * 0.645, gy: gy, L: W * 0.40, dir: -1, spin: 0, top: "#7FB6FF", mid: "#2F6BFF", dark: "#123FA8", alpha: k.a });
         }]
       },
       /* 9. 충돌 + 화재 */
       {
         s: 9, cap: "쾅! 들이받고 — 내 차에 불이 활활", d: [function (g, t) {
           var kStart = g.k(t, "가해 차량"), kC = g.k(t, "들이받"), kF = g.k(t, "불이 활활");
-          var W = g.W, gy = Y(g, 0.545);
+          var W = crashWidth(g), gy = Y(g, 0.545), offset = (g.W-W)/2;
           var L = W * 0.40, Hc = L * 0.34;
-          var cxMy = W * 0.645, cxAway = W * 0.235;
+          var cxMy = offset + W * 0.645, cxAway = offset + W * 0.235;
           var tC = kC.t0+.24, t0 = kStart.t0;
           var appr = t <= tC ? ei(cl01((t - t0) / Math.max(0.9, tC - t0))) : 1;
           var since = t - tC;
@@ -6587,8 +6596,8 @@ function scene1() {
             sparks(g, { cx: cxMy - L * 0.5, cy: gy - Hc * 0.55, r: W * (0.080 + 0.07 * (1 - amt)), amt: amt, t: t });
             if (since > 0 && since < 0.9) {
               var ba = Math.max(0, 1 - since / 0.9);
-              g.text("쾅!", 0.445, 0.408 - (1 - ba) * 0.010, 0.078, "#E5252A", { a: ba, p: 1 }, { align: "center", w: 900, sh: "rgba(255,255,255,.95)" });
-              g.text("!", 0.535, 0.395, 0.060, "#FFB43D", { a: ba, p: 1 }, { align: "center", w: 900 });
+              g.text("쾅!", (offset + W * .445)/g.W, 0.408 - (1 - ba) * 0.010, 0.078, "#E5252A", { a: ba, p: 1 }, { align: "center", w: 900, sh: "rgba(255,255,255,.95)" });
+              g.text("!", (offset + W * .535)/g.W, 0.395, 0.060, "#FFB43D", { a: ba, p: 1 }, { align: "center", w: 900 });
             }
             if (since < 0.18) g.glow(cxMy - L * 0.5, gy - Hc * 0.55, W * 0.16, [[0, "rgba(255,255,240," + (0.75 * (1 - since / 0.18)) + ")"], [0.5, "rgba(255,220,140," + (0.35 * (1 - since / 0.18)) + ")"], [1, "rgba(255,200,120,0)"]], { add: true });
           }
@@ -6600,8 +6609,8 @@ function scene1() {
             smoke(g, { cx: fcx + W * 0.02, baseY: gy - Hc * 0.55, w: W * 0.16, t: t, amt: fAmt * 0.9, h: W * 0.06 });
           }
           /* 라벨 */
-          labelChip(g, t, 0.105, 0.548, 0.17, 0.034, "가해 차량", P.redD, kStart, 0.021);
-          labelChip(g, t, 0.575, 0.548, 0.14, 0.034, "내 차", P.blueD, kStart, 0.021);
+          labelChip(g, t, (offset+W*.105)/g.W, .548, .17*W/g.W, g.wide ? .054 : .034, "가해 차량", P.redD, kStart, g.wide ? .028 : .021);
+          labelChip(g, t, (offset+W*.575)/g.W, .548, .14*W/g.W, g.wide ? .054 : .034, "내 차", P.blueD, kStart, g.wide ? .028 : .021);
           g.cue(t, tC-.34, "brake");
           g.cue(t, tC, "crash");
           g.cue(t, kF.t0+.14, "fire");
@@ -6641,7 +6650,7 @@ function scene1() {
           g.line(X(g, 0.12), Y(g, y), X(g, 0.88), Y(g, y), { col: "#D8E2F5", lw: 3, sfx: false, alpha: k3.a });
           var steps = [["사고", 0.12], ["보험금 지급", 0.38], ["청구권 이전", 0.64]];
           for (var i = 0; i < 3; i++) {
-            g.ellipse(X(g, steps[i][1] + 0.04), Y(g, y), X(g, 0.019), X(g, 0.019), { fill: i === 1 ? P.blue : "#fff", stroke: P.blue, sw: 2, alpha: k3.a });
+            g.ellipse(X(g, steps[i][1] + 0.04), Y(g, y), Math.min(g.W,g.H)*.019, Math.min(g.W,g.H)*.019, { fill: i === 1 ? P.blue : "#fff", stroke: P.blue, sw: 2, alpha: k3.a });
             g.text(steps[i][0], steps[i][1] + 0.04, y + 0.052, 0.021, i === 1 ? P.blueD : P.sub, k3, { align: "center", w: 800 });
           }
           g.cue(t, k3.t0 + 0.6, "chime");
@@ -6662,7 +6671,7 @@ function scene1() {
           kick(g, t, "잔존물", P.purple);
           h1(g, t, "불탄 차에 남은 부품", 0.148, 0.048, P.ink, "불탄 차");
           var k = g.k(t, "불탄 차");
-          var L = g.W * 0.44, gy = Y(g, 0.545), cx = X(g, 0.50);
+          var L = crashWidth(g) * 0.44, gy = Y(g, 0.545), cx = X(g, 0.50);
           car(g, { cx: cx, gy: gy, L: L, dir: 1, top: "#8E8B85", mid: "#5E5A55", dark: "#33302C", glass0: "#6E6B66", glass1: "#37342F", alpha: k.a, damage: 1 });
           smoke(g, { cx: cx, baseY: gy - L * 0.20, w: L * 0.5, t: t, amt: 0.35 * k.a, h: L * 0.12 });
           var k2 = g.k(t, "멀쩡한 부품");
@@ -6693,12 +6702,12 @@ function scene1() {
           var k1 = g.k(t, "일부만 줬는데");
           cardBox(g, k1, 0.07, 0.255, 0.40, 0.230, { fill: "#FFF1F3", stroke: "#FFC9D1", sw: 1.6 });
           g.text("일부 지급", 0.27, 0.310, 0.024, "#B34D5B", k1, { align: "center", w: 800 });
-          g.cross(X(g, 0.27), Y(g, 0.380), X(g, 0.045), P.red, k1);
+          g.cross(X(g, 0.27), Y(g, 0.380), Math.min(g.W,g.H)*0.045, P.red, k1);
           g.text("보험사만 이득", 0.27, 0.455, 0.030, P.redD, k1, { align: "center", w: 900, maxW: 0.34 });
           var k2 = g.k(t, "그래서");
           cardBox(g, k2, 0.53, 0.255, 0.40, 0.230, { fill: "#F0FBF6", stroke: "#9FE3C4", sw: 1.6 });
           g.text("전부 지급", 0.73, 0.310, 0.024, P.greenD, k2, { align: "center", w: 800 });
-          g.check(X(g, 0.73), Y(g, 0.380), X(g, 0.045), P.green, k2);
+          g.check(X(g, 0.73), Y(g, 0.380), Math.min(g.W,g.H)*0.045, P.green, k2);
           g.text("그래서 '전부'", 0.73, 0.455, 0.030, P.greenD, k2, { align: "center", w: 900, maxW: 0.34 });
           g.arrow(X(g, 0.485), Y(g, 0.370), X(g, 0.515), Y(g, 0.370), { col: P.faint, lw: 2.4, k: k2, sfx: false });
           cardBox(g, k2, 0.07, 0.545, 0.86, 0.150, { fill: "#FFFFFF", stroke: "#D9E5FA" });
@@ -6748,8 +6757,8 @@ function scene1() {
           g.text("생명보험", 0.245, 0.4075, 0.030, P.ink, k2, { middle:true, align: "center", w: 800 });
           cardBox(g, k2, 0.53, 0.360, 0.40, 0.095, { fill: "#FFFFFF", stroke: "#E6EDF9" });
           g.text("상해보험", 0.705, 0.4075, 0.030, P.ink, k2, { middle:true, align: "center", w: 800 });
-          g.cross(X(g, 0.432), Y(g, 0.408), X(g, 0.019), P.red, k2);
-          g.cross(X(g, 0.892), Y(g, 0.408), X(g, 0.019), P.red, k2);
+          g.cross(X(g, 0.432), Y(g, 0.408), Math.min(g.W,g.H)*0.019, P.red, k2);
+          g.cross(X(g, 0.892), Y(g, 0.408), Math.min(g.W,g.H)*0.019, P.red, k2);
           note(g, t, "원칙적으로 대위가 적용되지 않습니다", 0.505, 0.028, P.ink2, "원칙적으로");
         }]
       },
@@ -6781,8 +6790,8 @@ function scene1() {
             var y = 0.255 + i * 0.165;
             cardBox(g, k, 0.07, y, 0.86, 0.135, { fill: "#FFFFFF", stroke: "#E2EAF7" });
             g.rectPx(X(g, 0.07), Y(g, y), 6, Y(g, 0.135), { fill: rows[i][2], alpha: k.a });
-            g.text(rows[i][0], 0.5, y + 0.046, 0.036, rows[i][2], k, { middle:true, align: "center", w: 900 });
-            g.text(rows[i][1], 0.5, y + 0.089, 0.022, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.60 });
+            g.text(rows[i][0], 0.5, y + (g.wide ? .040 : .046), 0.036, rows[i][2], k, { middle:true, align: "center", w: 900 });
+            g.text(rows[i][1], 0.5, y + (g.wide ? .095 : .089), 0.022, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.60 });
             if (i === 2) g.cue(t, k.t0 + 0.15, "chime");
           }
           var kk = g.k(t, "이 유형은");
@@ -6809,6 +6818,10 @@ function hbar(g, t, x, y, w, h, frac, col, k, label, val) {
 }
 
 /* ================= 1회 2번 — 보험가액 · 가입금액 · 손해액 ================= */
+function shopSize(g, width) {
+  var unit = g.wide ? Math.min(g.W, g.H*.85) : g.W;
+  return { x: g.W*(.075+width/2)-unit*width/2, w: unit*width, unit: unit };
+}
 function scene2() {
   return {
     key: "q2", sub: "보험가액 · 가입금액 · 손해액", audio: "/vod-m7-02.mp3", segs: [
@@ -6816,16 +6829,16 @@ function scene2() {
       {
         s: 0, cap: "1회 2번 — 보험가액 · 가입금액 · 손해액", d: [function (g, t) {
           kick(g, t, "1회 2번 · 손해보험", P.green);
-          h1(g, t, "세 단어,", 0.160, 0.068, P.ink, "보험가액", { maxW: 0.86 });
-          h1(g, t, "이렇게 다릅니다", 0.230, 0.066, P.greenD, "보험가액", { maxW: 0.86 });
+          h1(g, t, "세 단어,", g.wide ? .163 : .160, 0.068, P.ink, "보험가액", { maxW: 0.86 });
+          h1(g, t, "이렇게 다릅니다", g.wide ? .252 : .230, 0.066, P.greenD, "보험가액", { maxW: 0.86 });
           var items = [["보험가액", "사고 시점의 시가", P.blue, "보험가액"], ["가입금액", "계약서의 최고 한도", P.green, "가입금액"], ["손해액", "실제로 입은 손해", P.orange, "손해액"]];
           for (var i = 0; i < 3; i++) {
             var kk = g.k(t, items[i][3]);
             var y = 0.330 + i * 0.125;
             cardBox(g, kk, 0.07, y, 0.86, 0.100, { fill: "#FFFFFF", stroke: "#E6EDF9" });
             g.rectPx(X(g, 0.07), Y(g, y), 6, Y(g, 0.100), { fill: items[i][2], alpha: kk.a });
-            g.text(items[i][0], 0.5, y + 0.032, 0.032, items[i][2], kk, { middle:true, align: "center", w: 900 });
-            g.text(items[i][1], 0.5, y + 0.068, 0.023, P.sub, kk, { middle:true, align: "center", w: 700 });
+            g.text(items[i][0], 0.5, y + (g.wide ? .027 : .032), 0.032, items[i][2], kk, { middle:true, align: "center", w: 900 });
+            g.text(items[i][1], 0.5, y + (g.wide ? .073 : .068), 0.023, P.sub, kk, { middle:true, align: "center", w: 700 });
           }
         }]
       },
@@ -6882,7 +6895,8 @@ function scene2() {
           kick(g, t, "실전 예시", P.amber);
           h1(g, t, "시가 1억 원짜리 건물", 0.140, 0.040, P.ink, "시가 1억");
           var k = g.k(t, "이게 보험가액");
-          building(g, { x: X(g, 0.075), gy: Y(g, 0.620), w: X(g, 0.335), h: X(g, 0.335) * 1.45, alpha: k.a });
+          var shop = shopSize(g, .335);
+          building(g, { x: shop.x, gy: Y(g, 0.620), w: shop.w, h: shop.w * 1.45, alpha: k.a });
           g.text("시가 1억 원", 0.52, 0.300, 0.034, P.ink, k, { w: 900 });
           g.text("= 보험가액", 0.52, 0.360, 0.034, P.blueD, k, { w: 900, ul: true, ulc: P.blue });
           g.text("건물이 실제로 팔리는 가격", 0.52, 0.405, 0.022, P.sub, k, { w: 700, maxW: 0.42 });
@@ -6904,7 +6918,7 @@ function scene2() {
         s: 8, cap: "함정 ① 계약할 때 가격으로 계산 = 오답", d: [function (g, t) {
           var k = g.k(t, "계약할 때 가격으로 계산");
           cardBox(g, k, 0.07, 0.680, 0.86, 0.100, { fill: "#FFF1F3", stroke: "#FFC9D1", sw: 1.6 });
-          g.cross(X(g, 0.125), Y(g, 0.730), X(g, 0.022), P.red, k);
+          g.cross(X(g, 0.125), Y(g, 0.730), Math.min(g.W,g.H)*0.022, P.red, k);
           g.text("계약할 때 가격으로 계산하면 → 오답", 0.172, 0.73, 0.027, P.redD, k, { middle:true, w: 900, maxW: 0.72 });
           g.text("기준은 언제나 사고 시점", 0.5, 0.845, 0.030, P.ink2, k, { align: "center", w: 800 });
           g.text("보험가액 = 사고 때 시가", 0.5, 0.898, 0.030, P.blueD, k, { align: "center", w: 900 });
@@ -6916,7 +6930,8 @@ function scene2() {
           kick(g, t, "계산 문제", P.red);
           var k = g.k(t, "8천만 원으로 계약");
           h1(g, t, "가입금액 8,000만 원", 0.145, 0.040, P.ink, "편의점 건물");
-          building(g, { x: X(g, 0.075), gy: Y(g, 0.535), w: X(g, 0.27), h: X(g, 0.27) * 1.42, alpha: k.a });
+          var shop = shopSize(g, .27);
+          building(g, { x: shop.x, gy: Y(g, 0.535), w: shop.w, h: shop.w * 1.42, alpha: k.a });
           g.text("편의점 건물", 0.46, 0.300, 0.026, P.sub, k, { w: 800 });
           g.text("가입금액 8,000만", 0.46, 0.365, 0.032, P.greenD, k, { w: 900 });
           g.text("= 보험금 최고 한도", 0.46, 0.408, 0.022, P.faint, k, { w: 700 });
@@ -6927,17 +6942,18 @@ function scene2() {
         s: 10, cap: "전소 · 손해 1억 → 다 받을까? 아니죠", d: [function (g, t) {
           var k2 = g.k(t, "전부 타서");
           var p = cl01((t - k2.t0) / 1.5);
-          building(g, { x: X(g, 0.075), gy: Y(g, 0.535), w: X(g, 0.27), h: X(g, 0.27) * 1.42, alpha: 1, burn: cl01(p * 1.3), tilt: -0.05 * p, sink: p * X(g, 0.02), crack: cl01(p * 1.6), t: t });
-          debris(g, { x: X(g, 0.075), gy: Y(g, 0.535), w: X(g, 0.27), h: X(g, 0.27) * 1.42, p: p, t: t });
-          fire(g, { cx: X(g, 0.175), baseY: Y(g, 0.470), w: X(g, 0.15), h: X(g, 0.17), t: t, amt: cl01(p * 1.5) });
-          fire(g, { cx: X(g, 0.265), baseY: Y(g, 0.430), w: X(g, 0.10), h: X(g, 0.13), t: t * 1.1 + 2, amt: cl01(p * 1.5) });
-          smoke(g, { cx: X(g, 0.21), baseY: Y(g, 0.400), w: X(g, 0.20), h: X(g, 0.10), t: t, amt: cl01(p * 1.4) });
+          var shop = shopSize(g, .27);
+          building(g, { x: shop.x, gy: Y(g, 0.535), w: shop.w, h: shop.w * 1.42, alpha: 1, burn: cl01(p * 1.3), tilt: -0.05 * p, sink: p * shop.unit * .02, crack: cl01(p * 1.6), t: t });
+          debris(g, { x: shop.x, gy: Y(g, 0.535), w: shop.w, h: shop.w * 1.42, p: p, t: t });
+          fire(g, { cx: shop.x + shop.unit*.1, baseY: Y(g, 0.470), w: shop.unit*.15, h: shop.unit*.17, t: t, amt: cl01(p * 1.5) });
+          fire(g, { cx: shop.x + shop.unit*.19, baseY: Y(g, 0.430), w: shop.unit*.1, h: shop.unit*.13, t: t * 1.1 + 2, amt: cl01(p * 1.5) });
+          smoke(g, { cx: shop.x + shop.w/2, baseY: Y(g, 0.400), w: shop.unit*.2, h: shop.unit*.1, t: t, amt: cl01(p * 1.4) });
           g.cue(t, k2.t0 + 0.05, "fire");
           g.text("전소", 0.46, 0.450, 0.024, P.red, k2, { w: 900 });
           var k3 = g.k(t, "손해가 1억");
           g.text("손해 1억 원", 0.46, 0.510, 0.036, P.redD, k3, { w: 900 });
           var k4 = g.k(t, "다 받을 수 있을까요");
-          g.text("1억 다 받을까요?", 0.5, 0.610, 0.034, P.ink, k4, { align: "center", w: 900 });
+          g.text("1억 다 받을까요?", 0.5, g.wide ? .598 : .610, 0.034, P.ink, k4, { align: "center", w: 900 });
           var k5 = g.k(t, "아니죠");
           g.text("아니죠!", 0.5, 0.668, 0.044, P.red, k5, { align: "center", w: 900 });
         }]
@@ -6981,8 +6997,8 @@ function scene2() {
         s: 14, cap: "보험 = 이득이 아니라 원상회복", d: [function (g, t) {
           var k = g.k(t, "원래대로 돌려놓는");
           cardBox(g, k, 0.07, 0.740, 0.86, 0.115, { grad: g.grad(X(g, 0.07), Y(g, 0.740), X(g, 0.93), Y(g, 0.855), [[0, "#0E7C57"], [1, "#12B981"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("보험 = 원상회복", 0.5, 0.7765, 0.036, "#fff", k, { middle:true, align: "center", w: 900 });
-          g.text("이득을 주는 제도가 아닙니다", 0.5, 0.8185, 0.023, "rgba(255,255,255,.85)", k, { middle:true, align: "center", w: 700 });
+          g.text("보험 = 원상회복", 0.5, g.wide ? .771 : .7765, 0.036, "#fff", k, { middle:true, align: "center", w: 900 });
+          g.text("이득을 주는 제도가 아닙니다", 0.5, g.wide ? .824 : .8185, 0.023, "rgba(255,255,255,.85)", k, { middle:true, align: "center", w: 700 });
           g.cue(t, k.t0 + 0.2, "chime");
         }]
       },
@@ -7078,7 +7094,7 @@ function scene3() {
         s: 2, np: true, cap: "연금저축 = 목돈을 넣고 연금으로 나눠 받기", d: [function (g, t) {
           kick(g, t, "개념", P.purple);
           h1(g, t, "목돈을 넣고,", 0.140, 0.048, P.ink, "연금저축이 뭐냐");
-          h1(g, t, "연금으로 나눠 받기", 0.195, 0.048, "#5B3BE0", "연금으로 나눠");
+          h1(g, t, "연금으로 나눠 받기", g.wide ? .209 : .195, 0.048, "#5B3BE0", "연금으로 나눠");
           var k = g.k(t, "연금으로 나눠");
           var xs = [0.085, 0.40, 0.715], i;
           var labs = [["목돈", "납입"], ["운용", "노후 준비"], ["연금", "나눠 받기"]];
@@ -7088,7 +7104,7 @@ function scene3() {
             cardBox(g, kk, xs[i], 0.265, 0.20, 0.165, { fill: "#FFFFFF", stroke: "#E4E9F6" });
             g.disc(i+1, X(g,xs[i]+.10), Y(g,.315), Math.min(.030*g.W,.037*g.H), cols[i], "#fff", kk);
             g.text(labs[i][0], xs[i] + 0.10, 0.385, 0.028, P.ink, kk, { align: "center", w: 900 });
-            g.text(labs[i][1], xs[i] + 0.10, 0.415, 0.018, P.sub, kk, { align: "center", w: 700 });
+            g.text(labs[i][1], xs[i] + 0.10, g.wide ? .423 : .415, 0.018, P.sub, kk, { align: "center", w: 700 });
             if (i < 2) arrowRight(g, X(g, xs[i] + 0.215), Y(g, 0.335), X(g, xs[i + 1] - 0.015), Y(g, 0.335), P.faint, kk);
           }
         }]
@@ -7217,7 +7233,7 @@ function scene3() {
         s: 11, np: true, cap: "함정 — 요건 못 채우고 중도해지하면?", d: [function (g, t) {
           kick(g, t, "함정", P.red);
           h1(g, t, "요건 못 채우고", 0.150, 0.048, P.ink, "중도에 해지하면");
-          h1(g, t, "해지하면?", 0.210, 0.048, P.ink, null, { fb: .4 });
+          h1(g, t, "해지하면?", g.wide ? .222 : .210, 0.048, P.ink, null, { fb: .4 });
           g.cue(t, g.k(t, "중도에 해지하면").t0 + 0.4, "hit");
         }]
       },
@@ -7345,6 +7361,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   /* ============ 캔버스 보드 (px 좌표) ============ */
   function Board(ctx, W, H) {
     var o = {
+      wide: matchMedia("(orientation: landscape)").matches,
       ctx: ctx, W: W, H: H, _s: 1, _k: 0, _mk: 0, _cues: [],
       _lookup: null, _t0: 0, _t1: 1,
       scale: clamp(H / (W * 1.06), 1.10, 1.34)
@@ -7545,6 +7562,39 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       ctx.restore();
     };
 
+    // 가로 판서는 실제 남은 폭에 맞춰 문단을 다시 나눈다. 화면 회전 시 새 판서와 함께 초기화된다.
+    var lineCache = new Map();
+    function wideLines(str, size, width, weight) {
+      var key = [size, width, weight, str].join("|");
+      if (lineCache.has(key)) return lineCache.get(key);
+      ctx.font = weight + " " + size.toFixed(2) + "px " + FONT;
+      var words = str.trim().replace(/(\d[조억천백만]*) 원/g, "$1\u00a0원").split(/ +/);
+      function splitAt(limit) {
+        var lines = [], line = "";
+        for (var i=0; i<words.length; i++) {
+          var next = (line ? line+" " : "") + words[i];
+          if (line && ctx.measureText(next).width > limit) {
+            lines.push(line);
+            line = words[i];
+          } else line = next;
+        }
+        lines.push(line);
+        return lines;
+      }
+      var lines = splitAt(width);
+      // 행 수는 그대로 두고 마지막 줄에 한두 단어만 남지 않게 줄 폭을 맞춘다.
+      if (lines.length>1) {
+        var min = ctx.measureText(str).width / lines.length, max = width;
+        for (var j=0; j<5 && max-min>2; j++) {
+          var mid = (min+max)/2, candidate = splitAt(mid);
+          if (candidate.length>lines.length) min = mid;
+          else { max = mid; lines = candidate; }
+        }
+      }
+      lineCache.set(key, lines);
+      return lines;
+    }
+
     /* 글씨: 떨림 없이 한 번에 페이드인 + 살짝 떠오름 */
     o.text = function (str, fx, fy, fs, col, k, opt) {
       opt = opt || {};
@@ -7554,14 +7604,18 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       // 글꼴의 기준선 대신 실제 잉크 영역을 잰다. 한 문단은 같은 크기로 맞춘다.
       var rows=Array.isArray(str)?str:[str];
       if(!rows.length)return 0;
-      var unit=Math.min(W*o.scale,H*(W>H*.86 ? .94 : .775));
+      var unit=o.wide ? H*(fs>=.046 ? 1.02 : 1.22) : Math.min(W*o.scale,H*(W>H*.86 ? .94 : .775));
       var size=fs*unit, maxW=(opt.maxW==null ? .92 : opt.maxW)*W, maxH=(opt.maxH||1)*H;
       var metrics=[], step, full, height, i;
       ctx.save();
       ctx.textBaseline="alphabetic"; ctx.textAlign="left";
+      if(o.wide && Array.isArray(str)){
+        size=Math.max(Math.min(14,H*.066),fs*H*1.62);
+        rows=wideLines(rows.join(" "),size,maxW,opt.w||800);
+      }
       for(var pass=0;pass<5;pass++){
         ctx.font=(opt.w||800)+" "+size.toFixed(2)+"px "+FONT;
-        step=size*1.42;
+        step=size*(o.wide ? 1.30 : 1.42);
         full=0;
         for(i=0;i<rows.length;i++){
           var m=ctx.measureText(rows[i]);
@@ -7862,7 +7916,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function resize() {
     var wrap = $("vodBoardWrap"); if (!st.open || !wrap) return;
     var w=wrap.clientWidth, h=wrap.clientHeight, ratio=Math.min(2.5,window.devicePixelRatio||1);
-    if(!w || !h || (board && BW===w && BH===h && dpr===ratio))return;
+    if(!w || !h || (board && BW===w && BH===h && dpr===ratio && board.wide===matchMedia("(orientation: landscape)").matches))return;
     clearTaps();
     dpr=ratio;
     BW = w; BH = h;
@@ -8058,9 +8112,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
 
   // 터치와 마우스는 click 한 경로로만 받는다. 두 번째 터치가 별도 클릭으로 중복 처리되지 않는다.
-  var lastTap=null, down=null, feedbackTimer=0, centerTimer=0;
+  var lastTap=null, down=null, feedbackTimer=0;
   function clearTaps(){
-    clearTimeout(centerTimer);
     lastTap=null; down=null;
   }
   function feedback(side,message){
@@ -8099,12 +8152,10 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       down=null;
       if(!st.open || st.mode==="pending" || e.button!==0 || (press && press.moved))return;
       var rect=wrap.getBoundingClientRect(), f=(x-rect.left)/rect.width;
-      var landscape=cap.getBoundingClientRect().left>=rect.right-1;
-      if(e.currentTarget===cap && !landscape)return;
-      // 가로에서는 자막까지 화면 오른쪽으로 사용해 양쪽 터치 범위를 확보한다.
-      var leftEnd=landscape ? .43 : 1/3;
-      if(f>=leftEnd && f<=2/3){tapPlay();return;}
-      var side=f<leftEnd?-1:1;
+      // 회전 후에도 화면 너비의 가운데 1/3은 즉시 재생·정지, 양끝은 두 번 터치한다.
+      if(e.currentTarget===cap && !matchMedia("(orientation: landscape)").matches)return;
+      if(f>=1/3 && f<=2/3){tapPlay();return;}
+      var side=f<1/3?-1:1;
       if(lastTap && lastTap.side===side && now-lastTap.time<=350 &&
          Math.hypot(x-lastTap.x,y-lastTap.y)<=56){
         jump(side*10);
@@ -8112,8 +8163,6 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       }
       clearTaps();
       lastTap={time:now,x:x,y:y,side:side};
-      // 가로에서 기기 정중앙은 판서의 오른쪽에도 걸친다. 두 번이면 이동을 우선한다.
-      if(landscape && Math.abs(x-innerWidth/2)<innerWidth*.065)centerTimer=setTimeout(tapPlay,355);
     }
     [wrap,cap].forEach(function(el){
       el.addEventListener("pointerdown",function(e){
@@ -8122,7 +8171,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       });
       el.addEventListener("pointermove",function(e){
         if(down && Math.hypot(e.clientX-down.x,e.clientY-down.y)>14){
-          down.moved=true; lastTap=null; clearTimeout(centerTimer);
+          down.moved=true; lastTap=null;
         }
       });
       el.addEventListener("pointercancel",clearTaps);

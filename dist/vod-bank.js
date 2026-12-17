@@ -8,7 +8,7 @@
   const blue=P.blueD, green=P.greenD, red=P.redD, white="#FFF";
   const clean=s=>s.replace(/\s+/g," ").trim();
   function copy(g,k,s,y,limit,width,rows,fs,height){
-    cell(g,wrap(s,limit,rows),.5,y,fs,P.ink,k,width,height);
+    cell(g,g.wide ? [s] : wrap(s,limit,rows),.5,y,fs,P.ink,k,width,height);
   }
   function title(g,t,k,name,topic,pg){
     const c=[P.blue,P.purple,P.greenD,P.orange,P.blue][pg];
@@ -141,7 +141,7 @@
           }else if(j===2){
             cardBox(g,k,.06,.217,.88,.23,{fill:wrong?"#FFF0F2":"#E5FBF4",stroke:wrong?"#FFC1CD":"#ACE7D4"});
             g.disc(answer+1,.155*W,.333*H,.055*unit,sign,white,k);
-            cell(g,wrap(selected,20,5),.55,.332,.031,sign,k,.645,.19);
+            cell(g,g.wide ? [selected] : wrap(selected,20,5),.55,.332,.031,sign,k,.645,.19);
             cardBox(g,show,.06,.475,.88,.459,{stroke:"#CFDFF5"});
             text(g,wrong?"이 표현은 왜 틀릴까요?":"판단 기준",.5,.55,.032,blue,show,.77);
             copy(g,show,basis,flags.length ? .679 : .732,26,.79,flags.length?5:7,.027,flags.length ? .185 : .294);
