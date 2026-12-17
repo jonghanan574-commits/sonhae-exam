@@ -1,3 +1,4 @@
+import { createBattle } from './part-battle.js';
 import { createMap } from './part-map.js';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
 const symbols = '①②③④';
@@ -133,18 +134,20 @@ export function createParts(el,subjects,read,save,go,back,home) {
   css.textContent = style;
   document.head.append(css);
   const cache = [];
+  const battle = createBattle(el);
   const renderMap = createMap(el,subjects,read,go);
   let state, sets, record, questions, stopMovie, loadID=0;
   function stop(){
+    battle.stop();
     renderMap.disconnect();
     loadID++;
     if(stopMovie) stopMovie();
     stopMovie=null;
   }
-  function header(name,sub,onSets=false){
+  function header(name,sub,onSets=false,extra=''){
     return `<div class="pe-top"><div class="pe-head">
       ${button('back','‹','','aria-label="뒤로"')}<div><b>${name}</b><small>${sub}</small></div>
-      ${onSets?button('home','홈'):button('sets','세트 지도')}</div></div>`;
+      ${onSets?button('home','홈'):button('sets','세트 지도')}</div>${extra}</div>`;
   }
   const move = (view,i=0,set=state.set) => go({s:state.s,view,set,i});
   function render(page) {
@@ -180,6 +183,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
     const label=subject.nm+' · '+(set+1)+'세트';
     if(view==='result' && full) {
       el.innerHTML=header(label,'채점 결과')+
+        `<div class="mb-result">${battle.html(s,set,questions,answers)}</div>`+
         `<div class="pe-wrap"><div class="pe-card pe-result">
         <div class="pe-donut" style="--score:${record.score}%"><b>${record.score}점</b></div>
         <div><span class="pe-accent">${set+1}세트 완료</span><h2>20문제 중 ${record.score/5}개 정답</h2><small>번호를 눌러 해설과 영상을 다시 보세요.</small></div></div>
@@ -198,10 +202,11 @@ export function createParts(el,subjects,read,save,go,back,home) {
     }
     question();
   }
-  function question(){
+  function question(fresh=false){
     const {s,set,i}=state, q=questions[i], chosen=record.answers[i], answered=correctIndex(chosen);
     const right=chosen===q.a,count=record.answers.filter(correctIndex).length;
-    el.innerHTML=header(subjects[s].nm+' · '+(set+1)+'세트',`${i+1}번 / 20문제`)+
+    const arena=battle.html(s,set,questions,record.answers,fresh?(right?'hit':'guard'):'');
+    el.innerHTML=header(subjects[s].nm+' · '+(set+1)+'세트',`${i+1}번 / 20문제`,false,arena)+
       `<div class="pe-wrap"><div class="pe-card">
       <div class="pe-line"><span class="pe-chip">${subjects[s].tag}</span><small>${count} / 20 풀이</small></div>
       ${meter(count,20)}<div class="pe-question">${esc(q.q)}</div>
@@ -230,6 +235,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
       case 'home':stop();home();break;
       case 'sets':go({s,view:'sets'});break;
       case 'set':{
+        battle.start();
         const id=Number(b.dataset.set), r=read(s)[id];
         const first=r?r.answers.findIndex(a=>!correctIndex(a)):0;
         move(first<0?'result':'solve',Math.max(0,first),id);
@@ -243,8 +249,8 @@ export function createParts(el,subjects,read,save,go,back,home) {
           record.score=questions.filter((q,n)=>q.a===record.answers[n]).length*5;
         }
         save(s,set,record);
-        question();
-        el.querySelector('.pe-analysis').scrollIntoView({block:'start',behavior:'smooth'});
+        question(true);
+        battle.feedback(s,set,record.answers[i]===questions[i].a,record.answers,questions);
         break;
       }
       case 'result':move('result');break;

@@ -1,3 +1,4 @@
+import { islandBeast } from './part-battle.js';
 // 파트별 공략 지도. 세트 인덱스와 기존 답안은 읽기만 한다.
 const routes = ['바람개비 섬','산호빛 해안','소나무 만','유리빛 항구','등대 언덕',
   '귤나무 섬','구름다리 만','노을진 항구','별빛 해안','황금 등대'];
@@ -57,33 +58,6 @@ function art(s,page){
       <path d="M-33 2C-45 1-42-11-29-11C-28-21-23-23-14-22C-7-43 20-37 21-16C41-20 47 1 32 2Z"/>
       <path d="M-37-4Q-16 0 0-3Q13-6 39-5Q39 2 31 2H-33Z" fill="#d9f5ff"/>
     </g>
-    <g id="sea-house">
-      <path fill="#f4ae5c" d="M-17 0v-16L-4-30l21 11V-2Z"/>
-      <path fill="#fffbda" d="M-17 0v-17L-6-29l12 13V0Z"/>
-      <path fill="url(#sea-paint)" d="M-6-32H10L22-16H5Z"/>
-      <path stroke="#cc4f38" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="m-20-15 14-16L7-15H20"/>
-      <path fill="#396586" d="M-9 0v-10q3-5 6 0V0Zm17-13h5v6H8z"/>
-      ${circle(-6,-18,2.7,'#51b4df')}
-    </g>
-    <g id="sea-beacon">
-      <ellipse rx="15" ry="4" fill="#447763" opacity=".34"/>
-      <path d="m-13 0 6-47H7L13 0Q0 5-13 0" fill="#fffbe0"/>
-      <path d="m-12-9 1.5-11H10.5L12-9Zm3-21 1-10H8L9-30Z" fill="${roof}"/>
-      <path d="M3-44H7L13 0Q11 2 5 2" fill="#5a496a" opacity=".16"/>
-      <rect x="-11" y="-48" width="22" height="5" rx="2.5" fill="#304e7b"/>
-      <path d="M-7-48v-10H7v10Z" fill="#ffdc5d" stroke="#3e547a" stroke-width="2"/>
-      <path d="M-12-58L0-68 12-58Z" fill="${roof}"/>
-      <path d="M-3 2V-5Q0-9 3-5V2" fill="#314b66"/>
-      ${circle(0,-67,2.5,'#ffc826')}
-    </g>
-    <g id="sea-mill">
-      <path d="M-13 0-8-33H8L13 0Z" fill="#fffbeb"/>
-      <path d="M-13-29Q-6-46 0-48Q6-46 13-29Z" fill="${roof}"/>
-      <path d="M-4 0v-8q4-6 8 0v8" fill="#945442"/>
-      <g transform="translate(0 -27)"><g class="is-spin">
-      ${[0,90,180,270].map(n=>`<g transform="rotate(${n})"><path d="M0 0V-28" stroke="#8f6641" stroke-width="2"/><path d="M0-28H7L4-8H0Z" fill="#fff7cf" stroke="#dc9d5d" stroke-width=".8"/></g>`).join('')}
-      ${circle(0,0,4,'#9f4827')}${circle(-.5,-.5,2.6,'#ffcb4f')}</g></g>
-    </g>
     <g id="sea-shore">
       <ellipse rx="64" ry="25" cy="9" fill="#e2fdff" opacity=".36"/>
       <ellipse rx="56" ry="20" cy="11" fill="#1175a0" opacity=".27"/>
@@ -109,11 +83,10 @@ function art(s,page){
   const path='M99 383 C165 420 240 397 291 332 S288 244 184 247 S28 213 80 153 S188 143 278 119';
   const orchard=(i)=>{
     const tree=['tree','palm','pine'][(s+page+i)%3];
-    const building=['house','mill','beacon','house','mill'][(i+page+s)%5];
     return `<g data-ring="${i}" class="is-ring">
       <ellipse cy="6" rx="65" ry="29" stroke="#fff4a3" stroke-width="8" fill="#ffe57366" opacity=".58"/>
-      <ellipse cy="6" rx="65" ry="29" stroke="#fffbd2" stroke-width="3" fill="none"/></g>`+use('shore',0,0)+use(tree,-30,-6,.93)+use('tree',-17,-13,.78)+use('tree',33,-5,.68)+
-      use(building,12,-7,building==='house'?1.18:.79)+use('tree',-38,-1,.55);
+      <ellipse cy="6" rx="65" ry="29" stroke="#fffbd2" stroke-width="3" fill="none"/></g>`+use('shore',0,0)+use(tree,-34,-6,.83)+use('tree',33,-5,.68)+
+      islandBeast(s,page*5+i);
   };
   // Deterministic texture, so taps and orientation changes do not move the islands.
   const ripples=Array.from({length:43},(_,n)=>`<path d="M${(n*111+page*51)%397-9} ${97+(n*47)%348}q6 2 12 0t10 0" opacity="${.22+(n%4)*.1}"/>`).join('');
