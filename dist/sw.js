@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261218c";
+const VERSION = "sonhae-cbt-v20261218d";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -16,6 +16,7 @@ const VOD_AUDIO = /^\/vod-(?:m7-(?:\d{2}|unit-\d{2}|cues)|s8-\d{2,3})\.mp3$/;
 const CORE_ASSETS = [
   "/",
   "/index.html",
+  "/knight.webp",
   "/privacy.html",
   "/manifest.webmanifest",
   "/icons/icon-192.png",

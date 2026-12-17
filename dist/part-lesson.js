@@ -1,37 +1,9 @@
-import {guide,examples} from './part-voice.js';
+import {guide,examples,cases,practice,topic,check,proof} from './part-voice.js?v=20261218d';
 // 파트별 공략 해석 영상. 같은 장면 목록에서 도표, 한국어 해설, 탐색 시간을 만든다.
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=v=>Math.min(1,Math.max(0,v));
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 const mark=v=>esc(v).replace(/(\d[\d,]*(?:\.\d+)?(?:%|‰|만 원|억 원|원|명|일|년|회|배|개월|세)|옳지 않은|잘못|틀린|아닌|가장 적절한|맞지 않는|옳은 것|이상|미만|초과)/g,'<mark>$1</mark>');
-const digits='영일이삼사오육칠팔구';
-const countNames=['','한','두','세','네','다섯','여섯','일곱','여덟','아홉','열'];
-function korean(value){
-  const [whole,fraction]=String(value).replaceAll(',','').split('.');
-  let n=Number(whole),out='';
-  if(!Number.isSafeInteger(n)||n>=1e16)return value;
-  for(let j=0;n>0;j++,n=Math.floor(n/10000)){
-    let part=n%10000,word='';
-    for(let i=0;part>0;i++,part=Math.floor(part/10)){
-      const d=part%10;
-      if(d)word=(i&&d===1?'':digits[d])+['','십','백','천'][i]+word;
-    }
-    if(word)out=word+['','만','억','조'][j]+' '+out;
-  }
-  return (out.trim()||'영')+(fraction?' 점 '+[...fraction].map(d=>digits[d]).join(' '):'');
-}
-export function spoken(s){
-  return String(s).replace(/([①②③④])/g,m=>' '+digits['①②③④'.indexOf(m)+1]+' 번 ')
-    .replace(/(\d),(?=\d{3}(?!\d))/g,'$1')
-    .replace(/(\d+)\s*만\s*원/g,(_,n)=>korean(Number(n)*10000)+' 원')
-    .replace(/(\d+)\/(\d+)/g,(_,u,v)=>korean(v)+' 분의 '+korean(u))
-    .replace(/(\d+)(칸|배)/g,(m,n,unit)=>countNames[n]?countNames[n]+' '+unit:m)
-    .replace(/(\d+)~(?=[\d])/g,'$1에서 ').replace(/(\d+)(과|와) /g,'$1, ')
-    .replace(/\d+(?:\.\d+)?/g,korean)
-    .replace(/CI/g,'씨아이').replace(/IRP/g,'아이알피').replace(/A/g,'에이').replace(/B/g,'비')
-    .replace(/[×÷+−=→%‰<>·]/g,c=>({'×':' 곱하기 ','÷':' 나누기 ','+':' 더하기 ','−':' 빼기 ','=':' 은 ','→':', 이어서 ','%':' 퍼센트','‰':' 퍼밀','<':' 미만 ','>':' 초과 ','·':', ' }[c]))
-    .replace(/[‘’“”'"]/g,'').replace(/\s+/g,' ').trim();
-}
 const outline='#21204f';
 const p=(d,c,l=outline,w=3)=>`<path d="${d}" fill="${c}" stroke="${l}" stroke-width="${w}"/>`;
 const arc=(d,c,w=3)=>p(d,'none',c,w);
@@ -259,44 +231,54 @@ function fraction(r){
 }
 export function slides(q,choice){
   const {m,a,o,t}=q,wrong=choice!==a,fire=t==='화재보험 80% 기준',frames=[];
-  const negative=!m&&/않은|않는|않게 설명|사실과 다른|옳지|틀린|틀렸|잘못|아닌|볼 수 없|적절하지|거리가 먼|해당하지|보기 어려운/.test(q.q.split('\n')[0]);
-  const exception=negative&&/해당하지 않|보상하지 않|아닌|거리가 먼|볼 수 없|보기 어려운/.test(q.q.split('\n')[0]);
+  // A negative word in a case description does not imply a negative question.
+  const [unit,direction]=topic[q.ref]||[];
+  const exception=direction==='except';
+  const negative=direction==='wrong'||exception;
   const terms=q.k?.split(' · ')||[];
   const sample=examples[q.q];
-  function tracks(fallback,phase){
-    if(fallback==='answer')return null;
+  function tracks(cue,phase){
+    if(cue==='answer')return ['answer:'+a];
+    // Two fully scripted walkthroughs have their own recording for each diagram.
     if(sample&&guide[sample+frames.length])return [sample+frames.length];
     if(m){
       if(!phase)return [frames.length?'given':'start:'+t];
       if(phase===2)return ['end:'+t];
-      if(fallback==='ratio')return ['ratio'];
-      if(fallback==='rule'||fallback==='fireBase')return ['rule:'+t];
-      return [fallback==='check'||m.w.length===2?'finish':'step'];
+      if(cue==='ratio')return ['ratio'];
+      if(cue==='rule'||cue==='fireBase')return ['rule:'+t];
+      return [cue==='check'||m.w.length===2?'finish':'step'];
     }
-    if(fallback==='right'&&terms.length===1&&q.q.includes('사례'))return ['sense'];
-    if(fallback==='compare'&&terms.length>1)return ['common'];
-    if(fallback==='proof'&&guide['proof:'+q.ref])return ['proof:'+q.ref];
-    if(terms.length&&phase===1&&fallback==='rule')return terms.map(term=>'def:'+term);
-    if(terms.length>1&&phase===2)return [q.q.includes('순서')?'order':'pair'];
-    return null;
+    if(cue==='proof')return guide['proof:'+q.ref]?['proof:'+q.ref]:[];
+    if(cue==='rule')return terms.map(term=>'def:'+term);
+    if(cue==='compare')return [wrong?'ex:wrong':'ex:correct'];
+    if(cue==='review'){
+      if(terms.length>1)return [q.q.includes('순서')?'order':'pair'];
+      return [wrong?'ex:mistake':'ex:review'];
+    }
+    if(phase===1)return [exception?'ex:outside':negative?'ex:negative':'ex:positive'];
+    if(terms.length>1)return ['common'];
+    if(terms.length&&q.q.includes('사례'))return ['sense'];
+    const intro={wrong:0,except:1,right:2,math:3,time:4,number:5,who:6,what:7};
+    return ['lesson:'+(intro[direction]??2)];
   }
-  function add(phase,title,body,caption,voice=caption,fallback,minimum=6){
-    const speech=spoken(voice);
-    const keys=tracks(fallback,phase);
-    const recordedSeconds=keys?.reduce((sum,id)=>sum+(guide[id]?.[2]||0)*.024,0)||0;
-    const seconds=Math.max(minimum,Math.ceil(recordedSeconds+.35),Math.ceil(speech.replace(/\s/g,'').length/5.3+.5));
+  function add(phase,title,body,caption,fallback,keys=tracks(fallback,phase),spans){
     const index=frames.length;
     const render=()=>`<div class="pl-art">${scene(q,phase,index,fallback)}<span>${esc(t)}</span></div><div class="pl-board"><h2>${esc(title)}</h2>${body}</div>`;
-    frames.push({phase,seconds,render,caption,keys,fallback});
+    spans??=keys.length?keys.map(k=>guide[k]):proof[q.ref];
+    const seconds=spans.reduce((sum,span)=>sum+span[2],0)*.024;
+    frames.push({phase,seconds,render,caption,keys,spans,fallback});
   }
   if(m){
     const lead=focus[t],data=chartBars(m.v);
     const first=fire?'불이 난 집, 얼마나 받을까?':'어떤 값을 구할까요?';
-    add(0,first,box(q.q,'pl-question',.02),lead,lead,fire?'fireStart':'math',10);
-    const given=m.v.map(([k,v])=>k+' '+v).join(', ');
-    add(0,fire?'집값과 가입금액을 나눠 봐요':'주어진 조건',data,
-      fire?'집값, 가입금액, 손해액은 각각 다른 숫자예요.':m.f,
-      `${given}. ${fire?'세 금액이 전부 다르죠? 집값의 팔십 퍼센트를 먼저 구할게요.':'적용할 계산식은, '+m.f+'입니다.'}`,fire?'fireRule':'conditions',9);
+    add(0,first,box(q.q,'pl-question',.02),lead,fire?'fireStart':'math');
+    if(!sample){
+      add(0,'작은 숫자로 먼저 연습해요',key(m.f)+box(practice[t],'pl-example',.09),
+          '연습 예시 · '+practice[t],'practice',['practice:'+t]);
+    }
+    add(0,fire?'집값과 가입금액을 나눠 봐요':'문제의 조건',data,
+      fire?'집값, 가입금액, 손해액은 각각 다른 숫자예요.':m.f,fire?'fireRule':'conditions',sample?undefined:['ex:back']);
+
     const ratioAt=m.r&&m.w.findIndex(([l,r])=>/\/|÷/.test(l+r)||(/%/.test(r)&&!l.includes('×')));
     let shown=false;
     m.w.forEach(([left,right],i)=>{
@@ -304,54 +286,50 @@ export function slides(q,choice){
         const [x,y,u,v]=m.r,n=val(u),d=val(v),factor=fmt(val(x)/n);
         add(1,'비율을 한눈에',fraction(m.r),
           `분자와 분모를 각각 같은 수(${factor})로 나누면 ${v}분의 ${u}이 돼요.`,
-          `${fire?'가입금액을 방금 구한 기준액으로 나눠요. ':''}${y}분의 ${x}. 위아래를 같은 수, ${factor}${/[일삼육칠팔십백천만억]$/.test(korean(factor))?'으로':'로'} 나누면, ${v}분의 ${u}. ${d<=20?`똑같이 ${v}칸으로 나눈 것 중 ${u}칸이죠.`:''}`,'ratio',9);
+          'ratio');
         shown=true;
       }
       let title=`계산 ${i+1} / ${m.w.length}`,cue=left+' = '+right;
       let body=key(m.f)+equations(left,right);
-      let talk=`${i?'이어서':'먼저'}, ${left.replace(/(.+) < (.+) → 보상액/,'손해액 $1, 한도 $2. 손해액 쪽이 더 작죠')}. 계산하면 ${right}${right.endsWith('원')?'입니다.':'이 나와요.'}`;
       if(fire){
         const [[,price],[,insured],[,loss]]=m.v,[,,u,v]=m.r,base=m.w[0][1];
         if(i===0){
           title='집값의 80%가 기준이에요';
           body=chartBars([['집값',price],['기준액',base],['가입금액',insured]])+equations(left,right);
           cue=`가입금액 ${insured}은 기준액 ${base}보다 적어요.`;
-          talk=`집값 ${price}에 팔십 퍼센트를 곱하면, 기준액은 ${base}입니다. ${insured}만 가입했으니 기준에 못 미치죠.`;
         }else if(i===1){
           title='손해액에 가입 비율을 곱해요';
           body=key('손해액 × 가입금액 ÷ 기준액')+equations(left,right)+dots(+u,+v);
           cue=`손해액 ${loss} 중 ${v}분의 ${u}만 보상받아요.`;
-          talk=`${cue} 여기서 손해액에 팔십 퍼센트를 또 곱하면 안 돼요. 이미 기준액에 반영했거든요.`;
         }else{
           const piece=fmt(val(loss)/Number(v))+'만 원';
           title=`한 칸은 ${piece}`;
           body=dots(+u,+v)+equations(left,right);
           cue=`${v}칸 중 ${u}칸을 합치면 ${right}이에요.`;
-          talk=`${loss}을 ${v}등분하면 한 칸이 ${piece}이죠. 이걸 ${u}배 하면 ${right}입니다.`;
         }
       }
-      add(1,title,body,cue,talk,fire&&i===0?'fireBase':i===0?'rule':i===1?'numbers':'check',8);
+      add(1,title,body,cue,fire&&i===0?'fireBase':i===0?'rule':i===1?'numbers':'check');
     });
   }else{
-    const criteria=negative?'틀린 설명이나 예외를 찾는 문제예요.':'조건을 만족하는 보기를 찾아볼게요.';
+    const criteria=exception?'조건에서 벗어나는 보기를 찾아볼게요.':negative?'틀린 설명을 고르는 문제예요.':'조건을 만족하는 보기를 찾아볼게요.';
     const dist=wrong?choice:(a+1)%4;
     const title=exception?'예외는 어느 쪽일까요?':negative?'어디가 틀렸을까요?':'무엇을 묻고 있을까요?';
-    add(0,title,box(q.q,'pl-question',.02),criteria,criteria+' '+q.q,exception?'outside':negative?'wrong':'right',10);
+    add(0,title,box(q.q,'pl-question',.02),criteria,exception?'outside':negative?'wrong':'right');
     add(0,wrong?'내가 고른 보기':'다른 보기와 비교해요',option(q,dist,wrong?'내 선택':'비교할 보기',true),exception?'조건에 해당하는 보기는 제외하세요.':negative?'이 문장이 맞는 설명이라면 선택에서 제외해요.':'이 보기와 정답이 어떻게 다른지 살펴보세요.',
-      `${dist+1}번부터 볼게요. ${o[dist]}. ${exception?'이 보기는 조건에 해당하므로 제외합니다.':negative?'이건 맞는 설명이라, 문제에서 찾는 답은 아니에요.':'이 보기는 문제의 조건과 맞지 않아요.'}`,'compare',9);
+      'compare');
     // Keep the proof visible for the whole clip. The first sentence often just repeats the verdict.
     const explanation=q.ref?q.e.replace(/^정답\s*[①②③④]\s*'[^']*'[^.]*입니다\.\s*/,'')||q.e:q.e;
     add(1,'정답을 가르는 기준',
         (q.k?key(q.k):'')+box(explanation,'pl-question',.03),q.k?`${q.k} · ${t}`:exception?'보기 중에서 범위를 벗어난 항목을 찾으세요.':negative?'잘못된 표현을 올바른 설명과 대조해 보세요.':'이 기준을 보기에 적용해 보세요.',
-        explanation,q.ref?'proof':'rule',20);
+        q.ref?'proof':'rule');
     add(1,'두 보기를 비교해요',option(q,dist,wrong?'내가 고른 오답':'비교할 보기',true,.01)+option(q,a,exception?'예외이므로 정답':negative?'틀린 설명이므로 정답':'조건에 맞는 정답',false,.28),
       exception?'적용 범위에서 벗어난 항목이 정답이에요.':negative?'틀린 설명을 고르는 문제에서는 잘못된 문장이 정답이에요.':`${dist+1}번과 ${a+1}번의 차이를 확인하세요.`,
-      `${a+1}번을 다시 들어 보세요. ${o[a]}. ${exception?'이 보기가 조건에서 벗어나므로 정답이에요.':negative?'이 설명이 틀렸기 때문에 정답이에요.':'이 설명이 조건에 맞습니다.'}`,exception?'outsideEnd':negative?'except':'conditions',8);
+      exception?'outsideEnd':negative?'except':'conditions');
   }
   const verdict=wrong?`${choice+1}번을 골랐지만, 정답은 ${a+1}번입니다.`:`맞았어요. 정답은 ${a+1}번입니다.`;
   add(2,wrong?'내 답과 정답':'정답 확인', (wrong?option(q,choice,'내가 고른 답',true,.01):'')+
     option(q,a,exception?'정답 · 예외':negative?'정답 · 틀린 설명':'정답',false,.18),verdict,
-    verdict+(m?' '+o[a]+'이죠.':exception?' 어떤 조건에서 제외됐는지 기억해 두세요.':negative?' 틀린 문장을 그대로 외우지 않도록 조심하세요.':' '+(q.k||t)+'의 핵심을 기억해 두세요.'),'answer',7);
+    'answer');
   let trap=q.c;
   if(fire){
     const [[,price],[,insured],[,loss]]=m.v;
@@ -359,136 +337,170 @@ export function slides(q,choice){
     trap=`집값 전체로 나누면 ${fmt(error)}만 원이 나와요. 분모는 집값의 80%인 ${m.w[0][1]}입니다.`;
   }
   add(2,fire?'분모를 바꾸면 왜 틀릴까?':'헷갈리기 쉬운 부분',box(trap,'pl-trap',.02)+(m?key(m.f):''),
-    fire?`기준액 → 가입 비율 → 보상액 ${o[a]}`:`정답 ${a+1}번 · ${t}`,trap,fire?'fireTrap':m?'check':'review',9);
-  const spare=Math.max(0,60-frames.reduce((n,f)=>n+f.seconds,0));
-  frames.forEach((f,i)=>{f.seconds+=Math.floor(spare/frames.length)+(i<spare%frames.length?1:0);});
+    fire?`기준액 → 가입 비율 → 보상액 ${o[a]}`:`정답 ${a+1}번 · ${t}`,fire?'fireTrap':m?'check':'review');
+  // Teach an application of the rule. Keep it separate from the original answer.
+  if(!m){
+    const originalEnd=frames.length;
+    if(terms.length){
+      for(const term of terms){
+        add(1,terms.length===2?'사례로 구분해요':'어떻게 쓰일까요?',
+          box(cases[term],'pl-question',.01)+box(term,'pl-rule',.46),cases[term],'case',['case:'+term]);
+      }
+    }else{
+      const [name,ask,solve]=check[unit];
+      add(1,'같은 주제로 한 문제 더',key(name)+box(ask[0],'pl-question',.01),ask[0],'ask',[],[ask.slice(1)]);
+      add(1,'연습 문제 풀이',key(name)+box(solve[0],'pl-question',.01),solve[0],'solution',[],[solve.slice(1)]);
+    }
+    const extra=frames.splice(originalEnd);
+    frames.splice(frames.findIndex(f=>f.phase===2),0,...extra);
+  }
+  // Build a full minute with spoken checks. Never extend a silent slide.
+  let length=frames.reduce((sum,f)=>sum+f.seconds,0);
+  function extend(cue,id,front=false){
+    if(length>=60)return;
+    const f=frames.find(f=>f.fallback===cue);
+    if(!f)return;
+    const span=guide[id];
+    f.spans=front?[span,...f.spans]:[...f.spans,span];
+    if(front)f.keys.unshift(id);else f.keys.push(id);
+    f.seconds+=span[2]*.024;
+    length+=span[2]*.024;
+  }
+  if(m){
+    extend(frames[0].fallback,'ex:math',true);
+    extend('practice','ex:practice',true);
+    extend('conditions','ex:scale');
+    extend(frames.filter(f=>f.phase===1).pop().fallback,'ex:check');
+    extend('answer','ex:memory');
+    extend('rule','given',true);
+
+  }else{
+    if(terms.length===1){
+      // Re-read the *actual* distractor if its definition is available.
+      const other=Object.keys(cases).find(term=>term!==q.k &&
+        (o[wrong?choice:(a+1)%4]===term || guide['def:'+term]&&q.c.startsWith('‘'+term+'’')&&q.c.includes(o[wrong?choice:(a+1)%4])));
+      if(other)extend('compare','def:'+other);
+      extend('review','ex:terms');
+    }
+    extend(terms.length?'rule':'proof','ex:proof');
+    extend('compare',terms.length>1?'ex:contrast':'ex:compare');
+    extend(frames[0].fallback,'ex:focus');
+    extend('answer','ex:memory');
+  }
   return frames;
 }
 
-// Only indexed male recordings are used. Never substitute a device TTS voice.
-// 24 kHz 48 kb/s MPEG-2 Layer III: 24 ms, 144 bytes per frame.
-const cues={
-  outside:[1,338,304],outsideEnd:[1,4382,267],wrong:[1,0,338],right:[1,642,327],math:[1,969,387],rule:[1,3021,163],
-  check:[1,4979,317],except:[1,4083,299],compare:[0,1446,139],conditions:[0,1798,114],ratio:[0,1585,104],
-  numbers:[0,2094,150],review:[0,1912,87]
-};
-let proofIndex,ac;
+// All tracks are mono MPEG-2 Layer III, 24 kHz / 48 kbps, no bit reservoir.
+// Assemble and decode once. One audio clock drives animation, seeking and resuming.
+let ac;
 const recorded=new Map();
 export function prime(){
   try{
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
-    if(!ac||ac.state==='closed')ac=new Audio();
+    if(!ac||ac.state==='closed'){
+      try{ac=new Audio({sampleRate:24000});}catch{ac=new Audio();}
+    }
     if(ac.state!=='running')ac.resume().catch(()=>{});
   }catch{}
 }
 function loadTrack(number){
   if(!recorded.has(number)){
-    const path=number>100?'part-male-'+(number-100):number?'vod-s8-'+String(number).padStart(2,'0'):'vod-m7-cues';
-    if(recorded.size>=5)recorded.delete(recorded.keys().next().value);
-    const task=fetch('./'+path+'.mp3').then(async res=>{
+    const path=number>100?'part-male-'+(number-100):'vod-s8-'+String(number).padStart(2,'0');
+    if(recorded.size>=12)recorded.delete(recorded.keys().next().value);
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),18000);
+    const url='./'+path+'.mp3'+(number>100?'?v=20261218d':'');
+    const task=fetch(url,{signal:controller.signal}).then(async res=>{
       if(!res.ok)throw Error('audio');
       const data=await res.arrayBuffer();
       if(new Uint8Array(data)[0]!==255||data.byteLength%144)throw Error('invalid audio');
       return data;
-    }).catch(e=>{if(recorded.get(number)===task)recorded.delete(number);throw e;});
+    }).catch(e=>{if(recorded.get(number)===task)recorded.delete(number);throw e;}).finally(()=>clearTimeout(timeout));
     recorded.set(number,task);
   }
   return recorded.get(number);
 }
-async function clip(frame,q){
-  if(frame.keys?.length)return frame.keys.map(key=>guide[key]);
-  if(frame.fallback==='proof'){
-    proofIndex??=fetch('./part-proof.json').then(r=>r.json()).catch(e=>{proofIndex=null;throw e;});
-    const proof=(await proofIndex)[q.ref];
-    if(proof?.length){
-      // Keep consecutive phrases on the same track together for a continuous decode.
-      const groups=[];
-      for(const [n,start,len] of proof){
-        const prev=groups.at(-1);
-        if(prev&&prev[0]===n&&prev[1]+prev[2]===start)prev[2]+=len;
-        else groups.push([n,start,len]);
-      }
-      return groups;
-    }
-  }
-  if(frame.fallback==='answer')return [[0,...[[0,69],[301,60],[588,71],[895,68]][q.a]]];
-  return [cues[frame.fallback]||cues.review];
+async function assemble(list){
+  const spans=list.flatMap(f=>f.spans);
+  const bytes=await Promise.all(spans.map(([n])=>loadTrack(n)));
+  const stream=new Uint8Array(spans.reduce((s,p)=>s+p[2]*144,0));
+  let offset=0;
+  spans.forEach(([,start,len],i)=>{
+    stream.set(new Uint8Array(bytes[i],144*start,144*len),offset);
+    offset+=len*144;
+  });
+  const duration=offset/6000;
+  const decoded=await ac.decodeAudioData(stream.buffer);
+  if(Math.abs(decoded.duration-duration)>.075)throw Error('incomplete audio');
+  return decoded;
 }
-function narration(root,q){
+function narration(root,list,onFailure){
   const btn=root.querySelector('.pl-voice'),indicator=root.querySelector('.pl-sound');
   const pref='parts.voice.v1';
-  let enabled=true,token=0,source,waiting=false,limit=0,resume=null;
+  let enabled=true,token=0,source,request,buffer,anchor=0,base=0,failed=false;
   try{enabled=localStorage.getItem(pref)!=='off';}catch{}
   function label(text){
     indicator.textContent=text;
     btn.setAttribute('aria-pressed',String(enabled));
-    btn.setAttribute('aria-label',enabled?'해설 음성 끄기':'해설 음성 켜기');
+    btn.setAttribute('aria-label',failed?'음성 다시 불러오기':enabled?'해설 음성 끄기':'해설 음성 켜기');
   }
   function stop(){
     ++token;
     if(source){
-      source.onended=null;
       try{source.stop();}catch{}
       source.disconnect();source=null;
     }
-    resume?.();resume=null;
-    waiting=false;
   }
-  async function say(frame,at=0,next){
-    stop();
-    if(!enabled){label('음소거');return;}
+  async function play(at){
+    stop();base=at;
     const id=token;
-    if(!ac){label('자막');return;}
-    waiting=true;limit=performance.now()+Math.max(5000,frame.seconds*1400*(1-at)+2500);
-    label('준비 중');
+    if(!enabled){anchor=performance.now()/1000;label('음소거');return;}
+    failed=false;
+    prime();
     try{
-      const spans=await clip(frame,q);
-      if(id!==token)return;
-      const total=spans.reduce((t,s)=>t+s[2]*.024,0);
-      // Time left at the end of each slide is for reading, not a slower recording.
-      let offset=frame.seconds*at;
-      if(offset>=total&&at>0){label('남성 해설');return;}
-      for(const [n,start,len] of spans){
-        if(offset>=len*.024){offset-=len*.024;continue;}
-        const bytes=await loadTrack(n);
-        if(id!==token)return;
-        const track=await ac.decodeAudioData(bytes.slice(start*144,(start+len)*144));
-        if(id!==token)return;
-        if(ac.state!=='running')throw Error('suspended');
-        label('남성 해설');
-        limit=performance.now()+Math.max(2700,total*1000+1800);
-        await new Promise(resolve=>{
-          resume=resolve;
-          source=ac.createBufferSource();
-          source.buffer=track;source.connect(ac.destination);
-          source.onended=resolve;
-          source.start(0,offset,len*.024-offset);
-          if(next)clip(next,q).then(parts=>{
-            if(token===id&&parts[0])return loadTrack(parts[0][0]);
-          }).catch(()=>{});
-        });
-        if(id!==token)return;
-        source.disconnect();source=null;resume=null;
-        offset=0;
+      if(!ac)throw Error('audio unavailable');
+      if(!buffer){
+        label('준비 중');
+        request??=assemble(list).catch(err=>{request=null;throw err;});
+        buffer=await request;
       }
-    }catch{if(id===token)label('자막');}
-    finally{if(id===token)waiting=false;}
+      if(id!==token)return;
+      if(ac.state!=='running')throw Error('audio suspended');
+      source=ac.createBufferSource();
+      source.buffer=buffer;
+      source.connect(ac.destination);
+      anchor=ac.currentTime;
+      source.start(anchor,at);
+      label('남성 해설');
+    }catch{
+      if(id!==token)return;
+      failed=true;
+      label('재시도');
+      onFailure();
+    }
+  }
+  function now(){
+    if(!enabled)return base+performance.now()/1000-anchor;
+    if(!source)return base;
+    return base+Math.max(0,ac.currentTime-anchor);
   }
   function toggle(){
+    if(failed)return true;
     enabled=!enabled;
     try{localStorage.setItem(pref,enabled?'on':'off');}catch{}
-    if(enabled)prime();else stop();
+    stop();
     label(enabled?'남성 해설':'음소거');
-    return enabled;
+    return false;
   }
-  if(enabled)prime();
   label(enabled?'남성 해설':'음소거');
-  return {say,stop,toggle,busy:()=>waiting&&performance.now()<limit};
+  return {play,stop,toggle,now};
 }
 
 
 const lessonStyle=`
+#scrParts .pl-note.pl-example{background:linear-gradient(135deg,#3d30b0,#2452da);color:white;text-align:center;font-size:clamp(17px,4vw,23px)}
+#scrParts .pl-note.pl-example mark{color:#ffeb86;background:none}
 #scrParts.pe-watch{background:linear-gradient(165deg,#d9e9ff,#eee8ff 53%,#fff2e3);padding-bottom:0}
 #scrParts .pe-movie{--pl:#5634db;--pl2:#087eea;--bg:#eef1ff;--fg:#3420a7;--shadow:#3121a2;max-width:620px;gap:10px;padding:10px 13px calc(14px + env(safe-area-inset-bottom))}
 #scrParts .pe-movie[data-page="1"]{--pl:#0655cf;--pl2:#00b1bf;--bg:#e0f8ff;--fg:#064894;--shadow:#06429d}
@@ -610,7 +622,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const list=slides(q,choice);
   let duration=0;
   for(const f of list){ f.start=duration;duration+=f.seconds; }
-  duration=Math.ceil(duration);
+  duration=Math.round(duration*1000)/1000;
   const names=['1 핵심','2 '+(q.m?'계산':'풀이'),'3 정답·함정'];
   root.innerHTML=`<div class="pe-tabs" role="group" aria-label="풀이 단계">${names.map((name,i)=>`<button type="button" data-phase="${i}"><b>${i+1}</b>${name.slice(2)}</button>`).join('')}</div>
     <div class="pe-stage pe-card"></div><div class="pe-caption"></div>
@@ -621,20 +633,23 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const stage=root.querySelector('.pe-stage'), caption=root.querySelector('.pe-caption');
   const tabs=[...root.querySelectorAll('[data-phase]')];
   const bar=root.querySelector('input'),time=root.querySelector('.pe-controls small');
-  const voice=narration(root,q);
+  const voice=narration(root,list,()=>{
+    setPlaying(false);
+    caption.textContent='음성을 재생할 수 없어요. 연결을 확인한 뒤 재시도를 눌러 주세요.';
+  });
   const [toggle,restart,audio]=root.querySelectorAll('.pe-controls button');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t=0,last=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],speaking=-1,dragging=false;
+  let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false;
   function draw(){
     let k=0;
     while(k+1<list.length && list[k+1].start<=t) k++;
     const f=list[k], fraction=clamp((t-f.start)/f.seconds);
+    if(caption.textContent!==f.caption)caption.textContent=f.caption;
     if(active!==k){
       root.dataset.page=f.phase;
       active=k;
       stage.innerHTML=f.render();
       stage.scrollTop=0;
-      caption.textContent=f.caption;
       items=[...stage.querySelectorAll('[data-in]')];
       bars=[...stage.querySelectorAll('[data-scale]')];
       cuts=[...stage.querySelectorAll('[data-cut]')];
@@ -642,10 +657,6 @@ export function movie(root,q,choice,playIcon,pauseIcon){
         b.classList.toggle('pe-now',i===f.phase);
         b.setAttribute('aria-pressed',String(i===f.phase));
       });
-    }
-    if(playing&&!dragging&&speaking!==k){
-      speaking=k;
-      voice.say(f,fraction,list[k+1]);
     }
     const showAll=reduce||!playing;
     for(const node of items){
@@ -666,13 +677,9 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     const tick=clock(t)+' / '+clock(duration);
     if(time.textContent!==tick)time.textContent=tick;
   }
-  function frame(now){
-    // Hold the illustrated step until its spoken explanation has finished.
-    const end=list[active].start+list[active].seconds;
-    if(dragging){last=now;raf=requestAnimationFrame(frame);return;}
-    const next=t+Math.min(.25,Math.max(0,(now-last)/1000));
-    t=Math.min(voice.busy()?end-.001:duration,next);
-    last=now;draw();
+  function frame(){
+    if(!dragging)t=Math.min(duration,voice.now());
+    draw();
     if(t>=duration)setPlaying(false);
     else if(playing)raf=requestAnimationFrame(frame);
   }
@@ -680,28 +687,32 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     cancelAnimationFrame(raf);
     playing=next;
     root.toggleAttribute('data-paused',!next);
-    if(!next){voice.stop();speaking=-1;}
-    if(next&&ac&&ac.state!=='running')prime();
     if(next && t>=duration)t=0;
     toggle.innerHTML=next?pauseIcon:playIcon;
     toggle.setAttribute('aria-label',next?'일시정지':'재생');
-    last=performance.now();draw();
-    if(next)raf=requestAnimationFrame(frame);
+    if(next&&!dragging)voice.play(t);else voice.stop();
+    if(playing||!next)draw();
+    if(playing)raf=requestAnimationFrame(frame);
   }
   function seek(value){
-    voice.stop();speaking=-1;
-    t=value;last=performance.now();
-    if(t>=duration)setPlaying(false);else draw();
+    t=Math.max(0,Math.min(duration,value));
+    if(t>=duration){setPlaying(false);return;}
+    if(playing&&!dragging)voice.play(t);
+    draw();
   }
   tabs.forEach((b,i)=>b.onclick=()=>seek(list.find(f=>f.phase===i).start));
   toggle.onclick=()=>setPlaying(!playing);
   restart.onclick=()=>{seek(0);if(!playing)setPlaying(true);};
   audio.onclick=()=>{
-    speaking=-1;
-    if(voice.toggle()&&playing)draw();
+    const retry=voice.toggle();
+    if(retry||playing)setPlaying(true);
   };
-  bar.onpointerdown=()=>{dragging=true;voice.stop();speaking=-1;};
-  const release=()=>{dragging=false;last=performance.now();draw();};
+  bar.onpointerdown=()=>{dragging=true;voice.stop();};
+  const release=()=>{
+    if(!dragging)return;
+    dragging=false;
+    seek(Number(bar.value));
+  };
   bar.onchange=bar.onpointerup=bar.onpointercancel=bar.onlostpointercapture=release;
   bar.oninput=()=>seek(Number(bar.value));
   let tap;
