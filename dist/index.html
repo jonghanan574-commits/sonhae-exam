@@ -651,7 +651,7 @@
     display:flex;align-items:center;justify-content:center;text-align:center;
     padding:6px 14px;background:#fff;color:#16223C;font-size:13px;font-weight:800;line-height:1.40;
     letter-spacing:-.01em;border-bottom:1px solid #E6EDF9;position:relative;z-index:2}
-  .vodCap span{display:block;max-width:100%}
+  .vodCap span{display:block;max-width:100%;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
 
   /* 판서(캔버스) */
   .vodBoardWrap{position:relative;flex:1 1 auto;min-height:0;background:#F4F7FD;overflow:hidden}
@@ -6027,7 +6027,7 @@ function kick(g, t, txt, col) {
   g.card(X(g, 0.5 - w / 2), Y(g, 0.038), X(g, w), Y(g, 0.034), {
     r: 12, fill: "#FFFFFF", stroke: c, sw: 1.2, shadow: "rgba(20,36,70,.06)", sb: 6, sy: 2, alpha: a
   });
-  g.text(txt, 0.5, 0.061, 0.0195, c, k, { align: "center", w: 800, maxW: w * 0.90 });
+  g.text(txt, 0.5, 0.055, 0.0195, c, k, { middle:true, maxH:.027, align: "center", w: 800, maxW: w * 0.90 });
 }
 function h1(g, t, txt, y, fs, col, ph, opt) {
   opt = opt || {};
@@ -6078,13 +6078,13 @@ function badge(g, t, x, y, w, h, label, col, k, fs) {
     r: h * g.H / 2, grad: g.grad(X(g, x), Y(g, y), X(g, x + w), Y(g, y + h),
       [[0, col], [1, col]]), shadow: "rgba(20,40,90,.18)", sb: 10, sy: 3, alpha: k.a
   });
-  g.text(label, x + w / 2, y + h * 0.66, fs || 0.030, "#fff", k, { align: "center", maxW: w * 0.94, w: 800 });
+  g.text(label, x + w / 2, y + h/2, fs || 0.030, "#fff", k, { middle:true, maxH:h*.8, align: "center", maxW: w * 0.94, w: 800 });
 }
 function labelChip(g, t, x, y, w, h, txt, col, k, fs) {
   g.card(X(g, x), Y(g, y), X(g, w), Y(g, h), {
     r: 10, fill: "#FFFFFF", stroke: col, sw: 1.6, shadow: "rgba(20,36,70,.08)", sb: 8, sy: 2, alpha: k.a
   });
-  g.text(txt, x + w / 2, y + h * 0.68, fs || 0.026, col, k, { align: "center", maxW: w * 0.92, w: 800 });
+  g.text(txt, x + w / 2, y + h/2, fs || 0.026, col, k, { middle:true, maxH:h*.82, align: "center", maxW: w * 0.92, w: 800 });
 }
 
 /* ---- 보기 카드 ---- */
@@ -6101,8 +6101,8 @@ function optCard(g, t, n, y, txt, state, why, ph) {
   g.disc(n, X(g,x+.055), Y(g,y+h/2), Math.min(.03*g.W,h*g.H*.365),
     ok ? P.greenD : (no ? "#FDE7EA" : "#EEF2FA"), ok ? "#fff" : (no ? P.redD : P.ink2), k);
   /* 본문 */
-  g.text(txt, x + 0.105, y + h * (why ? 0.44 : 0.60), 0.031, P.ink, k, { maxW: 0.56, w: 800 });
-  if (why) g.text(why, x + 0.105, y + h * 0.80, 0.0245, ok ? P.greenD : (no ? P.red : P.sub), k, { maxW: 0.58, w: 700 });
+  g.text(txt, x + 0.105, y + h * (why ? .32 : .5), 0.031, P.ink, k, { middle:true, maxH:h*.35, maxW: 0.56, w: 800 });
+  if (why) g.text(why, x + 0.105, y + h*.71, 0.0245, ok ? P.greenD : (no ? P.red : P.sub), k, { middle:true, maxH:h*.32, maxW: 0.58, w: 700 });
   /* 표시 */
   if (ok) g.check(X(g, x + w - 0.055), Y(g, y + h / 2), X(g, 0.020), P.green, k);
   else if (no) g.cross(X(g, x + w - 0.055), Y(g, y + h / 2), X(g, 0.018), P.red, k);
@@ -6113,7 +6113,7 @@ function answerBar(g, t, y, txt, k, cue) {
   g.card(X(g, 0.07), Y(g, y), X(g, 0.86), Y(g, 0.092), {
     r: 16, grad: gr, shadow: "rgba(29,78,216,.34)", sb: 20, sy: 8, alpha: k.a
   });
-  g.text(txt, 0.5, y + 0.058, 0.034, "#fff", k, { align: "center", maxW: 0.80, w: 900 });
+  g.text(txt, 0.5, y + 0.046, 0.034, "#fff", k, { middle:true, maxH:.075, align: "center", maxW: 0.80, w: 900 });
   if (cue) g.cue(t, k.t0 + 0.12, cue);
 }
 
@@ -6459,8 +6459,8 @@ function scene1() {
         s: 1, cap: "이름만 비슷한 시험 단골 유형", d: [function (g, t) {
           var k = g.k(t, "이름만 비슷");
           cardBox(g, k, 0.07, 0.455, 0.86, 0.120, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("시험 단골 유형", 0.5, 0.502, 0.034, "#8A5A00", k, { align: "center", w: 900 });
-          g.text("이름만 비슷해 매번 모습을 바꿔 나옵니다", 0.5, 0.546, 0.024, "#A9791F", k, { align: "center", w: 700, maxW: 0.68 });
+          g.text("시험 단골 유형", 0.5, 0.493, 0.034, "#8A5A00", k, { middle:true, align: "center", w: 900 });
+          g.text("이름만 비슷해 매번 모습을 바꿔 나옵니다", 0.5, 0.537, 0.024, "#A9791F", k, { middle:true, align: "center", w: 700, maxW: 0.68 });
         }]
       },
       /* 2. 2분 */
@@ -6480,16 +6480,16 @@ function scene1() {
           h1(g, t, "청구권을 대신 받는다", 0.190, 0.046, P.blueD, "대위가 뭐냐", { ul: true, ulc: P.blue });
           var k1 = g.k(t, "보험회사가 보험금을"), k2 = g.k(t, "보험금을 내주고"), k3 = g.k(t, "대신 받아가는");
           cardBox(g, k1, 0.13, 0.255, 0.48, 0.100, { fill: "#FFF1F3", stroke: "#FFC9D1" });
-          g.text("가해자", 0.37, 0.312, 0.030, P.redD, k1, { align: "center", w: 900 });
-          g.text("손해를 물어야 할 상대", 0.37, 0.339, 0.020, "#A85663", k1, { align: "center", w: 700 });
+          g.text("가해자", 0.37, 0.288, 0.030, P.redD, k1, { middle:true, align: "center", w: 900 });
+          g.text("손해를 물어야 할 상대", 0.37, 0.322, 0.020, "#A85663", k1, { middle:true, align: "center", w: 700 });
           g.arrow(X(g, 0.37), Y(g, 0.357), X(g, 0.37), Y(g, 0.384), { col: P.faint, lw: 2.6, k: k2, sfx: false });
           g.text("손해", 0.405, 0.378, 0.020, P.faint, k2, { w: 700 });
           cardBox(g, k2, 0.13, 0.390, 0.48, 0.086, { fill: "#F1F7FF", stroke: "#C7DCFA" });
-          g.text("내 차 · 피해", 0.37, 0.443, 0.028, P.blueD, k2, { align: "center", w: 800 });
+          g.text("내 차 · 피해", 0.37, 0.433, 0.028, P.blueD, k2, { middle:true, align: "center", w: 800 });
           g.arrow(X(g, 0.37), Y(g, 0.506), X(g, 0.37), Y(g, 0.479), { col: P.green, lw: 2.6, k: k3, sfx: false });
           g.text("보험금 지급", 0.405, 0.500, 0.020, P.greenD, k3, { w: 700 });
           cardBox(g, k3, 0.13, 0.512, 0.48, 0.090, { grad: g.grad(X(g, 0.13), Y(g, 0.512), X(g, 0.61), Y(g, 0.602), [[0, "#16306E"], [1, "#2F6BFF"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("보험회사", 0.37, 0.570, 0.030, "#fff", k3, { align: "center", w: 900 });
+          g.text("보험회사", 0.37, 0.557, 0.030, "#fff", k3, { middle:true, align: "center", w: 900 });
           var k4 = g.k(t, "청구할 권리를");
           g.arrow(X(g, 0.645), Y(g, 0.556), X(g, 0.645), Y(g, 0.318), { col: P.orange, lw: 3.2, k: k4, sfx: false });
           g.text("청구권", 0.76, 0.415, 0.024, P.orange, k4, { align: "center", w: 800 });
@@ -6502,8 +6502,8 @@ function scene1() {
         s: 4, cap: "내 권리를 보험사가 대신 행사", d: [function (g, t) {
           var k = g.k(t, "내 권리를");
           cardBox(g, k, 0.07, 0.706, 0.86, 0.115, { fill: "#FFFFFF", stroke: "#D9E5FA" });
-          g.text("내 권리를", 0.5, 0.752, 0.028, P.sub, k, { align: "center", w: 700 });
-          g.text("보험사가 대신 행사", 0.5, 0.798, 0.034, P.ink, k, { align: "center", w: 900, ul: true, ulc: P.blue });
+          g.text("내 권리를", 0.5, 0.7405, 0.028, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("보험사가 대신 행사", 0.5, 0.7865, 0.034, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.blue });
           g.cue(t, k.t0 + 0.15, "chime");
         }]
       },
@@ -6521,12 +6521,12 @@ function scene1() {
           var k1 = g.k(t, "청구권대위는"), k2 = g.k(t, "잔존물대위는");
           cardBox(g, k1, 0.07, 0.270, 0.86, 0.185, { fill: "#F2F7FF", stroke: "#BBD4FF", sw: 1.6 });
           g.rectPx(X(g, 0.07), Y(g, 0.270), 6, Y(g, 0.185), { fill: P.blue, alpha: k1.a });
-          g.text("청구권대위", 0.5, 0.332, 0.028, P.blueD, k1, { align: "center", w: 800 });
-          g.text("보험금을 지급한 때", 0.5, 0.408, 0.044, P.ink, k1, { align: "center", w: 900, ul: true, ulc: P.blue });
+          g.text("청구권대위", 0.5, 0.3245, 0.028, P.blueD, k1, { middle:true, align: "center", w: 800 });
+          g.text("보험금을 지급한 때", 0.5, 0.4005, 0.044, P.ink, k1, { middle:true, align: "center", w: 900, ul: true, ulc: P.blue });
           cardBox(g, k2, 0.07, 0.480, 0.86, 0.185, { fill: "#F7F3FF", stroke: "#D3C4FF", sw: 1.6 });
           g.rectPx(X(g, 0.07), Y(g, 0.480), 6, Y(g, 0.185), { fill: P.purple, alpha: k2.a });
-          g.text("잔존물대위", 0.5, 0.542, 0.028, "#5B3BE0", k2, { align: "center", w: 800 });
-          g.text("전부 지급한 때", 0.5, 0.618, 0.044, P.ink, k2, { align: "center", w: 900, ul: true, ulc: P.purple });
+          g.text("잔존물대위", 0.5, 0.5345, 0.028, "#5B3BE0", k2, { middle:true, align: "center", w: 800 });
+          g.text("전부 지급한 때", 0.5, 0.6105, 0.044, P.ink, k2, { middle:true, align: "center", w: 900, ul: true, ulc: P.purple });
           g.cue(t, k2.t0 + 0.25, "chime");
         }]
       },
@@ -6534,13 +6534,13 @@ function scene1() {
       {
         s: 7, cap: "청구는 지급! 잔존물은 전부!", d: [function (g, t) {
           var k = g.k(t, "청구는 지급");
-          g.card(X(g, 0.07), Y(g, 0.635), X(g, 0.86), Y(g, 0.225), {
-            r: 22, grad: g.grad(X(g, 0.07), Y(g, 0.635), X(g, 0.93), Y(g, 0.86), [[0, "#0F2A66"], [0.6, "#1B45B8"], [1, "#2F6BFF"]]),
+          g.card(X(g, 0.07), Y(g, 0.690), X(g, 0.86), Y(g, 0.225), {
+            r: 22, grad: g.grad(X(g, 0.07), Y(g, 0.690), X(g, 0.93), Y(g, 0.915), [[0, "#0F2A66"], [0.6, "#1B45B8"], [1, "#2F6BFF"]]),
             shadow: "rgba(24,60,170,.32)", sb: 26, sy: 10, alpha: k.a
           });
-          g.text("한 줄로 외우세요", 0.5, 0.685, 0.022, "#9FC0FF", k, { align: "center", w: 800 });
-          g.text("청구는 지급", 0.5, 0.757, 0.046, "#fff", k, { align: "center", w: 900 });
-          g.text("잔존물은 전부!", 0.5, 0.827, 0.046, P.yellow, k, { align: "center", w: 900 });
+          g.text("한 줄로 외우세요", 0.5, 0.7365, 0.022, "#9FC0FF", k, { middle:true, align: "center", w: 800 });
+          g.text("청구는 지급", 0.5, 0.8025, 0.046, "#fff", k, { middle:true, align: "center", w: 900 });
+          g.text("잔존물은 전부!", 0.5, 0.8685, 0.046, P.yellow, k, { middle:true, align: "center", w: 900 });
           g.cue(t, k.t0 + 0.35, "chime");
         }]
       },
@@ -6612,12 +6612,12 @@ function scene1() {
         s: 10, cap: "손해 5,000만 원 → 보험사가 5,000만 지급", d: [function (g, t) {
           var k = g.k(t, "손해는");
           cardBox(g, k, 0.07, 0.635, 0.40, 0.115, { fill: "#FFF5F6", stroke: "#FFC9D1" });
-          g.text("손해", 0.27, 0.678, 0.022, "#B34D5B", k, { align: "center", w: 800 });
-          g.text("5,000만 원", 0.27, 0.730, 0.034, P.redD, k, { align: "center", w: 900 });
+          g.text("손해", 0.27, 0.6685, 0.022, "#B34D5B", k, { middle:true, align: "center", w: 800 });
+          g.text("5,000만 원", 0.27, 0.7165, 0.034, P.redD, k, { middle:true, align: "center", w: 900 });
           var k2 = g.k(t, "보험회사가");
           cardBox(g, k2, 0.505, 0.635, 0.425, 0.115, { fill: "#F1F8FF", stroke: "#BBD8FF" });
-          g.text("보험사 지급", 0.717, 0.678, 0.022, P.blueD, k2, { align: "center", w: 800 });
-          g.text("5,000만 원", 0.717, 0.730, 0.034, P.blueD, k2, { align: "center", w: 900 });
+          g.text("보험사 지급", 0.7175, 0.6685, 0.022, P.blueD, k2, { middle:true, align: "center", w: 800 });
+          g.text("5,000만 원", 0.7175, 0.7165, 0.034, P.blueD, k2, { middle:true, align: "center", w: 900 });
           g.arrow(X(g, 0.475), Y(g, 0.692), X(g, 0.500), Y(g, 0.692), { col: P.faint, lw: 2.2, k: k2, sfx: false });
           g.cue(t, k2.t0 + 0.2, "chime");
         }]
@@ -6629,10 +6629,10 @@ function scene1() {
           h1(g, t, "보험사가 가해자에게 청구", 0.150, 0.046, P.ink, "바로 그 순간", { maxW: 0.86 });
           var k = g.k(t, "보험회사는");
           cardBox(g, k, 0.07, 0.245, 0.31, 0.135, { grad: g.grad(X(g, 0.07), Y(g, 0.245), X(g, 0.38), Y(g, 0.38), [[0, "#16306E"], [1, "#2F6BFF"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("보험회사", 0.225, 0.325, 0.030, "#fff", k, { align: "center", w: 900 });
+          g.text("보험회사", 0.225, 0.3125, 0.030, "#fff", k, { middle:true, align: "center", w: 900 });
           var k2 = g.k(t, "가해자한테");
           cardBox(g, k2, 0.62, 0.245, 0.31, 0.135, { fill: "#FFF1F3", stroke: "#FFC9D1" });
-          g.text("가해자", 0.775, 0.325, 0.030, P.redD, k2, { align: "center", w: 900 });
+          g.text("가해자", 0.775, 0.3125, 0.030, P.redD, k2, { middle:true, align: "center", w: 900 });
           g.arrow(X(g, 0.40), Y(g, 0.312), X(g, 0.60), Y(g, 0.312), { col: P.orange, lw: 3.6, k: k2, sfx: false });
           g.text("5,000만 원 청구", 0.5, 0.290, 0.023, P.orange, k2, { align: "center", w: 900 });
           note(g, t, "보험금을 낸 그 순간, 청구할 권리가 보험사로 넘어옵니다", 0.430, 0.026, P.ink2, "청구할 권리를");
@@ -6651,8 +6651,8 @@ function scene1() {
             cardBox(g, k, 0.07, 0.640, 0.86, 0.170, {
               grad: g.grad(X(g, 0.07), Y(g, 0.640), X(g, 0.93), Y(g, 0.810), [[0, "#FFF8E6"], [1, "#FFEFC2"]]), stroke: "#FFD98A", sw: 1.6
             });
-            g.text("이게 바로", 0.5, 0.690, 0.024, "#A9791F", k, { align: "center", w: 800 });
-            g.text("청구권대위 · 지급한 때", 0.5, 0.767, 0.038, "#7A4B00", k, { align: "center", w: 900, ul: true, ulc: P.amber });
+            g.text("이게 바로", 0.5, 0.687, 0.024, "#A9791F", k, { middle:true, align: "center", w: 800 });
+            g.text("청구권대위 · 지급한 때", 0.5, 0.763, 0.038, "#7A4B00", k, { middle:true, align: "center", w: 900, ul: true, ulc: P.amber });
             g.cue(t, k.t0 + 0.25, "chime");
           }]
       },
@@ -6680,8 +6680,8 @@ function scene1() {
         s: 13, cap: "전부 지급하면 잔존물 소유권도 보험사로", d: [function (g, t) {
           var k = g.k(t, "전부 지급하고");
           cardBox(g, k, 0.07, 0.755, 0.86, 0.150, { fill: "#F7F3FF", stroke: "#D3C4FF", sw: 1.5 });
-          g.text("전부 지급하면", 0.5, 0.807, 0.026, "#5B3BE0", k, { align: "center", w: 800 });
-          g.text("잔존물 소유권도 보험사로", 0.5, 0.865, 0.034, P.ink, k, { align: "center", w: 900, maxW: 0.62 });
+          g.text("전부 지급하면", 0.5, 0.801, 0.026, "#5B3BE0", k, { middle:true, align: "center", w: 800 });
+          g.text("잔존물 소유권도 보험사로", 0.5, 0.859, 0.034, P.ink, k, { middle:true, align: "center", w: 900, maxW: 0.62 });
           g.cue(t, k.t0 + 0.4, "chime");
         }]
       },
@@ -6702,8 +6702,8 @@ function scene1() {
           g.text("그래서 '전부'", 0.73, 0.455, 0.030, P.greenD, k2, { align: "center", w: 900, maxW: 0.34 });
           g.arrow(X(g, 0.485), Y(g, 0.370), X(g, 0.515), Y(g, 0.370), { col: P.faint, lw: 2.4, k: k2, sfx: false });
           cardBox(g, k2, 0.07, 0.545, 0.86, 0.150, { fill: "#FFFFFF", stroke: "#D9E5FA" });
-          g.text("잔존물대위의 시점", 0.5, 0.596, 0.022, P.sub, k2, { align: "center", w: 700 });
-          g.text("보험금을 전부 지급한 때", 0.5, 0.652, 0.036, P.purple, k2, { align: "center", w: 900, ul: true, ulc: P.purple, maxW: 0.62 });
+          g.text("잔존물대위의 시점", 0.5, 0.592, 0.022, P.sub, k2, { middle:true, align: "center", w: 700 });
+          g.text("보험금을 전부 지급한 때", 0.5, 0.648, 0.036, P.purple, k2, { middle:true, align: "center", w: 900, ul: true, ulc: P.purple, maxW: 0.62 });
           note(g, t, "값을 다 치렀으니까 잔존물도 보험사 것 — 이 논리 하나면 끝", 0.742, 0.025, P.sub, "일부만 줬는데", { fb: .4 });
         }]
       },
@@ -6745,9 +6745,9 @@ function scene1() {
           g.text("대위 X", 0.5, 0.275, 0.084, P.red, k, { align: "center", w: 900, ul: true, ulc: P.red });
           var k2 = g.k(t, "생명보험이나 상해보험");
           cardBox(g, k2, 0.07, 0.360, 0.40, 0.095, { fill: "#FFFFFF", stroke: "#E6EDF9" });
-          g.text("생명보험", 0.245, 0.420, 0.030, P.ink, k2, { align: "center", w: 800 });
+          g.text("생명보험", 0.245, 0.4075, 0.030, P.ink, k2, { middle:true, align: "center", w: 800 });
           cardBox(g, k2, 0.53, 0.360, 0.40, 0.095, { fill: "#FFFFFF", stroke: "#E6EDF9" });
-          g.text("상해보험", 0.705, 0.420, 0.030, P.ink, k2, { align: "center", w: 800 });
+          g.text("상해보험", 0.705, 0.4075, 0.030, P.ink, k2, { middle:true, align: "center", w: 800 });
           g.cross(X(g, 0.432), Y(g, 0.408), X(g, 0.019), P.red, k2);
           g.cross(X(g, 0.892), Y(g, 0.408), X(g, 0.019), P.red, k2);
           note(g, t, "원칙적으로 대위가 적용되지 않습니다", 0.505, 0.028, P.ink2, "원칙적으로");
@@ -6758,10 +6758,10 @@ function scene1() {
         s: 20, cap: "생명·신체는 금액으로 못 정한다 → 대위는 손해보험만", d: [function (g, t) {
           var k = g.k(t, "생명과 신체");
           cardBox(g, k, 0.07, 0.565, 0.86, 0.105, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("생명 · 신체는 금액으로 딱 정할 수 없기 때문", 0.5, 0.628, 0.027, "#8A5A00", k, { align: "center", w: 800, maxW: 0.80 });
+          g.text("생명 · 신체는 금액으로 딱 정할 수 없기 때문", 0.5, 0.6175, 0.027, "#8A5A00", k, { middle:true, align: "center", w: 800, maxW: 0.80 });
           var k2 = g.k(t, "대위는 손해보험");
           cardBox(g, k2, 0.07, 0.690, 0.86, 0.115, { grad: g.grad(X(g, 0.07), Y(g, 0.690), X(g, 0.93), Y(g, 0.805), [[0, "#0F2A66"], [1, "#2F6BFF"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("대위는 손해보험에만", 0.5, 0.762, 0.038, "#fff", k2, { align: "center", w: 900 });
+          g.text("대위는 손해보험에만", 0.5, 0.7475, 0.038, "#fff", k2, { middle:true, align: "center", w: 900 });
           g.cue(t, k2.t0 + 0.2, "chime");
         }]
       },
@@ -6781,8 +6781,8 @@ function scene1() {
             var y = 0.255 + i * 0.165;
             cardBox(g, k, 0.07, y, 0.86, 0.135, { fill: "#FFFFFF", stroke: "#E2EAF7" });
             g.rectPx(X(g, 0.07), Y(g, y), 6, Y(g, 0.135), { fill: rows[i][2], alpha: k.a });
-            g.text(rows[i][0], 0.5, y + 0.062, 0.036, rows[i][2], k, { align: "center", w: 900 });
-            g.text(rows[i][1], 0.5, y + 0.105, 0.022, P.sub, k, { align: "center", w: 700, maxW: 0.60 });
+            g.text(rows[i][0], 0.5, y + 0.046, 0.036, rows[i][2], k, { middle:true, align: "center", w: 900 });
+            g.text(rows[i][1], 0.5, y + 0.089, 0.022, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.60 });
             if (i === 2) g.cue(t, k.t0 + 0.15, "chime");
           }
           var kk = g.k(t, "이 유형은");
@@ -6805,7 +6805,7 @@ function hbar(g, t, x, y, w, h, frac, col, k, label, val) {
     });
   }
   if (label) g.text(label, x, y - 0.010, 0.024, P.sub, k, { w: 800 });
-  if (val) g.text(val, x + w, y + h * 0.5 + 0.009, 0.026, col, k, { w: 900, align: "right" });
+  if (val) g.text(val, x + w, y + h * 0.5, 0.026, col, k, { middle:true, w: 900, align: "right" });
 }
 
 /* ================= 1회 2번 — 보험가액 · 가입금액 · 손해액 ================= */
@@ -6824,8 +6824,8 @@ function scene2() {
             var y = 0.330 + i * 0.125;
             cardBox(g, kk, 0.07, y, 0.86, 0.100, { fill: "#FFFFFF", stroke: "#E6EDF9" });
             g.rectPx(X(g, 0.07), Y(g, y), 6, Y(g, 0.100), { fill: items[i][2], alpha: kk.a });
-            g.text(items[i][0], 0.5, y + 0.048, 0.032, items[i][2], kk, { align: "center", w: 900 });
-            g.text(items[i][1], 0.5, y + 0.083, 0.023, P.sub, kk, { align: "center", w: 700 });
+            g.text(items[i][0], 0.5, y + 0.032, 0.032, items[i][2], kk, { middle:true, align: "center", w: 900 });
+            g.text(items[i][1], 0.5, y + 0.068, 0.023, P.sub, kk, { middle:true, align: "center", w: 700 });
           }
         }]
       },
@@ -6843,9 +6843,9 @@ function scene2() {
           kick(g, t, "용어 정리", P.blue);
           var k = g.k(t, "먼저 보험가액");
           cardBox(g, k, 0.07, 0.120, 0.86, 0.158, { fill: "#F2F7FF", stroke: "#BBD4FF", sw: 1.6 });
-          g.text("보험가액", 0.5, 0.166, 0.026, P.blueD, k, { align: "center", w: 800 });
-          g.text("사고 시점의 시가", 0.5, 0.224, 0.040, P.ink, k, { align: "center", w: 900, ul: true, ulc: P.blue });
-          g.text("그 물건이 실제로 얼마짜리냐", 0.5, 0.260, 0.021, P.sub, k, { align: "center", w: 700, maxW: 0.65 });
+          g.text("보험가액", 0.5, 0.151, 0.026, P.blueD, k, { middle:true, align: "center", w: 800 });
+          g.text("사고 시점의 시가", 0.5, 0.199, 0.040, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.blue });
+          g.text("그 물건이 실제로 얼마짜리냐", 0.5, 0.247, 0.021, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.65 });
         }]
       },
       /* 3. 계약 시점 X */
@@ -6853,7 +6853,7 @@ function scene2() {
         s: 3, cap: "계약할 때 가격 X → 사고 시점 가격 O", d: [function (g, t) {
           var k = g.k(t, "계약할 때");
           cardBox(g, k, 0.07, 0.300, 0.86, 0.075, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("계약할 때 가격 X → 사고 시점의 가격 O", 0.5, 0.347, 0.025, "#8A5A00", k, { align: "center", w: 900, maxW: 0.80 });
+          g.text("계약할 때 가격 X → 사고 시점의 가격 O", 0.5, 0.3375, 0.025, "#8A5A00", k, { middle:true, align: "center", w: 900, maxW: 0.80 });
         }]
       },
       /* 4. 가입금액 */
@@ -6861,9 +6861,9 @@ function scene2() {
         s: 4, cap: "가입금액 = 계약서에 적은 최고 한도", d: [function (g, t) {
           var k = g.k(t, "가입금액은요");
           cardBox(g, k, 0.07, 0.410, 0.86, 0.158, { fill: "#F0FBF6", stroke: "#9FE3C4", sw: 1.6 });
-          g.text("가입금액", 0.5, 0.456, 0.026, P.greenD, k, { align: "center", w: 800 });
-          g.text("계약서의 최고 한도", 0.5, 0.514, 0.040, P.ink, k, { align: "center", w: 900, ul: true, ulc: P.green });
-          g.text("얼마까지 보장받기로 약속했나", 0.5, 0.550, 0.021, P.sub, k, { align: "center", w: 700, maxW: 0.65 });
+          g.text("가입금액", 0.5, 0.441, 0.026, P.greenD, k, { middle:true, align: "center", w: 800 });
+          g.text("계약서의 최고 한도", 0.5, 0.489, 0.040, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.green });
+          g.text("얼마까지 보장받기로 약속했나", 0.5, 0.537, 0.021, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.65 });
         }]
       },
       /* 5. 손해액 */
@@ -6871,9 +6871,9 @@ function scene2() {
         s: 5, cap: "손해액 = 실제로 입은 손해", d: [function (g, t) {
           var k = g.k(t, "손해액은");
           cardBox(g, k, 0.07, 0.590, 0.86, 0.158, { fill: "#FFF6F1", stroke: "#FFD2BC", sw: 1.6 });
-          g.text("손해액", 0.5, 0.636, 0.026, "#B4551B", k, { align: "center", w: 800 });
-          g.text("실제로 입은 손해", 0.5, 0.694, 0.040, P.ink, k, { align: "center", w: 900, ul: true, ulc: P.orange });
-          g.text("돈으로 계산한 금액", 0.5, 0.730, 0.021, P.sub, k, { align: "center", w: 700, maxW: 0.65 });
+          g.text("손해액", 0.5, 0.621, 0.026, "#B4551B", k, { middle:true, align: "center", w: 800 });
+          g.text("실제로 입은 손해", 0.5, 0.669, 0.040, P.ink, k, { middle:true, align: "center", w: 900, ul: true, ulc: P.orange });
+          g.text("돈으로 계산한 금액", 0.5, 0.717, 0.021, P.sub, k, { middle:true, align: "center", w: 700, maxW: 0.65 });
         }]
       },
       /* 6. 건물 예시 */
@@ -6905,7 +6905,7 @@ function scene2() {
           var k = g.k(t, "계약할 때 가격으로 계산");
           cardBox(g, k, 0.07, 0.680, 0.86, 0.100, { fill: "#FFF1F3", stroke: "#FFC9D1", sw: 1.6 });
           g.cross(X(g, 0.125), Y(g, 0.730), X(g, 0.022), P.red, k);
-          g.text("계약할 때 가격으로 계산하면 → 오답", 0.172, 0.741, 0.027, P.redD, k, { w: 900, maxW: 0.72 });
+          g.text("계약할 때 가격으로 계산하면 → 오답", 0.172, 0.73, 0.027, P.redD, k, { middle:true, w: 900, maxW: 0.72 });
           g.text("기준은 언제나 사고 시점", 0.5, 0.845, 0.030, P.ink2, k, { align: "center", w: 800 });
           g.text("보험가액 = 사고 때 시가", 0.5, 0.898, 0.030, P.blueD, k, { align: "center", w: 900 });
         }]
@@ -6947,8 +6947,8 @@ function scene2() {
         s: 11, cap: "한도 = 가액 · 가입금액 중 작은 쪽", d: [function (g, t) {
           var k = g.k(t, "보험금은 보험가액");
           cardBox(g, k, 0.07, 0.705, 0.86, 0.130, { fill: "#FFFFFF", stroke: "#D9E5FA", sw: 1.5 });
-          g.text("보험금 한도", 0.5, 0.750, 0.022, P.sub, k, { align: "center", w: 700 });
-          g.text("가액·가입금액 중 작은 쪽 → 8,000만", 0.5, 0.797, 0.027, P.blueD, k, { align: "center", w: 900, maxW: 0.62 });
+          g.text("보험금 한도", 0.5, 0.74, 0.022, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("가액·가입금액 중 작은 쪽 → 8,000만", 0.5, 0.8, 0.027, P.blueD, k, { middle:true, align: "center", w: 900, maxW: 0.62 });
           g.cue(t, k.t0 + 0.3, "chime");
         }]
       },
@@ -6973,7 +6973,7 @@ function scene2() {
         s: 13, cap: "가액을 못 넘고 · 손해보다도 많이 X", d: [function (g, t) {
           var k = g.k(t, "가입금액이 아무리");
           cardBox(g, k, 0.07, 0.625, 0.86, 0.090, { fill: "#FFF1F3", stroke: "#FFC9D1" });
-          g.text("✕  손해보다 많이 받을 수도 없습니다", 0.5, 0.678, 0.027, P.redD, k, { align: "center", w: 900, maxW: 0.80 });
+          g.text("✕  손해보다 많이 받을 수도 없습니다", 0.5, 0.67, 0.027, P.redD, k, { middle:true, align: "center", w: 900, maxW: 0.80 });
         }]
       },
       /* 14. 원상회복 */
@@ -6981,8 +6981,8 @@ function scene2() {
         s: 14, cap: "보험 = 이득이 아니라 원상회복", d: [function (g, t) {
           var k = g.k(t, "원래대로 돌려놓는");
           cardBox(g, k, 0.07, 0.740, 0.86, 0.115, { grad: g.grad(X(g, 0.07), Y(g, 0.740), X(g, 0.93), Y(g, 0.855), [[0, "#0E7C57"], [1, "#12B981"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("보험 = 원상회복", 0.5, 0.792, 0.036, "#fff", k, { align: "center", w: 900 });
-          g.text("이득을 주는 제도가 아닙니다", 0.5, 0.832, 0.023, "rgba(255,255,255,.85)", k, { align: "center", w: 700 });
+          g.text("보험 = 원상회복", 0.5, 0.7765, 0.036, "#fff", k, { middle:true, align: "center", w: 900 });
+          g.text("이득을 주는 제도가 아닙니다", 0.5, 0.8185, 0.023, "rgba(255,255,255,.85)", k, { middle:true, align: "center", w: 700 });
           g.cue(t, k.t0 + 0.2, "chime");
         }]
       },
@@ -7025,8 +7025,8 @@ function scene2() {
           g.text("많이 받는다?  ✕", 0.5, 0.235, 0.048, P.redD, k2, { align: "center", w: 900 });
           note(g, t, "이 생각이 제일 위험합니다", 0.300, 0.030, P.redD, "제일 위험해요");
           cardBox(g, k, 0.07, 0.360, 0.86, 0.150, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("한도는 언제나", 0.5, 0.412, 0.024, "#8A5A00", k, { align: "center", w: 800 });
-          g.text("가액 · 가입금액 중 작은 쪽", 0.5, 0.472, 0.031, "#7A4B00", k, { align: "center", w: 900, maxW: 0.62 });
+          g.text("한도는 언제나", 0.5, 0.405, 0.024, "#8A5A00", k, { middle:true, align: "center", w: 800 });
+          g.text("가액 · 가입금액 중 작은 쪽", 0.5, 0.465, 0.031, "#7A4B00", k, { middle:true, align: "center", w: 900, maxW: 0.62 });
         }]
       },
       /* 20. 정리 */
@@ -7098,11 +7098,11 @@ function scene3() {
         s: 3, cap: "세금은 미루고, 받을 때 연금소득세", d: [function (g, t) {
           var k = g.k(t, "세금을 미뤄");
           cardBox(g, k, 0.07, 0.455, 0.86, 0.120, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("세금을 미뤄 주는 대신", 0.5, 0.505, 0.026, "#8A5A00", k, { align: "center", w: 800 });
-          g.text("받을 때 세금을 냅니다", 0.5, 0.548, 0.026, "#8A5A00", k, { align: "center", w: 800 });
+          g.text("세금을 미뤄 주는 대신", 0.5, 0.493, 0.026, "#8A5A00", k, { middle:true, align: "center", w: 800 });
+          g.text("받을 때 세금을 냅니다", 0.5, 0.537, 0.026, "#8A5A00", k, { middle:true, align: "center", w: 800 });
           var k2 = g.k(t, "나중에 받을 때");
           cardBox(g, k2, 0.07, 0.600, 0.86, 0.130, { grad: g.grad(X(g, 0.07), Y(g, 0.600), X(g, 0.93), Y(g, 0.730), [[0, "#4B2BB8"], [1, "#7B5CFF"]]), stroke: "rgba(0,0,0,0)" });
-          g.text("그때 내는 세금 = 연금소득세", 0.5, 0.680, 0.032, "#fff", k2, { align: "center", w: 900, maxW: 0.62 });
+          g.text("그때 내는 세금 = 연금소득세", 0.5, 0.665, 0.032, "#fff", k2, { middle:true, align: "center", w: 900, maxW: 0.62 });
           g.cue(t, k2.t0 + 0.2, "chime");
         }]
       },
@@ -7153,14 +7153,14 @@ function scene3() {
           h1(g, t, "이 두 개를 동시에", 0.145, 0.040, P.ink, "수령 요건도");
           var k1 = g.k(t, "55세 이후");
           cardBox(g, k1, 0.07, 0.235, 0.40, 0.230, { fill: "#F2F7FF", stroke: "#BBD4FF", sw: 1.6 });
-          g.text("나이", 0.27, 0.285, 0.022, P.blueD, k1, { align: "center", w: 800 });
-          g.text("55세", 0.27, 0.365, 0.052, P.ink, k1, { align: "center", w: 900 });
-          g.text("이후", 0.27, 0.425, 0.026, P.blueD, k1, { align: "center", w: 800 });
+          g.text("나이", 0.27, 0.284, 0.022, P.blueD, k1, { middle:true, align: "center", w: 800 });
+          g.text("55세", 0.27, 0.35, 0.052, P.ink, k1, { middle:true, align: "center", w: 900 });
+          g.text("이후", 0.27, 0.416, 0.026, P.blueD, k1, { middle:true, align: "center", w: 800 });
           var k2 = g.k(t, "가입 기간 5년");
           cardBox(g, k2, 0.53, 0.235, 0.40, 0.230, { fill: "#F0FBF6", stroke: "#9FE3C4", sw: 1.6 });
-          g.text("가입 기간", 0.73, 0.285, 0.022, P.greenD, k2, { align: "center", w: 800 });
-          g.text("5년", 0.73, 0.365, 0.052, P.ink, k2, { align: "center", w: 900 });
-          g.text("이상", 0.73, 0.425, 0.026, P.greenD, k2, { align: "center", w: 800 });
+          g.text("가입 기간", 0.73, 0.284, 0.022, P.greenD, k2, { middle:true, align: "center", w: 800 });
+          g.text("5년", 0.73, 0.35, 0.052, P.ink, k2, { middle:true, align: "center", w: 900 });
+          g.text("이상", 0.73, 0.416, 0.026, P.greenD, k2, { middle:true, align: "center", w: 800 });
           g.text("+", 0.5, 0.390, 0.040, P.faint, k2, { align: "center", w: 900 });
           note(g, t, "요건을 채워야 연금소득세로 과세됩니다", 0.510, 0.028, P.ink2, "연금으로 받기 시작");
         }]
@@ -7170,8 +7170,8 @@ function scene3() {
         s: 7, cap: "요건을 갖추면 55세부터 나이별 세율", d: [function (g, t) {
           var k = g.k(t, "이 요건을");
           cardBox(g, k, 0.07, 0.575, 0.86, 0.115, { fill: "#FFFFFF", stroke: "#D9E5FA" });
-          g.text("55세부터", 0.5, 0.620, 0.026, P.sub, k, { align: "center", w: 700 });
-          g.text("나이별 세율 5 · 4 · 3%", 0.5, 0.664, 0.030, P.ink, k, { align: "center", w: 900 });
+          g.text("55세부터", 0.5, 0.6105, 0.026, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("나이별 세율 5 · 4 · 3%", 0.5, 0.6545, 0.030, P.ink, k, { middle:true, align: "center", w: 900 });
           g.cue(t, k.t0 + 0.15, "chime");
         }]
       },
@@ -7181,8 +7181,8 @@ function scene3() {
           kick(g, t, "한도 계산", P.blue);
           var k = g.k(t, "한도도 계산");
           cardBox(g, k, 0.07, 0.150, 0.86, 0.200, { fill: "#F2F7FF", stroke: "#BBD4FF", sw: 1.6 });
-          g.text("연금수령한도", 0.5, 0.205, 0.024, P.blueD, k, { align: "center", w: 800 });
-          g.text("평가액 ÷ (11 − 연차) × 120%", 0.5, 0.290, 0.031, P.ink, k, { align: "center", w: 900, maxW: 0.62 });
+          g.text("연금수령한도", 0.5, 0.21, 0.024, P.blueD, k, { middle:true, align: "center", w: 800 });
+          g.text("평가액 ÷ (11 − 연차) × 120%", 0.5, 0.29, 0.031, P.ink, k, { middle:true, align: "center", w: 900, maxW: 0.62 });
           g.text("평가액을 11에서 연차를 뺀 수로 나누고,", 0.5, 0.385, 0.024, P.sub, k, { align: "center", w: 700 });
           g.text("거기에 120%를 곱한다", 0.5, 0.425, 0.024, P.blueD, k, { align: "center", w: 800 });
         }]
@@ -7192,15 +7192,15 @@ function scene3() {
         s: 9, cap: "1억 · 1년차 → 1,200만 원", d: [function (g, t) {
           var k = g.k(t, "예를 들어");
           cardBox(g, k, 0.07, 0.490, 0.265, 0.130, { fill: "#FFFFFF", stroke: "#E2EAF7" });
-          g.text("평가액", 0.202, 0.535, 0.020, P.sub, k, { align: "center", w: 700 });
-          g.text("1억", 0.202, 0.585, 0.032, P.ink, k, { align: "center", w: 900 });
+          g.text("평가액", 0.2025, 0.53, 0.020, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("1억", 0.2025, 0.58, 0.032, P.ink, k, { middle:true, align: "center", w: 900 });
           cardBox(g, k, 0.367, 0.490, 0.265, 0.130, { fill: "#FFFFFF", stroke: "#E2EAF7" });
-          g.text("11 − 1년차", 0.500, 0.535, 0.020, P.sub, k, { align: "center", w: 700 });
-          g.text("÷ 10", 0.500, 0.585, 0.032, P.ink, k, { align: "center", w: 900 });
+          g.text("11 − 1년차", 0.4995, 0.53, 0.020, P.sub, k, { middle:true, align: "center", w: 700 });
+          g.text("÷ 10", 0.4995, 0.58, 0.032, P.ink, k, { middle:true, align: "center", w: 900 });
           var k2 = g.k(t, "여기에 120");
           cardBox(g, k2, 0.665, 0.490, 0.265, 0.130, { fill: "#FFF8E8", stroke: "#FFDF9E" });
-          g.text("× 120%", 0.797, 0.535, 0.020, "#8A5A00", k2, { align: "center", w: 700 });
-          g.text("1,200만", 0.797, 0.585, 0.032, "#7A4B00", k2, { align: "center", w: 900 });
+          g.text("× 120%", 0.7975, 0.53, 0.020, "#8A5A00", k2, { middle:true, align: "center", w: 700 });
+          g.text("1,200만", 0.7975, 0.58, 0.032, "#7A4B00", k2, { middle:true, align: "center", w: 900 });
           g.text("1억 ÷ 10 = 1,000만 원", 0.5, 0.685, 0.032, P.ink, k, { align: "center", w: 800 });
           g.text("× 120% = 1,200만 원", 0.5, 0.755, 0.040, P.blueD, k2, { align: "center", w: 900, ul: true, ulc: P.blue });
           g.cue(t, k2.t0 + 0.25, "chime");
@@ -7239,10 +7239,10 @@ function scene3() {
         s: 13, cap: "단순 갈아타기도 부득이한 사유 아님 → 15%", d: [function (g, t) {
           var k = g.k(t, "더 좋은");
           cardBox(g, k, 0.07, 0.655, 0.86, 0.105, { fill: "#FFF1F3", stroke: "#FFC9D1", sw: 1.5 });
-          g.text("단순 갈아타기 해지 → 부득이한 사유 X", 0.5, 0.717, 0.026, P.redD, k, { align: "center", w: 900, maxW: 0.80 });
+          g.text("단순 갈아타기 해지 → 부득이한 사유 X", 0.5, 0.7075, 0.026, P.redD, k, { middle:true, align: "center", w: 900, maxW: 0.80 });
           var k2 = g.k(t, "부득이한 사유");
           cardBox(g, k2, 0.07, 0.775, 0.86, 0.100, { fill: "#FFFFFF", stroke: "#E2EAF7" });
-          g.text("부득이한 사유 = 천재지변 · 해외 이주 · 파산", 0.5, 0.835, 0.023, P.sub, k2, { align: "center", w: 700, maxW: 0.80 });
+          g.text("부득이한 사유 = 천재지변 · 해외 이주 · 파산", 0.5, 0.825, 0.023, P.sub, k2, { middle:true, align: "center", w: 700, maxW: 0.80 });
         }]
       },
       /* 14. 보기 1 */
@@ -7551,35 +7551,48 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       var a = (typeof k === "number") ? k : (k && k.a != null ? k.a : 1);
       var pp = (k && k.p != null) ? k.p : a;
       if (a <= 0.004) return 0;
-      /* 글자 크기 기준: 가로(W) 기준을 쓰되, 세로가 짧은 화면에서는 H 기준으로 한 번 더 묶는다.
-         (세로로 긴 화면 390×844 에서는 예전과 똑같고, 360×640 같은 작은 화면에서만 작아져
-          카드 안에서 두 줄이 겹치는 일이 없다.) */
-      var unit = Math.min(W * o.scale, H * (W > H*.86 ? .94 : .775));
-      var size = fs * unit;
+      // 글꼴의 기준선 대신 실제 잉크 영역을 잰다. 한 문단은 같은 크기로 맞춘다.
+      var rows=Array.isArray(str)?str:[str];
+      if(!rows.length)return 0;
+      var unit=Math.min(W*o.scale,H*(W>H*.86 ? .94 : .775));
+      var size=fs*unit, maxW=(opt.maxW==null ? .92 : opt.maxW)*W, maxH=(opt.maxH||1)*H;
+      var metrics=[], step, full, height, i;
       ctx.save();
-      ctx.font = (opt.w || 800) + " " + size.toFixed(1) + "px " + FONT;
-      ctx.textBaseline = "alphabetic";
-      var full = ctx.measureText(str).width;
-      var maxW = (opt.maxW == null ? 0.92 : opt.maxW) * W;
-      if (full > maxW && full > 0) {
-        size *= maxW / full;
-        ctx.font = (opt.w || 800) + " " + size.toFixed(1) + "px " + FONT;
-        full = ctx.measureText(str).width;
+      ctx.textBaseline="alphabetic"; ctx.textAlign="left";
+      for(var pass=0;pass<5;pass++){
+        ctx.font=(opt.w||800)+" "+size.toFixed(2)+"px "+FONT;
+        step=size*1.42;
+        full=0;
+        for(i=0;i<rows.length;i++){
+          var m=ctx.measureText(rows[i]);
+          var left=Number.isFinite(m.actualBoundingBoxLeft)?m.actualBoundingBoxLeft:0;
+          var right=Number.isFinite(m.actualBoundingBoxRight)?m.actualBoundingBoxRight:m.width;
+          metrics[i]={left:left,right:right,
+            up:Number.isFinite(m.actualBoundingBoxAscent)?m.actualBoundingBoxAscent:size*.8,
+            down:Number.isFinite(m.actualBoundingBoxDescent)?m.actualBoundingBoxDescent:size*.12};
+          full=Math.max(full,right+left);
+        }
+        height=metrics[0].up+(rows.length-1)*step+metrics[rows.length-1].down;
+        var ratio=Math.min(maxW/Math.max(1,full),maxH/Math.max(1,height));
+        if(ratio>=1 || pass===4)break;
+        // 작은 글꼴에서는 브라우저가 여러 크기를 같은 픽셀 폭으로 반올림할 수 있다.
+        size=Math.min(size*ratio*.995, size-.4);
       }
-      var align = opt.align || "left";
-      var x0 = fx * W, y0 = fy * H;
-      if (align === "center") x0 -= full / 2;
-      else if (align === "right") x0 -= full;
-      x0 = clamp(x0, W * 0.04, Math.max(W * 0.04, W * 0.96 - full));
-      var rise = (1 - ease(a)) * size * 0.20;
-      ctx.globalAlpha = a * (opt.a == null ? 1 : opt.a);
-      ctx.fillStyle = col;
-      if (opt.sh) { ctx.shadowColor = opt.sh; ctx.shadowBlur = size * 0.22; ctx.shadowOffsetY = size * 0.05; }
-      ctx.fillText(str, x0, y0 - rise);
+      var align=opt.align||"left", y0=fy*H, x0=fx*W;
+      if(opt.middle)y0+=metrics[0].up-height/2;
+      var rise=(1-ease(a))*size*.20;
+      ctx.globalAlpha=a*(opt.a==null?1:opt.a); ctx.fillStyle=col;
+      if(opt.sh){ctx.shadowColor=opt.sh;ctx.shadowBlur=size*.22;ctx.shadowOffsetY=size*.05;}
+      for(i=0;i<rows.length;i++){
+        var bounds=metrics[i];
+        x0=fx*W;
+        if(align==="center")x0-=(bounds.right-bounds.left)/2;
+        else if(align==="right")x0-=bounds.right;
+        x0=clamp(x0,W*.04+bounds.left,W*.96-bounds.right);
+        ctx.fillText(rows[i],x0,y0+i*step-rise);
+      }
       ctx.restore();
-      if (opt.ul) {
-        o.uline(x0, y0 + size * 0.20, full, { col: opt.ulc || col, k: { a: a, p: pp }, lw: opt.ulw || Math.max(2.6, size * 0.075) });
-      }
+      if(opt.ul)o.uline(x0-metrics[0].left,y0+size*.20,full,{col:opt.ulc||col,k:{a:a,p:pp},lw:opt.ulw||Math.max(2.6,size*.075)});
       return full;
     };
 
@@ -7946,6 +7959,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     var cap = "", idx = -1, k;
     for (k = 0; k < st.caps.length; k++) { if (t >= st.caps[k].t0 && t < st.caps[k].t1) { cap = st.caps[k].cap; idx = k; break; } }
     if (idx < 0 && st.caps.length && t >= st.dur - 0.1) cap = st.caps[st.caps.length - 1].cap;
+    cap = cap.replace(/(\d[조억천백만]*) 원/g,"$1\u00a0원");
     var capEl = $("vodCap");
     if (capEl) {
       var span = capEl.firstChild;

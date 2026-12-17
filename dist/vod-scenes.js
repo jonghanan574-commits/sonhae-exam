@@ -173,7 +173,7 @@
     [["senior","노후 실손","높은 자기부담"],["bill","병원비","본인 몫 확인"]], // 노후 실손
     [["child","아래 경계","최저 연령"],["senior","위 경계","최고 연령"]], // 계약과 가입 연령
   ];
-  const {P,cardBox,badge,icon,text,gradient}=art;
+  const {P,cardBox,badge,icon,text,gradient,cell}=art;
   const blue=P.blueD, green=P.greenD, red=P.redD, indigo="#6442B9", amber="#A34813";
   const tones=[blue,indigo,green], tints=["#E7F1FF","#F1EDFF","#DEF8EE"];
   const clamp=x=>Math.min(1,Math.max(0,x));
@@ -266,7 +266,7 @@
     function note(s,y=.598,h=.326,c=blue,a=z){
       box(.061,y,.878,h,a);
       line(.086,y+.043,.011,h-.086,c,a);
-      para(g,a,s,y+h/2,Math.max(3,Math.floor((h-.031)/.038)),s.length>100?.028:s.length>70?.031:s.length>40?.034:.038,P.ink,.744,.519);
+      para(g,a,s,y+h/2,Math.max(3,Math.floor((h-.031)/.038)),s.length>100?.028:s.length>70?.031:s.length>40?.034:.038,P.ink,.744,.5,h-.065);
     }
     function strip(left,right){
       const f=.35;
@@ -286,11 +286,13 @@
       cue(.48,"coin");
     }
     function numbers(list,y=.802){
-      const d=.828/list.length;
+      const d=.828/list.length, h=.104, visible=at(.13);
+      // 상자는 한 줄로 함께 나타나고, 발화 순서에 따라 테두리만 강조한다.
       list.forEach((v,j)=>{
-        const x=.086+d*(j+.5), f=.13+.48*j/list.length, a=at(f);
-        box(x-d*.473,y,d*.946,.104,a,tints[j],"#D7E2F9");
-        lbl(v,x,y+.068,d*.85,a,tones[j],.037);
+        const x=.5+d*(j-(list.length-1)/2), f=.13+.48*j/list.length;
+        const active=elapsed/dur>=f && elapsed/dur<f+.48/list.length;
+        box(x-d*.473,y,d*.946,h,visible,tints[j],active?tones[j]:"#D7E2F9");
+        cell(g,v,x,y+h/2,.037,tones[j],visible,d*.85,h*.74);
         cue(f,"pop");
       });
     }
@@ -315,9 +317,9 @@
           const y=.302+j*.155, f=j*.4, a=at(f);
           line(.092,y-.066,.816,.137,tints[j],a);
           tile(id,.182,y,.122,a,tones[j]);
-          lbl(input,.413,y+.012,.291,a,P.ink,.032);
+          cell(g,input,.413,y+.0025,.032,P.ink,a,.291,.099);
           g.arrow(W*.58,H*y,W*.644,H*y,{k:at(f+.08),col:tones[j],lw:2.5,head:6});
-          lbl(output,.77,y+.012,.218,at(f+.16),tones[j],.034);
+          cell(g,output,.77,y+.0025,.034,tones[j],at(f+.16),.218,.099);
           cue(f+.16,"pop");
         });
       }
@@ -475,7 +477,7 @@
             const count=clues.length;
             clues.forEach((s,j)=>{
               const y=.375+(j-(count-1)/2)*.095, a=at(.1+j*.18);
-              line(.424,y-.037,.438,.079,tints[j],a);lbl(s,.643,y+.014,.395,a,tones[j],.038);
+              line(.424,y-.037,.438,.079,tints[j],a);cell(g,s,.643,y+.0025,.038,tones[j],a,.395,.065);
             });cue(.24,"coin");return;
           }
           tile(tail===lead?"bank":tail,.737,.38,.212,at(.32),green);
@@ -527,9 +529,9 @@
           const y=.207+j*.188,f=j*.38,a=at(f);
           box(.062,y,.876,.169,a,tints[j],"#D0DDF2");
           tile(id,.18,y+.082,.154,a,tones[j]);
-          lbl(what,.412,y+.098,.305,a,P.ink2,.031);
+          cell(g,what,.412,y+.0845,.031,P.ink2,a,.305,.117);
           g.arrow(W*.581,H*(y+.086),W*.651,H*(y+.086),{k:at(f+.06),col:tones[j],lw:2.3,head:7});
-          lbl(result,.791,y+.098,.236,at(f+.14),tones[j],.035);cue(f+.14,"pop");
+          cell(g,result,.791,y+.0845,.035,tones[j],at(f+.14),.236,.117);cue(f+.14,"pop");
         });
       }
       note(caption,.603,.333,green);return;
@@ -541,10 +543,10 @@
       header("보기 "+(no+1)+"번",continued?(truth&&!positive?"어떻게 고칠까요?":"근거와 대조하기"):modes[mode],continued?indigo:blue);
       box(.06,.211,.88,.245,k,positive?"#E7FAF2":"#FFF0EF",positive?"#B3E8CC":"#FFCECB");
       g.disc(no+1,W*.161,H*.292,U*.046,c,"#fff",k);
-      lbl(label,.467,.304,.423,k,c,.035);
+      cell(g,label,.5,.292,.035,c,k,.48,.071);
       const symbol=prop(opt,prop(why,pic));
       tile(symbol,.825,.287,.109,k,c);
-      para(g,k,opt,.387,4,.03,P.ink,.776);
+      para(g,k,opt,.387,4,.03,P.ink,.776,.5,.108);
       if(hit)pen(g,t,start+.25,"oval",.161,.292,.063*U/W,.063*U/H);
       cue(.08,continued?"paper":hit?"chime":"pop");
       if(delta){
@@ -559,7 +561,7 @@
           lbl(s,.767,y,.253,a,j?green:red,.033);
         });
         lbl(delta,.5,.754,.7,at(.35),indigo,.041);
-        para(g,at(.4),why,.838,4,.026,P.ink,.765);return;
+        para(g,at(.4),why,.838,4,.026,P.ink,.765,.5,.123);return;
       }
       const clue=cues.find(([re])=>re.test(opt));
       const different=continued&&caption!==why&&caption.length>16;
@@ -571,7 +573,7 @@
       const focus=continued && truth && opt.match(/무조건|전액|항상|모두|모든|반드시|관계없이|보상하지 않|아니다|할 수 없다|예외 없이|전부|만으로|일체|오직|않는다|아니한다/);
       if(focus){
         line(.104,.538,.332,.094,positive?"#DBF9EA":"#FFE5E3",z);
-        lbl(focus[0],.27,.599,.302,z,c,.036);
+        cell(g,focus[0],.27,.585,.036,c,z,.302,.074);
         if(!positive)pen(g,t,start+dur*.21,"oval",.27,.585,.155,.044);
         tile(id,.551,.585,.12,at(.19),green);
         lbl(positive?"적용 범위":"예외 확인",.752,.599,.235,at(.24),indigo,.032);
@@ -580,7 +582,7 @@
         figs.forEach((s,j)=>{
           const x=.111+w*(j+.5),a=at(.055+.1*j);
           line(x-w*.472,.538,w*.944,.094,tints[j],a);
-          lbl(s,x,.599,w*.85,a,tones[j],.036);
+          cell(g,s,x,.585,.036,tones[j],a,w*.85,.074);
         });
       }else if(continued && mode==="who"){
         tile("person",.201,.59,.147,z);
@@ -596,9 +598,9 @@
         lbl(clue?.[1]||tag,.591,.601,.54,z,indigo,.036);
       }
       if(!truth&&!continued&&answer!==opt){
-        para(g,z,answer,.707,3,.03,green,.773);
-        para(g,at(.2),reason,.824,5,.026,P.ink,.773);
-      }else para(g,at(.15),reason,.779,6,.032,P.ink,.77);
+        para(g,z,answer,.702,3,.03,green,.773,.5,.091);
+        para(g,at(.2),reason,.824,5,.026,P.ink,.773,.5,.134);
+      }else para(g,at(.15),reason,.779,6,.032,P.ink,.77,.5,.22);
       return;
     }
     if(kind==="summary"){

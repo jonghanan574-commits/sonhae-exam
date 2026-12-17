@@ -3,7 +3,7 @@
  * 순서대로 붙인다. 화면 전환과 자막은 같은 음원 구간을 기준으로 삼는다. */
 (function(art){
   "use strict";
-  const {P,cardBox,badge,text,gradient}=art;
+  const {P,cardBox,badge,text,gradient,cell,wrap}=art;
   const blue=P.blueD,green=P.greenD;
   const tips=[["absolute","항상","무조건","전부","전액","오직","일절","모든","예외 없이","반드시","관계없이","전혀","한정","만을","만으로","절대"],["limits","한도","이내","이상","미만","초과","이하"],["expense","자기부담","공제","지급보험금","본인부담"],["agency","체결권","권한","대리점","중개사","설계사","중개업자","수령권","보험회사만"],["proof","약관","청약서","서면","등기","사본","서류","증명서","증권"],["loss","손해","비용","사고","재산","발화","누수","지진","벼락"],["person","피보험자","보험계약자","보험수익자","보험자","피해자","운전자","배우자"],["hospital","입원","통원","외래","급여","치료","진료","의료비"],["dates","기산","이후","이전","체결일","발생일","보험기간","시점","종료일","개시일","당일","기준일","청약일","경과"],["period","개월","년간","일간","일 이내","일 전","기한","년 이내","년 이상","기간","해당일","영업일"],["rate","%","비율","배율","지급률","퍼센트","부담률"],["money","만원","만 원","억원","억 원","보험료","보험금","환급금"],["combination","㉠","㉡","㉢","㉣","ㄱ","ㄴ","ㄷ","ㄹ","①","②","③","④"],["parts","·",","," 및 "," + ","→"],["invalid","해지","취소","무효","해제","부활","실효"],["notice","통지","고지","신고","보고","등록","허가"],["duty","의무","강제","임의","필수"],["deny","필요가 없다","할 수 없다","가능하다","금지","불가능","제한","하지 않는다","아니다","않아도"],["result","보상","면책","배상","담보","보장","지급","인정"],["insurance","보험"]];
   const modes={right:"옳은 설명 찾기",wrong:"틀린 설명 찾기",except:"예외 찾기",number:"숫자와 단위",who:"누구의 역할일까?",time:"기간과 시점",math:"계산 순서",what:"조건 찾기"};
@@ -154,21 +154,8 @@
     c.stroke();c.restore();
     if(p<.24)g.mark();
   }
-  function wrap(s,limit){
-    let lines=[],buf="";
-    for(let w of s.trim().split(/\s+/)){
-      if(buf&&buf.length+1+w.length>limit){lines.push(buf);buf="";}
-      while(w.length>limit){lines.push(w.slice(0,limit));w=w.slice(limit);}
-      buf+=(buf?" ":"")+w;
-    }
-    if(buf)lines.push(buf);
-    return lines;
-  }
-  function para(g,k,s,mid,max=5,fs=.038,col=P.ink,width=.76,x=.5){
-    let limit=fs>=.038?18:22, lines=wrap(s,limit);
-    while(lines.length>max)lines=wrap(s,++limit);
-    const step=Math.min(fs*1.42*Math.min(g.W*g.scale/g.H,.775),.29/max+.006);
-    lines.forEach((v,i)=>text(g,v,x,mid+step*(i-(lines.length-1)/2+.255),fs,col,k,width));
+  function para(g,k,s,mid,max=5,fs=.038,col=P.ink,width=.76,x=.5,height=.285){
+    cell(g,wrap(s,fs>=.038?18:22,max),x,mid,fs,col,k,width,height);
   }
   function keys(s){
     const found=s.match(/\d[\d,.]*(?:[~∼]\d+)?\s*(?:[천만억]*\s*원|%|개월|년|일|회|등급|명|점|층|세|시간|주|㎡|배|건)(?:\s*(?:미만|이상|초과|이하|이내))?/g)||[];
@@ -200,9 +187,9 @@
         const s=start+dur*(.54+.34*j/n), b=g.kAt(t,s);
         const y=.692+(j-(n-1)/2)*step;
         cardBox(g,k,.159,y-step*.43,.682,step*.86,{fill:"#FFFFFFBD",stroke:"#F8E7BC",shadow:false,r:9});
-        text(g,word[0],.259,y+.012,.041,[blue,P.purple,green,"#A94311"][j%4],k,.11);
+        cell(g,word[0],.259,y,.041,[blue,P.purple,green,"#A94311"][j%4],k,.11,step*.73);
         g.arrow(.347*W,y*H,.427*W,y*H,{col:blue,k:b,sfx:false});
-        text(g,word,.598,y+.012,.038,P.ink,b,.374);
+        cell(g,word,.617,y,.038,P.ink,b,.353,step*.73);
         g.cue(t,s,"pop");
       });
       if(item.label)text(g,"정답 "+(item.answer+1)+"번",.5,.88,.03,blue,k,.7);
@@ -214,7 +201,7 @@
         const s=start+.13+j*.26,y=.222+j*.178,b=g.kAt(t,s);
         cardBox(g,b,.06,y,.88,.153,{stroke:"#CFDEFA"});
         g.disc(j+1,W*.14,H*(y+.077),.039*U,blue,"#FFF",b);
-        para(g,b,o,y+.076,4,.031,P.ink,.662,.555);g.cue(t,s,"pop");
+        para(g,b,o,y+.0765,4,.031,P.ink,.662,.555,.126);g.cue(t,s,"pop");
       });
       return;
     }

@@ -10,6 +10,27 @@
   function text(g, str, x, y, fs, col, k, width, align="center", weight=800) {
     g.text(str, x, y, fs, col, k, {align, maxW:width, w:weight});
   }
+  // x, y는 카드(또는 아이콘을 뺀 본문 영역)의 정중앙이다.
+  function cell(g,str,x,y,fs,col,k,width,height,align="center",weight=800){
+    g.text(str,x,y,fs,col,k,{align,middle:true,maxW:width,maxH:height,w:weight});
+  }
+  // 금액과 '원'을 한 단위로 묶고, 긴 문장은 전체 문단이 상자 안에 들어갈 때까지 줄 폭을 조절한다.
+  function wrap(s,limit,max=Infinity){
+    const words=s.trim().replace(/\s+/g," ").replace(/(\d[조억천백만]*) 원/g,"$1\u00a0원").split(" ");
+    let rows;
+    do{
+      rows=[];
+      let line="";
+      for(let word of words){
+        if(line && line.length+1+word.length>limit){rows.push(line);line="";}
+        while(word.length>limit){rows.push(word.slice(0,limit));word=word.slice(limit);}
+        line+=(line?" ":"")+word;
+      }
+      if(line)rows.push(line);
+      limit++;
+    }while(rows.length>max);
+    return rows.map(v=>v.replace(/\u00a0/g," "));
+  }
   function gradient(g, top, bottom, c1, c2) {
     return g.grad(g.W*.15,g.H*top,g.W*.85,g.H*bottom,[[0,c1],[1,c2]]);
   }
@@ -388,16 +409,16 @@
         const [id,label,value]=rows[j];
         cardBox(g,start(j),x,.223,.425,.416,{grad:gradient(g,.22,.64,white,kind==="select"?(j?paper[2]:"#FFF1F3"):paper[j])});
         icon(g,id,W*(x+.2125),H*.354,short*.235,start(j),t,col);
-        text(g,label,x+.2125,.516,.030,P.sub,start(j),.383);
-        text(g,value,x+.2125,.586,.043,col,at(j),.38);
+        cell(g,label,x+.2125,.504,.030,P.sub,start(j),.383,.053);
+        cell(g,value,x+.2125,.57,.043,col,at(j),.38,.062);
         if(kind==="select") (j?g.check:g.cross)(W*(x+.35),H*.271,short*.034,col,at(j));
       }
       const z=at(2);
       g.arrow(W*.5,H*.655,W*.5,H*.712,{col:P.blue,k:start(2),lw:3});
       cardBox(g,start(2),.06,.732,.88,.2,{stroke:"#BCDAFF",grad:gradient(g,.73,.93,white,"#EDF6FF")});
       icon(g,rows[2][0],W*.197,H*.831,short*.167,z,t,P.greenD);
-      text(g,rows[2][1],.599,.808,.030,P.sub,start(2),.55);
-      text(g,rows[2][2],.599,.882,.044,P.blueD,z,.58);
+      cell(g,rows[2][1],.599,.795,.030,P.sub,start(2),.55,.057);
+      cell(g,rows[2][2],.599,.865,.044,P.blueD,z,.58,.062);
     } else if (["line","steps","bars","stack","math","split"].includes(kind)) {
       const timeline=kind==="line"||kind==="steps", bars=kind==="bars"||kind==="math"||kind==="split";
       for(let j=0;j<3;j++) {
@@ -410,8 +431,8 @@
         }
         cardBox(g,ka,x,y,.935-x,.204,{grad:gradient(g,y,y+.204,white,paper[j]),stroke:"#D5E5FF"});
         icon(g,id,W*(x+.127),H*(y+.1),short*.185,ka,t,col);
-        text(g,label,x+.253,y+(bars ? .057:.079),.03,P.sub,ka,.64-x,"left");
-        text(g,value,x+.253,y+(bars ? .126:.151),.043,col,k,.654-x,"left");
+        cell(g,label,x+.253,y+(bars ? .045:.067),.03,P.sub,ka,.64-x,.052,"left");
+        cell(g,value,x+.253,y+(bars ? .11:.133),.043,col,k,.654-x,.059,"left");
         if(bars) {
           const bar=(v,c)=>g.card(W*.318,H*(y+.155),W*.55*v,H*.018,{fill:c,shadow:false,r:8});
           bar(1,"#DFE8F8");
@@ -436,8 +457,8 @@
         cardBox(g,start(j),.06,y,.88,.114,{fill:j===2?"#EDFCF7":white,stroke:j===2?"#A4E7CF":P.line});
         const x=.113;
         g.ellipse(W*x,H*(y+.058),short*.016,short*.016,{fill:colors[j],alpha:start(j).a});
-        text(g,rows[j][1],.154,y+.069,.03,P.sub,start(j),.31,"left");
-        text(g,rows[j][2],.884,y+.071,.038,colors[j],at(j),.414,"right");
+        cell(g,rows[j][1],.154,y+.057,.03,P.sub,start(j),.31,.086,"left");
+        cell(g,rows[j][2],.884,y+.057,.038,colors[j],at(j),.414,.086,"right");
       }
     }
     const id=rows[i][0], eventful=["door","burn","crash","ride"].includes(kind);
@@ -454,8 +475,8 @@
     const color=hit?P.greenD:P.sub;
     cardBox(g,k,.057,y,.886,.155,{fill:hit?"#E9FAF4":white,stroke:hit?"#6CD3AC":P.line,sw:hit?2:1});
     g.disc(i+1,g.W*.123,g.H*(y+.0775),Math.min(.036*g.W,.044*g.H),hit?P.greenD:"#E8EEF9",hit?white:P.ink2,k);
-    text(g,label,.197,y+.065,.032,P.ink,k,.688,"left");
-    text(g,reason,.197,y+.12,.027,color,k,.692,"left",700);
+    cell(g,label,.197,y+.049,.032,P.ink,k,.688,.05,"left");
+    cell(g,reason,.197,y+.106,.027,color,k,.692,.05,"left",700);
     if(hit){
       g.cue(t,k.t0+.14,"chime");
       window.VOD_STUDY?.pen(g,t,k.t0+.22,"oval",.123,y+.0775,.053,.047);
@@ -464,5 +485,5 @@
   }
 
 
-  Object.assign(art,{text,icon,impact,heading,renderPage,review,gradient});
+  Object.assign(art,{text,cell,wrap,icon,impact,heading,renderPage,review,gradient});
 })(window.VOD_ART);

@@ -4,25 +4,11 @@
  */
 (function(art){
   "use strict";
-  const {P,cardBox,badge,car,road,building,fire,smoke,impact,icon,text,gradient}=art;
+  const {P,cardBox,badge,car,road,building,fire,smoke,impact,icon,text,gradient,cell,wrap}=art;
   const blue=P.blueD, green=P.greenD, red=P.redD, white="#FFF";
   const clean=s=>s.replace(/\s+/g," ").trim();
-  function lines(s,n){
-    let words=clean(s).split(" "), parts=[], buffer="";
-    for(let w of words){
-      if(buffer && (buffer+" "+w).length>n){parts.push(buffer); buffer="";}
-      while(w.length>n){parts.push(w.slice(0,n));w=w.slice(n);}
-      buffer+= (buffer?" ":"")+w;
-    }
-    if(buffer)parts.push(buffer);
-    return parts;
-  }
-  function copy(g,k,s,y,limit,width,rows,fs,col=P.ink){
-    let shown=lines(s,limit);
-    // 긴 보기는 마지막 조건까지 보이도록 줄 폭을 먼저 조절한다.
-    while(shown.length>rows)shown=lines(s,++limit);
-    const step=fs*1.38*Math.min(g.W*g.scale/g.H,.775);
-    shown.forEach((line,i)=>text(g,line,.5,y+(i-(shown.length-1)/2)*step+.26*step,fs,col,k,width));
+  function copy(g,k,s,y,limit,width,rows,fs,height){
+    cell(g,wrap(s,limit,rows),.5,y,fs,P.ink,k,width,height);
   }
   function title(g,t,k,name,topic,pg){
     const c=[P.blue,P.purple,P.greenD,P.orange,P.blue][pg];
@@ -41,7 +27,7 @@
       const x=.07+j*width, b=g.kAt(t,k.t0+.24+j*.31);
       const tint=[blue,P.purple,green][(pg+j)%3];
       cardBox(g,b,x+.012,y,width-.024,.095,{fill:["#E6F1FF","#F0ECFF","#DCF9EF"][(pg+j)%3],shadow:false});
-      text(g,s,x+.5*width,y+.061,.036,tint,b,width-.06);
+      cell(g,s,x+.5*width,y+.0475,.036,tint,b,width-.06,.072);
       g.cue(t,b.t0,"pop");
     });
   }
@@ -101,7 +87,7 @@
   }
   // 긴 설명은 화면에서 잘리지 않도록 한 문장 안에서도 호흡 단위로 바꿔 준다.
   function captions(s){
-    const a=lines(s,25),result=[];
+    const a=wrap(s,25),result=[];
     while(a.length)result.push(a.splice(0,2).join(" "));
     return result;
   }
@@ -144,24 +130,21 @@
           if(j===0){
             cardBox(g,k,.061,.225,.878,.47,{stroke:"#CFDFF5"});
             icon(g,"search",.5*W,.333*H,unit*.19,k,t,blue);
-            copy(g,k,head,.533,23,.77,5,.033);
+            copy(g,k,head,.545,23,.77,5,.033,.235);
             badge(g,t,.192,.75,.616,.086,wrong?"틀린 설명을 골라요":"묻는 조건을 확인하세요",wrong?P.redD:blue,show,.032);
             g.cue(t,start+.1,"paper");
           }else if(j===1){
             scene(g,t,k,type,matchIcon(q.q+" "+selected),caseText);
             cardBox(g,show,.06,.55,.88,.355,{stroke:"#D1E2FD"});
             text(g,"이런 상황을 생각해 보세요",.5,.625,.028,P.purple,show,.7);
-            copy(g,show,caseText,.753,22,.79,5,.036);
+            copy(g,show,caseText,.757,22,.79,5,.036,.225);
           }else if(j===2){
             cardBox(g,k,.06,.217,.88,.23,{fill:wrong?"#FFF0F2":"#E5FBF4",stroke:wrong?"#FFC1CD":"#ACE7D4"});
             g.disc(answer+1,.155*W,.333*H,.055*unit,sign,white,k);
-            let words=lines(selected,20);
-            if(words.length>5)words=lines(selected,23);
-            const step=Math.min(.042,.033*unit/H*1.4);
-            words.forEach((s,l)=>text(g,s,.566,.345+step*(l-(words.length-1)/2),.031,sign,k,.645));
+            cell(g,wrap(selected,20,5),.55,.332,.031,sign,k,.645,.19);
             cardBox(g,show,.06,.475,.88,.459,{stroke:"#CFDFF5"});
             text(g,wrong?"이 표현은 왜 틀릴까요?":"판단 기준",.5,.55,.032,blue,show,.77);
-            copy(g,show,basis,flags.length ? .671 : .716,26,.79,flags.length?5:7,.027);
+            copy(g,show,basis,flags.length ? .679 : .732,26,.79,flags.length?5:7,.027,flags.length ? .185 : .294);
             if(flags.length){
               figures(g,t,show,flags,.8,0);
               study.pen(g,t,start+.68,"oval",.07+.43/flags.length,.848,Math.min(.235,.42/flags.length),.049);
@@ -171,14 +154,14 @@
             cardBox(g,k,.06,.225,.88,.69,{grad:gradient(g,.225,.91,"#FFF6E6",white),stroke:"#FFD790"});
             icon(g,matchIcon(q.c),.5*W,.362*H,.218*unit,k,t,P.orange);
             text(g,"헷갈리기 쉬운 부분",.5,.548,.035,"#9B4A09",k,.72);
-            copy(g,show,trapText,.709,22,.77,5,.037);
+            copy(g,show,trapText,.717,22,.77,5,.037,.249);
             g.cue(t,start+.12,"alert");
           }else{
             cardBox(g,k,.06,.224,.88,.687,{grad:gradient(g,.22,.91,white,"#E8F1FF"),stroke:"#BCD4F7"});
             const z=g.kAt(t,start+.25);
             g.disc(answer+1,.5*W,.394*H,unit*.107,blue,white,z);
             text(g,wrong?"정답 · 틀린 설명":"정답",.5,.574,.039,sign,z,.76);
-            copy(g,z,selected,.734,21,.78,6,.034);
+            copy(g,z,selected,.735,21,.78,6,.034,.256);
             study.pen(g,t,start+.64,"oval",.5,.394,unit*.14/W,unit*.14/H);
             g.cue(t,start+.31,"chime");
           }
