@@ -702,8 +702,7 @@
     .vodCtl #vodSpeed{width:40px;font-family:Arial,sans-serif}
     .vodCap{padding-inline:9px;font-size:12px}
   }
-  /* 가로에서도 한 장의 판서를 사용한다. 제목과 닫기는 상단 모서리에 두고
-     판서 아래의 자막과 조작부는 기기의 안전 영역 안에 한 줄씩 배치한다. */
+  /* 가로에서는 별도 자막 줄 없이 재생바까지 한 장의 판서를 사용한다. */
   .vodRotate{pointer-events:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
     gap:4px;height:32px;padding:0 9px;border:1px solid #D4E1FA;border-radius:16px;
     color:#1B45B8;background:#F3F7FF;font:800 12px/1 "Pretendard Variable",sans-serif;touch-action:manipulation}
@@ -735,9 +734,7 @@
   .vodWide .vodTop .vt span{font-size:clamp(11px,1.3vmax,15px)}
   .vodWide .vodTop .vodX{pointer-events:auto;width:clamp(32px,9vmin,44px);height:clamp(32px,9vmin,44px);
     color:#16223C;background:rgba(255,255,255,.93);box-shadow:0 2px 8px #1B325516}
-  .vodWide .vodCap{order:1;min-height:0;max-height:none;height:2.72em;line-height:1.28;
-    font-size:clamp(12px,min(2.1vmax,4.2vmin),22px);padding:0 2.4%;border:0}
-  .vodWide .vodCap span{max-width:max(var(--lesson-width),min(100%,36em))}
+  .vodWide .vodCap{display:none}
   .vodWide .vodCtl{order:2;gap:clamp(5px,1.05vmax,14px);border:0;
     padding:2px max(2%,calc((100% - var(--lesson-width)) / 2)) 5px}
   .vodWide .vodCtl .vcb{height:clamp(32px,9.5vmin,46px);min-width:clamp(36px,5.8vmax,60px);
@@ -7965,7 +7962,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     // 양쪽 여백은 각각 최대 1/6, 작은 화면은 조작부 너비를 확보한다.
     // 재생바가 사라져 높이가 늘어도 판서의 가로 여백은 유지한다.
     var baseH = wide ? Math.round(parseFloat(getComputedStyle(wrap).height) - drop) : h;
-    var lessonWidth = wide ? Math.min(w, Math.round(Math.max(480, w * 2 / 3, baseH * 2.1))) : w;
+    // 자막 높이만큼 세로 공간을 더 쓰되 기존 가로 폭은 유지한다.
+    var lessonWidth = wide ? Math.min(w, Math.round(Math.max(480, w * 2 / 3, baseH * 1.83))) : w;
     if (wide) wrap.parentElement.style.setProperty("--lesson-width",lessonWidth+"px");
     board = Board(bctx, lessonWidth, h);
     window.__board = board;   /* 검수용(화면에는 없음): 카드 사각형 계측 */
