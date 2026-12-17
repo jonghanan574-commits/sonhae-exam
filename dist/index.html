@@ -2071,6 +2071,8 @@
   </nav>
 </section>
 
+<section class="screen" id="scrParts" aria-label="파트별 공략"></section>
+
 <!-- ============ 암기 드릴 (OX · 핵심카드) ============ -->
 <section class="screen" id="scrDrill">
   <div class="dr-top">
@@ -2610,11 +2612,11 @@
   }
 
   /* ================= screens ================= */
-  var SCR = ["scrHome","scrNotes","scrStats","scrSolve","scrDrill"];
+  var SCR = ["scrHome","scrNotes","scrStats","scrSolve","scrDrill","scrParts"];
   function showScreen(name){
     navigationChanged();
     for(var i=0;i<SCR.length;i++) $(SCR[i]).classList.toggle("on", SCR[i]===name);
-    $("tabbar").classList.toggle("hide", name==="scrSolve" || name==="scrDrill");
+    $("tabbar").classList.toggle("hide", name==="scrSolve" || name==="scrDrill" || name==="scrParts");
     var map = {scrHome:"home", scrNotes:"notes", scrStats:"stats"};
     var tb = document.querySelectorAll("#tabbar button");
     var tIdx = -1;
@@ -2725,29 +2727,7 @@
     if($("tarotCard")) $("tarotCard").onclick = function(){ lfOpen("tarot"); };
 
     /* 파트별 공략 */
-    var ps = subjStats(), ph = "";
-    for(var pi=0; pi<PART.length; pi++){
-      var p = PART[pi];
-      if(p.drill != null){
-        ph += '<button type="button" class="hp" data-drill="'+p.drill+'" style="--pc:'+p.c+';--pcs:'+p.cs+'">'+
-          '<span class="hp-top"><span class="tag">'+p.tag+'</span>'+(p.q?'<span class="qt">'+p.q+'</span>':'')+'</span>'+
-          '<span class="nm">'+p.nm+'</span>'+
-          '<span class="hp-bot"><span class="bar"><i style="width:100%"></i></span><span class="pct">OX</span></span></button>';
-      } else if(p.soon){
-        ph += '<button type="button" class="hp soon" aria-disabled="true">'+
-          '<span class="hp-top"><span class="tag">'+p.tag+'</span>'+(p.q?'<span class="qt">'+p.q+'</span>':'')+'</span>'+
-          '<span class="nm">'+p.nm+'</span>'+
-          '<span class="hp-bot"><span class="bar"><i style="width:0"></i></span><span class="pct">–</span></span></button>';
-      } else {
-        var st = ps[p.k], pc = st.t ? Math.round(st.c/st.t*100) : 0;
-        ph += '<button type="button" class="hp" data-part="'+p.k+'" style="--pc:'+p.c+';--pcs:'+p.cs+'">'+
-          '<span class="hp-top"><span class="tag">'+p.tag+'</span>'+(p.q?'<span class="qt">'+p.q+'</span>':'')+'</span>'+
-          '<span class="nm">'+p.nm+'</span>'+
-          '<span class="hp-bot"><span class="bar"><i style="width:'+pc+'%"></i></span>'+
-          '<span class="pct">'+(st.t ? (pc+'%') : '–')+'</span></span></button>';
-      }
-    }
-    $("partGrid").innerHTML = ph;
+    renderPartCards();
 
     /* 오답 · 북마크 */
     var bm = bmCount(), allWrong = t.wrong;
@@ -3833,7 +3813,7 @@
     {k:0, tag:"1과목", nm:"손해보험", q:"", c:"#0284C7", cs:"#E0F2FE"},
     {k:1, tag:"2과목", nm:"공통·법규", q:"", c:"#6366F1", cs:"#EEF2FF"},
     {k:2, tag:"3과목", nm:"제3보험", q:"", c:"#059669", cs:"#ECFDF5"},
-    {drill:3, tag:"4과목", nm:"생명보험", q:"", c:"#7C3AED", cs:"#F5F0FF"}
+    {k:3, tag:"4과목", nm:"생명보험", q:"", c:"#7C3AED", cs:"#F5F0FF"}
   ];
   function subjStats(){
     var o = [{c:0,t:0},{c:0,t:0},{c:0,t:0}];
@@ -5546,25 +5526,51 @@ var PENTS78 = [
   })();
 
   /* 파트 카드 → 해당 과목 회차만 */
+  // 회차 학습 및 OX와 저장 공간을 공유하지 않는다.
+  var partKey = "partExam.v1.", partPage, partUI, partMemory = {};
+  function partRecord(s){ return partMemory[s] || loadMap(partKey+s); }
+  function renderPartCards(){
+    $("partGrid").innerHTML = PART.map(function(p){
+      var book = partRecord(p.k), done = 0;
+      for(var i=0; i<50; i++) if(book[i] && book[i].done) done++;
+      return '<button type="button" class="hp" data-part="'+p.k+'" style="--pc:'+p.c+';--pcs:'+p.cs+'">'+
+        '<span class="hp-top"><span class="tag">'+p.tag+'</span>'+(p.q?'<span class="qt">'+p.q+'</span>':'')+'</span>'+
+        '<span class="nm">'+p.nm+'</span>'+
+        '<span class="hp-bot"><span class="bar"><i style="width:'+done*2+'%"></i></span>'+
+        '<span class="pct">'+done+' / 50세트</span></span></button>';
+    }).join("");
+  }
+  function savePart(s, set, record){
+    var book = partRecord(s);
+    book[set] = record;
+    try{ localStorage.setItem(partKey+s, JSON.stringify(book)); delete partMemory[s]; }
+    catch(e){
+      if(!partMemory[s]) toast("기기 저장 공간을 확인해 주세요", "현재 창에서만 진도가 유지됩니다");
+      partMemory[s] = book;
+    }
+  }
+  function openPart(page){
+    var el = $("scrParts");
+    partPage = page;
+    showScreen("scrParts");
+    el.scrollTop = 0;
+    if(partUI) return partUI.render(page);
+    el.innerHTML = '<div style="padding:32px">파트별 공략을 불러오고 있어요…</div>';
+    import("./part-study.js").then(function(mod){
+      if(!partUI) partUI = mod.createParts(el, PART, partRecord, savePart, openPart, goBackOne, function(){goTab("home");});
+      if(partPage === page && el.classList.contains("on")) partUI.render(page);
+    }).catch(function(){
+      if(partPage !== page || !el.classList.contains("on")) return;
+      el.innerHTML = '<div style="padding:32px">연결을 확인한 뒤 다시 열어 주세요. <button type="button">뒤로</button></div>';
+      el.querySelector("button").onclick = goBackOne;
+    });
+  }
   $("partGrid").addEventListener("click", function(e){
-    var b = e.target.closest(".hp"); if(!b) return;
-    if(b.classList.contains("soon")){
-      toast("생명보험은 준비 중이에요", "공개되면 가장 먼저 알려드릴게요");
-      return;
-    }
-    if(b.getAttribute("data-drill") != null){
-      var ds = parseInt(b.getAttribute("data-drill"), 10);
-      dlOpenPick("ox");
-      dlStart(ds);
-      return;
-    }
-    var k = parseInt(b.getAttribute("data-part"), 10);
-    if(isNaN(k)) return;
-    subjFilter = k;
-    renderHomeChips();
-    renderGrid();
-    var g = $("roundGrid"); if(g) g.scrollIntoView({behavior:"smooth", block:"center"});
-    toast(SUBJ[k] + " 회차만 모았어요", "회차 점수가 그 과목 정답률로 표시돼요");
+    var b = e.target.closest(".hp[data-part]");
+    if(b) openPart({s:Number(b.dataset.part), view:"sets"});
+  });
+  window.addEventListener("storage", function(e){
+    if(e.key && e.key.indexOf(partKey) === 0 && $("scrHome").classList.contains("on")) renderPartCards();
   });
 
 
@@ -5973,6 +5979,10 @@ var PENTS78 = [
       if(retrying) layers.push("retry");
       if(penOn) layers.push("pen");
     }
+    if(screen === "scrParts"){
+      v.parts = partPage;
+      key += ":" + JSON.stringify(partPage);
+    }
     if(screen === "scrDrill"){
       v.scroller = $("drBody");
       v.mode = DL.mode;
@@ -6090,6 +6100,7 @@ var PENTS78 = [
     var old = navFrames[navIndex], v = navFrames[index];
     navRestoring = true;
     try{
+      if(old.screen === "scrParts" && partUI) partUI.stop();
       if(old.screen === "scrDrill"){
         clearTimeout(DL.t1); clearTimeout(DL.t2);
         if(v.base !== old.base) DL.phase = "pick";
@@ -6104,6 +6115,7 @@ var PENTS78 = [
         retrying = false;
         if(v.screen === "scrSolve") openQ(v.r, v.q);
         else if(v.screen === "scrDrill") restoreDrill(v);
+        else if(v.screen === "scrParts") openPart(v.parts);
         else { syncNoteSeg(); goTab(v.tab); }
       }
       if(v.screen === "scrSolve"){
