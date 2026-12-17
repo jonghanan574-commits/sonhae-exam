@@ -1,3 +1,4 @@
+import {guide,examples} from './part-voice.js';
 // 파트별 공략 해석 영상. 같은 장면 목록에서 도표, 한국어 해설, 탐색 시간을 만든다.
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=v=>Math.min(1,Math.max(0,v));
@@ -66,31 +67,113 @@ const chart=rect(-41,-35,82,75,8,'#fff')+
 const person=circ(0,-17,21,'#ffce92',outline)+p('M-23-17Q-25-44 0-40Q27-42 23-14L10-26Q2-17-23-17Z',outline)+
   p('M-30 38Q-30 4 0 5Q30 4 30 38Z','#5e88ff')+p('M-11 8H11L0 25Z','#fff','none')+arc('M0 12v14','#ff565f',6)+circ(-9,-14,2,outline)+circ(9,-14,2,outline);
 const ship=p('M-49 4H49L31 28H-30Z','#ff7b48')+rect(-24,-15,48,18,2,'white')+rect(-14,-28,29,13,2,'#7fe0ff')+arc('M0-28V-40',outline,4)+arc('M-51 28q13 10 26 0t26 0t26 0t26 0','#68f4ff',6);
-const pictures={home,car,shield,heart,scale,chart,person,ship,date,paper,coin,cash,hospital,fire};
+// One subject and one supporting object throughout a lesson. A payment, a
+// comparison and an exclusion can share a topic without sharing a stock icon.
+const glass=circ(-6,-8,25,'#acf7ff',outline)+circ(-6,-8,19,'#45bdff','#e3ffff')+
+  arc('M-18-10q3-11 13-11','white',5)+arc('M12 11 31 33',outline,14)+arc('M13 13 30 31','#ffab29',8);
+const calc=rect(-32,-42,64,84,10,'#4750ba')+rect(-24,-33,48,19,4,'#acffdf')+
+  arc('M9-25h7m-7 5h7','#246391')+Array.from({length:9},(_,j)=>rect(-23+j%3*17,-6+Math.floor(j/3)*14,12,10,3,j%3===2?'#ffbb52':'#e7f4ff','none')).join('');
+const gear=p('M-9-39H9L12-29 20-25 30-29 41-12 33-5 33 5 41 12 30 29 20 25 12 29 9 39H-9L-12 29-20 25-30 29-41 12-33 5-33-5-41-12-30-29-20-25-12-29Z','#87c4ff')+
+  circ(0,0,25,'#617ccd','#f1fbff')+circ(0,0,13,'#303f8e',outline)+arc('M-19-27-14-30M19 27 14 30','#fff',4);
+const safe=rect(-38,-35,76,74,11,'#6378c8')+rect(-32,-30,64,60,7,'#b8ddff')+
+  circ(-4,0,20,'#3b529a',outline)+circ(-4,0,15,'#6074dc','#f4fcff')+arc('M-4-11V10M-14 0H6','white',5)+rect(22,-12,6,24,2,'#ffa735');
+const suitcase=rect(-17,-42,34,27,6,'#363668')+rect(-10,-35,20,22,3,'#65daf8')+rect(-39,-24,78,59,11,'#ffae27')+
+  arc('M-24-22V33M24-22V33','#c16034',6)+arc('M-22 37v4m44-4v4',outline,8)+g('rotate(-18)',rect(-16,-6,32,20,3,'white')+arc('M-8 2h16m-16 6h9','#5586ed'));
+const envelope=rect(-43,-27,86,61,9,'#f3faff')+p('M-39 29 0-7 39 29','#8fbcff','#6194df')+p('M-41-22 0 12 41-22','#8addff')+
+  circ(0,10,11,'#fc6059',outline)+arc('M-4 10l3 3 6-7','white',3);
+const padlock=arc('M-20 1v-19a20 20 0 0 1 40 0V1',outline,15)+arc('M-20 1v-19a20 20 0 0 1 40 0V1','#d5eeff',9)+
+  rect(-34,-8,68,49,10,'#ffb120')+arc('M-25 0H24','#fff297',5)+circ(0,14,8,outline)+arc('M0 19v9',outline,7);
+const gift=rect(-37,-7,74,44,4,'#ff5269')+arc('M0-12Q-40-19-22-34Q-8-44 0-12Q12-48 26-33Q38-20 0-12','#ffdb52',9)+
+  rect(-42,-15,84,17,4,'#ff8993')+rect(-8,-15,16,52,1,'#ffdc4d');
+const bank=p('M-44-16 0-41 44-16V-8H-44Z','#d9f3ff')+circ(0,-22,6,'#ffad24',outline)+
+  [-30,-10,10,30].map(x=>rect(x-6,-8,12,39,2,'#b7deff')).join('')+rect(-44,27,88,10,3,'#effcff');
+const med=rect(-19,-34,38,19,5,'#7da7eb')+rect(-40,-24,80,59,11,'#ff5361')+arc('M-14 6h28M0-8v28','white',10)+arc('M-31-16h16','#ffbebe',4);
+const pill=g('rotate(35)',rect(-21,-39,42,78,21,'#fff')+p('M-21 0v-18a21 21 0 1 1 42 0V0Z','#ff5577')+arc('M-11-14v-6q0-7 7-8','#ffd0d1',6));
+const bed=rect(-42,0,84,24,5,'#fbfdff')+rect(-38,-14,26,14,6,'#d4dfff')+rect(-13,-17,55,35,7,'#47ceee')+
+  arc('M-43-26v56m86-44v44M-43 20H43',outline,7)+arc('M6-3h15m-7-7v14','white',6);
+const senior=person.replaceAll(outline+'\" stroke=\"'+outline,'#b9ccdf" stroke="'+outline).replace('#5e88ff','#3db68e')+
+  circ(-9,-14,7,'none',outline,2)+circ(9,-14,7,'none',outline,2)+arc('M-2-14H2',outline,2);
+const pie=circ(0,0,37,'#657dfb',outline)+p('M0 0V-37A37 37 0 1 1-37 0Z','#31ebbb')+p('M-4-4H-43A39 39 0 0 1-4-43Z','#ffbe32')+circ(0,0,14,'#eefbff',outline);
+const parcel=p('M0-42 40-24 40 20 0 41-40 20-40-24Z','#ffb048')+p('M0-2 40-24 40 20 0 41Z','#e47539')+p('M0-42 40-24 0-2-40-24Z','#ffe694')+p('M-24-33-14-37 26-17 26 1 15 7 15-12Z','#fff7d4')+arc('M-30 8l13 6','#ffebac',6);
+const store=rect(-38,-21,76,58,5,'#ffeaca')+rect(-30,4,31,21,2,'#76cfff')+rect(10,3,19,34,2,'#5593ff')+
+  Array.from({length:5},(_,i)=>g(`translate(${-36+18*i} -9)`,p('M-9-19 H9V1a9 9 0 0 1-18 0Z',i%2?'#fff':'#ff6572'))).join('');
+const ok=circ(0,0,29,'#11c897','#fff',4)+arc('M-13 0l9 10 19-21','#fff',7);
+const warning=p('M-6-29Q0-38 6-29L33 18Q37 26 27 27H-27Q-37 26-33 18Z','#ffcd35','white',4)+arc('M0-11V5',outline,6)+circ(0,15,3.4,outline);
+const crash=car.replace('34-9L48-5Q54-4 54 14Q51 23 42 23','31-8L45-12 35-1 47 2 41 10 49 17 36 23').replace(rect(39,0,14,9,4,'#fffa8d'),arc('M29-5l-6 7 10 4-6 8',outline,3))+
+  arc('M48-20l4-9M54-11l12-6M55-1l10 1','#ffe56c',5);
+const house=home+arc('M-17 7v17M-25 15h17','#fff',2)+arc('M-37-5 0-34 38-4','#ffbc90',3)+rect(-43,38,86,6,2,'#9f74ce');
+const pictures={house,car,shield,heart,scale,chart,person,ship,date,paper,cash,hospital,glass,calc,gear,safe,suitcase,envelope,padlock,gift,bank,med,pill,bed,senior,pie,parcel,store,ok,warning,crash,
+  fire:house+g('translate(33 19) scale(.98)',g('',fire,'pl-fire')),
+  factory:store+g('translate(25 10) scale(.68)',gear),
+  family:g('translate(-17 0) scale(.92)',senior)+g('translate(17 4) scale(.84)',person),
+  clock:circ(0,0,37,'white',outline)+circ(0,0,31,'#e1f5ff','#5e93ef')+arc('M0-19V0L14 9',outline,5)+circ(0,0,5,'#ff7365')};
+// Exact titles override ambiguous fragments such as '보상해요', '불이행' and '법' in '방법'.
+const subjects = new Map();
+function assign(id,titles){for(const name of titles.split('|'))subjects.set(name,id);}
+assign('factory','시가와 감가상각|잔존가치 차감|잔존물제거비용|기업휴지 보상');
+assign('house','손해보상의 구조|손해보상의 원칙|재물보험료 산출|일부보험 비례보상|초과보험과 실손보상|재물과 배상책임|보증 및 재물보험|손해보험');
+assign('fire','화재보험|화재보험의 손해|화재보험 80% 기준');
+assign('car','자동차보험 할인 적용|자동차보험|차량 사고의 담보');
+assign('crash','자동차 과실상계|자기차량손해 공제|대물배상 한도');
+assign('ship','해상·운송|해상·운송보험');
+assign('gift','특별이익 한도');
+assign('suitcase','여행보험');
+assign('padlock','정보보호');
+assign('scale','공통·법규|모집 규제|계약의 법적 성격|보험사기|배상책임보험의 대상|수지상등과 순보험료');
+assign('paper','보증보험|보험계약|계약 서류|계약 유지 방법|보험계약의 절차|보험의 기초 개념|생명보험 계약 형태|생명보험 심사 요소|보험료 납입 설계|장기손해보험|청약철회 반환금');
+assign('shield','계약자 보호|금융소비자 보호|보험의 원리|생명보험의 위험 선택|제3보험|제3보험 급부|상해의 판단');
+assign('envelope','고지와 통지');
+assign('person','모집과 등록|보험계약 관계자|생명보험 계약의 역할|생명표 구성|생명표의 분류|생명표와 사망자 수|생명표와 생존자 수');
+assign('med','수술비 동시 지급 기준|상해보험|상해후유장해|실손 통원 공제|질병과 간병 보장|질병보험');
+assign('hospital','실손의료보험|실손의료보험 계산 기준|실손의료비 비례분담|비급여 실손 특약|실손 연간 잔여 한도|정액 진단비 중복|암보험|암 진단비 감액');
+assign('bed','실손 입원 자기부담금|질병 입원일당');
+assign('heart','CI보험|CI 선지급 정산|사망보험금의 변화|체증형 사망보험금|종신보험 납입총액|정기보험 위험보험료|생명보험의 지급 조건|생명보험의 급부');
+assign('senior','치매와 간병|장기요양 생활자금|간병인 사용일당|연금 및 퇴직소득|연금 지급 방식|연금보험의 기간|종신연금 보증기간|확정기간 연금');
+assign('date','단기요율과 해지 환급|보험료 납입과 효력');
+assign('pie','사업비율|자기계약 비율|보험 손해율|경험 사고율|보험료의 구성|변액보험 자산 배분|중복보험 분담|영업보험료 역산');
+assign('chart','변액보험 관리|변액보험 펀드 운용|변액보험의 보증과 비용|변액보험의 자산|예정 기초율과 이율|생명보험의 손익|생명보험의 가치 계산|위험과 기대손실|변액보험 펀드 평가|저축보험 복리|생존급부의 현재가치');
+assign('bank','생명보험 해약환급금|보험계약대출 정산|계약의 환급 구조');
+assign('cash','생명보험료와 사업비|보험금 수령 설계|보험금 가지급');
+const details=[
+  [/도난|개인정보|비밀|신용정보/,'padlock'],[/침수|수해|소방손해/,'house'],[/화재|불이 났|소실/,'fire'],
+  [/사고부담금|과실상계|차량손해|수리비|추돌/,'crash'],[/자동차|운전|대물배상|대인배상|차량|교통/,'car'],
+  [/운송|선박|해상|공동해손|단독해손/,'ship'],[/생산물|화물/,'parcel'],[/기계/,'gear'],[/여행|휴대품/,'suitcase'],
+  [/치매|요양|간병|연금/,'senior'],[/입원/,'bed'],[/약국|조제/,'pill'],[/실손|질병|진단|통원|의료|수술/,'hospital'],
+  [/후유장해|상해보험/,'med'],[/특별이익/,'gift'],[/철회|시효|연령|면책기간|납입기간|대기기간/,'date'],
+  [/모집인|대리점|보험설계사|수익자/,'person'],[/통지|고지/,'envelope'],[/약관|계약서|증권/,'paper'],
+  [/투자|이율|펀드/,'chart'],[/법규|벌금|위반|징역|처벌/,'scale'],[/환급|보험료|보험금/,'cash']
+];
 function symbol(q){
-  const t=q.t+' '+(q.k||'');
-  for(const [pattern,id] of [[/화재|주택|건물|재물|잔존|시가|부동산/,'home'],[/운전|차량|자동차|교통|대물/,'car'],[/해상|선박|운송/,'ship'],[/실손|입원|치료|치아|질병|수술|간병/,'hospital'],[/생명|사망|장해|진단|상해|암 |종신|태아/,'heart'],[/법|규제|위반|의무|금지|형사|처벌|분쟁/,'scale'],[/기간|시효|철회|연령|시기|기한|일수/,'date'],[/설계사|모집|대리|수익자|계약자|소비자/,'person'],[/비율|이율|투자|위험|손해율|변액|복리|산출/,'chart'],[/금액|보험료|보험금|분담|보상|연금|환급|저축|대출/,'cash'],[/계약|청약|약관|증권/,'paper']]){
-    if(pattern.test(t))return id;
-  }
-  return 'shield';
+  const id=subjects.get(q.t)||'paper';
+  if(q.m)return id;
+  const exact=details.find(([re])=>re.test(q.k||q.q));
+  if(exact&&(['paper','shield','scale','house','person','cash'].includes(id)||['crash','bed','pill','padlock'].includes(exact[1])))return exact[1];
+  return id;
 }
-function scene(q,phase,index){
-  const id=symbol(q),success=phase===2;
-  const lead=success?(index%2?'shield':'paper'):phase===1&&q.m?['chart','cash','chart',id][index%4]:id;
-  const extra=success?(q.m||lead==='shield'?'coin':'shield'):q.t.includes('화재')&&phase===0?'fire':phase===1&&!q.m?(id==='paper'?'person':'paper'):q.m?'coin':id==='heart'?'hospital':'shield';
-  const main=pictures[lead],side=pictures[extra],pop=extra==='fire';
-  const sparks=Array.from({length:13},(_,i)=>{
-    const x=(i*83+index*31)%330+5,y=9+(i*31+index*13)%84;
-    return i%2?circ(x,y,2+i%3,'#ffffff69'):g(`translate(${x} ${y}) scale(${.42+(i%4)*.14})`,p('M0-9 2-2 9 0 2 2 0 9-2 2-9 0-2-2Z','#fffdb1','none'));
-  }).join('');
-  return `<svg class="pl-pic" aria-hidden="true" viewBox="0 0 340 117" stroke-linejoin="round" stroke-linecap="round">
-    ${circ(170,63,86,'#fff1')}${circ(170,62,60,'#ffffff29')}${sparks}
-    ${p('M-260 87Q52 49 118 84T233 83Q298 46 600 78V120H-260Z','#ffffff22','none')}
-    ${p('M-260 98Q66 76 177 98T600 91V120H-260Z','#17177744','none')}
-    <ellipse cx="170" cy="101" rx="84" ry="10" fill="#15206740"/>
-    ${g('translate(144 58)',g('',main,'pl-float'))}
-    ${g(pop?'translate(185 74) scale(1.03)':'translate(205 72) rotate(9) scale(.79)',g('',side,pop?'pl-fire':'pl-bob'))}
-    ${g('translate(86 62) rotate(-16) scale(.44)',q.m?coin:paper,'pl-side')}
+const skyline=Array.from({length:18},(_,i)=>{
+  const h=19+(i*41)%37,x=i*24-40;
+  return rect(x,94-h,21,h,3,'#e3ffff22','none')+arc(`M${x+6} ${102-h}h2m5 0h2m-9 6h2m5 0h2`,'#f5fbff55',2);
+}).join('');
+const shine=Array.from({length:9},(_,j)=>circ(28+(j*103)%290,9+(j*31)%68,1+j%3,'#faffff75')).join('');
+const hills=p('M-180 91Q22 37 119 78T280 65T590 81V130H-180Z','#98eaff42','none')+p('M-180 107Q104 57 241 98T600 72V130H-180Z','#24399855','none');
+const cloud=p('M-35 0Q-45-13-27-16Q-24-39-2-26Q13-29 18-16Q42-19 37 0Z','#ffffff47','none');
+const shineColors={'#ff685c':'coral','#ff5556':'coral','#ff5269':'coral','#ff4464':'coral','#ff4873':'coral','#ff442e':'ember','#ffeca3':'butter','#ffb048':'butter','#5e88ff':'blue','#4750ba':'blue','#beecff':'ice','#67f2b4':'mint','#16d6db':'mint'};
+const defs='<defs>'+Object.entries({coral:['#ff967c','#f63458'],ember:['#ff213f','#ff9900'],butter:['#fffadc','#ffbc51'],blue:['#6cd7ff','#3d39ae'],ice:['#f8ffff','#80caff'],mint:['#94ffe1','#03b9b6']}).map(([id,[a,b]])=>
+  `<linearGradient id="pl-${id}" x2=".25" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')+'</defs>';
+for(const id in pictures)pictures[id]=pictures[id].replace(/#[a-f0-9]{6}/g,v=>shineColors[v]?`url(#pl-${shineColors[v]})`:v);
+function scene(q,phase,index,step){
+  const id=symbol(q),road=id==='car'||id==='crash',sea=id==='ship';
+  const accent=step==='answer'?'ok':phase===2?'warning':step==='ratio'?'pie':phase===1&&q.m?'calc':index===1&&q.m?'paper':'glass';
+  const focus=phase===1&&id!=='fire';
+  const ground=road?rect(-130,83,620,40,0,'#24276588','none')+arc('M-60 95H0m15 0h60m15 0h60m15 0h60m15 0h60m15 0h60m15 0h60','#c9dcff',3):
+    sea?p('M-110 82Q10 63 100 83T335 81T600 83V119H-110Z','#5efefe75','none')+arc('M25 92h39m188 0h66m-52 9h22','#ffffff99',3):'';
+  return `<svg class="pl-pic" data-picture="${id}" aria-hidden="true" viewBox="0 0 340 117" stroke-linejoin="round" stroke-linecap="round">
+    ${defs}${circ(170,72,98,'#ffffff0e')}${circ(170,69,70,'#ffffff19')}${shine}
+    ${g('translate(49 47) scale(.73)',cloud)}${g('translate(286 59) scale(.94)',cloud)}
+    ${sea?'':skyline}${hills}${ground}
+    <ellipse cx="170" cy="102" rx="84" ry="8" fill="#121d603f"/>
+    ${g(`translate(${focus?127:145} 57) scale(${focus ? .81 : 1})`,g('',pictures[id],road?'pl-drive':'pl-float'))}
+    ${g(focus?'translate(212 59) scale(1.04)':'translate(218 68) scale(.78)',g('',pictures[accent],'pl-bob'))}
   </svg>`;
 }
 
@@ -174,23 +257,37 @@ function fraction(r){
   return `<div class="pe-math" data-in=".03">${f(x,y,'<i data-cut></i>')}<span data-in=".24">➜</span><div data-in=".31">${f(u,v)}</div></div>`+
     dots(n,d)+box(`${d}분의 ${n} ${Number.isInteger(n*100/d)?'=':'≈'} ${fmt(n*100/d)}%`,'pl-rule',.51);
 }
-function shortLines(text){
-  const out=[];
-  for(const sentence of text.split(/(?<=[.!?])\s+|\n+/).filter(Boolean)){
-    if(out.length&&out.at(-1).length+sentence.length<72)out[out.length-1]+=' '+sentence;
-    else out.push(sentence);
-  }
-  return out;
-}
 export function slides(q,choice){
   const {m,a,o,t}=q,wrong=choice!==a,fire=t==='화재보험 80% 기준',frames=[];
   const negative=!m&&/않은|않는|않게 설명|사실과 다른|옳지|틀린|틀렸|잘못|아닌|볼 수 없|적절하지|거리가 먼|해당하지|보기 어려운/.test(q.q.split('\n')[0]);
   const exception=negative&&/해당하지 않|보상하지 않|아닌|거리가 먼|볼 수 없|보기 어려운/.test(q.q.split('\n')[0]);
+  const terms=q.k?.split(' · ')||[];
+  const sample=examples[q.q];
+  function tracks(fallback,phase){
+    if(fallback==='answer')return null;
+    if(sample&&guide[sample+frames.length])return [sample+frames.length];
+    if(m){
+      if(!phase)return [frames.length?'given':'start:'+t];
+      if(phase===2)return ['end:'+t];
+      if(fallback==='ratio')return ['ratio'];
+      if(fallback==='rule'||fallback==='fireBase')return ['rule:'+t];
+      return [fallback==='check'||m.w.length===2?'finish':'step'];
+    }
+    if(fallback==='right'&&terms.length===1&&q.q.includes('사례'))return ['sense'];
+    if(fallback==='compare'&&terms.length>1)return ['common'];
+    if(fallback==='proof'&&guide['proof:'+q.ref])return ['proof:'+q.ref];
+    if(terms.length&&phase===1&&fallback==='rule')return terms.map(term=>'def:'+term);
+    if(terms.length>1&&phase===2)return [q.q.includes('순서')?'order':'pair'];
+    return null;
+  }
   function add(phase,title,body,caption,voice=caption,fallback,minimum=6){
     const speech=spoken(voice);
-    const seconds=Math.max(minimum,Math.ceil(speech.replace(/\s/g,'').length/5.3+.5));
-    const content=`<div class="pl-art">${scene(q,phase,frames.length)}<span>${esc(t)}</span></div><div class="pl-board"><h2>${esc(title)}</h2>${body}</div>`;
-    frames.push({phase,seconds,content,caption,speech,fallback});
+    const keys=tracks(fallback,phase);
+    const recordedSeconds=keys?.reduce((sum,id)=>sum+(guide[id]?.[2]||0)*.024,0)||0;
+    const seconds=Math.max(minimum,Math.ceil(recordedSeconds+.35),Math.ceil(speech.replace(/\s/g,'').length/5.3+.5));
+    const index=frames.length;
+    const render=()=>`<div class="pl-art">${scene(q,phase,index,fallback)}<span>${esc(t)}</span></div><div class="pl-board"><h2>${esc(title)}</h2>${body}</div>`;
+    frames.push({phase,seconds,render,caption,keys,fallback});
   }
   if(m){
     const lead=focus[t],data=chartBars(m.v);
@@ -242,12 +339,11 @@ export function slides(q,choice){
     add(0,title,box(q.q,'pl-question',.02),criteria,criteria+' '+q.q,exception?'outside':negative?'wrong':'right',10);
     add(0,wrong?'내가 고른 보기':'다른 보기와 비교해요',option(q,dist,wrong?'내 선택':'비교할 보기',true),exception?'조건에 해당하는 보기는 제외하세요.':negative?'이 문장이 맞는 설명이라면 선택에서 제외해요.':'이 보기와 정답이 어떻게 다른지 살펴보세요.',
       `${dist+1}번부터 볼게요. ${o[dist]}. ${exception?'이 보기는 조건에 해당하므로 제외합니다.':negative?'이건 맞는 설명이라, 문제에서 찾는 답은 아니에요.':'이 보기는 문제의 조건과 맞지 않아요.'}`,'compare',9);
-    const blocks=shortLines(q.e);
-    blocks.forEach((text,i)=>{
-      add(1,i?'조건을 더 살펴보면':'정답을 가르는 기준',
-        (q.k?key(q.k):'')+box(text,'pl-question',.03),q.k?`${q.k} · ${t}`:exception?'보기 중에서 범위를 벗어난 항목을 찾으세요.':negative?'잘못된 표현을 올바른 설명과 대조해 보세요.':'이 기준을 보기에 적용해 보세요.',
-        text,q.ref&&i===0?'proof':i===0?'rule':null,Math.max(6,Math.ceil(20/blocks.length)));
-    });
+    // Keep the proof visible for the whole clip. The first sentence often just repeats the verdict.
+    const explanation=q.ref?q.e.replace(/^정답\s*[①②③④]\s*'[^']*'[^.]*입니다\.\s*/,'')||q.e:q.e;
+    add(1,'정답을 가르는 기준',
+        (q.k?key(q.k):'')+box(explanation,'pl-question',.03),q.k?`${q.k} · ${t}`:exception?'보기 중에서 범위를 벗어난 항목을 찾으세요.':negative?'잘못된 표현을 올바른 설명과 대조해 보세요.':'이 기준을 보기에 적용해 보세요.',
+        explanation,q.ref?'proof':'rule',20);
     add(1,'두 보기를 비교해요',option(q,dist,wrong?'내가 고른 오답':'비교할 보기',true,.01)+option(q,a,exception?'예외이므로 정답':negative?'틀린 설명이므로 정답':'조건에 맞는 정답',false,.28),
       exception?'적용 범위에서 벗어난 항목이 정답이에요.':negative?'틀린 설명을 고르는 문제에서는 잘못된 문장이 정답이에요.':`${dist+1}번과 ${a+1}번의 차이를 확인하세요.`,
       `${a+1}번을 다시 들어 보세요. ${o[a]}. ${exception?'이 보기가 조건에서 벗어나므로 정답이에요.':negative?'이 설명이 틀렸기 때문에 정답이에요.':'이 설명이 조건에 맞습니다.'}`,exception?'outsideEnd':negative?'except':'conditions',8);
@@ -269,59 +365,61 @@ export function slides(q,choice){
   return frames;
 }
 
-// 한국어 합성이 없는 기기에서는 앱의 기존 남성 강의 녹음 구간을 사용한다.
-// 각 구간은 파일 번호, 시작 프레임, 프레임 수. 한 프레임은 24 ms.
+// Only indexed male recordings are used. Never substitute a device TTS voice.
+// 24 kHz 48 kb/s MPEG-2 Layer III: 24 ms, 144 bytes per frame.
 const cues={
   outside:[1,338,304],outsideEnd:[1,4382,267],wrong:[1,0,338],right:[1,642,327],math:[1,969,387],rule:[1,3021,163],
-  check:[1,4979,317],except:[1,4083,299],fireStart:[33,8579,253],
-  fireRule:[33,5802,251],fireBase:[33,6716,110],fireTrap:[33,4848,156],
-  compare:[0,1446,139],conditions:[0,1798,114],ratio:[0,1585,104],
+  check:[1,4979,317],except:[1,4083,299],compare:[0,1446,139],conditions:[0,1798,114],ratio:[0,1585,104],
   numbers:[0,2094,150],review:[0,1912,87]
 };
-let recordedIndex,ac;
+let proofIndex,ac;
 const recorded=new Map();
-function prime(){
+export function prime(){
   try{
     const Audio=window.AudioContext||window.webkitAudioContext;
     if(!Audio)return;
-    if(!ac||ac.state==='closed') ac=new Audio();
-    if(ac.state==='suspended')ac.resume().catch(()=>{});
+    if(!ac||ac.state==='closed')ac=new Audio();
+    if(ac.state!=='running')ac.resume().catch(()=>{});
   }catch{}
 }
 function loadTrack(number){
   if(!recorded.has(number)){
-    const path=number?'vod-s8-'+String(number).padStart(2,'0'):'vod-m7-cues';
-    // Keep only the compressed files. Decode just the MPEG frames for this phrase.
-    if(recorded.size>=3)recorded.delete(recorded.keys().next().value);
-    recorded.set(number,fetch('./'+path+'.mp3').then(res=>{
+    const path=number>100?'part-male-'+(number-100):number?'vod-s8-'+String(number).padStart(2,'0'):'vod-m7-cues';
+    if(recorded.size>=5)recorded.delete(recorded.keys().next().value);
+    const task=fetch('./'+path+'.mp3').then(async res=>{
       if(!res.ok)throw Error('audio');
-      return res.arrayBuffer();
-    }).catch(e=>{recorded.delete(number);throw e;}));
+      const data=await res.arrayBuffer();
+      if(new Uint8Array(data)[0]!==255||data.byteLength%144)throw Error('invalid audio');
+      return data;
+    }).catch(e=>{if(recorded.get(number)===task)recorded.delete(number);throw e;});
+    recorded.set(number,task);
   }
   return recorded.get(number);
 }
 async function clip(frame,q){
+  if(frame.keys?.length)return frame.keys.map(key=>guide[key]);
   if(frame.fallback==='proof'){
-    if(!recordedIndex){
-      try{
-        const res=await fetch('./part-proof.json');
-        if(res.ok)recordedIndex=await res.json();
-      }catch{}
+    proofIndex??=fetch('./part-proof.json').then(r=>r.json()).catch(e=>{proofIndex=null;throw e;});
+    const proof=(await proofIndex)[q.ref];
+    if(proof?.length){
+      // Keep consecutive phrases on the same track together for a continuous decode.
+      const groups=[];
+      for(const [n,start,len] of proof){
+        const prev=groups.at(-1);
+        if(prev&&prev[0]===n&&prev[1]+prev[2]===start)prev[2]+=len;
+        else groups.push([n,start,len]);
+      }
+      return groups;
     }
-    const proof=recordedIndex?.[q.ref];
-    if(proof?.length)return proof;
-    return [cues.rule];
   }
   if(frame.fallback==='answer')return [[0,...[[0,69],[301,60],[588,71],[895,68]][q.a]]];
-  return cues[frame.fallback]?[cues[frame.fallback]]:[];
+  return [cues[frame.fallback]||cues.review];
 }
 function narration(root,q){
   const btn=root.querySelector('.pl-voice'),indicator=root.querySelector('.pl-sound');
   const pref='parts.voice.v1';
-  let enabled=true,token=0,source,utterance,timer,waiting=false,limit=0,failed=false;
+  let enabled=true,token=0,source,waiting=false,limit=0,resume=null;
   try{enabled=localStorage.getItem(pref)!=='off';}catch{}
-  const synth=window.speechSynthesis;
-  const available=()=>synth?.getVoices?.().filter(v=>/^ko\b/i.test(v.lang.replace('_','-')))||[];
   function label(text){
     indicator.textContent=text;
     btn.setAttribute('aria-pressed',String(enabled));
@@ -329,109 +427,82 @@ function narration(root,q){
   }
   function stop(){
     ++token;
-    clearTimeout(timer);
-    if(utterance){
-      utterance.onend=utterance.onerror=utterance.onstart=null;
-      utterance=null;
-      try{synth.cancel();}catch{}
+    if(source){
+      source.onended=null;
+      try{source.stop();}catch{}
+      source.disconnect();source=null;
     }
-    if(source){source.onended=null;try{source.stop();}catch{}source=null;}
+    resume?.();resume=null;
     waiting=false;
   }
-  function say(frame,at=0){
+  async function say(frame,at=0,next){
     stop();
     if(!enabled){label('음소거');return;}
     const id=token;
-    const done=()=>{if(id===token){waiting=false;clearTimeout(timer);utterance=null;}};
-    const fallback=async()=>{
+    if(!ac){label('자막');return;}
+    waiting=true;limit=performance.now()+Math.max(5000,frame.seconds*1400*(1-at)+2500);
+    label('준비 중');
+    try{
+      const spans=await clip(frame,q);
       if(id!==token)return;
-      label('녹음 안내');
-      if(!ac){label('자막');done();return;}
-      try{
-        const spans=await clip(frame,q);
-        if(!spans.length){done();return;}
-        for(const [n,start,len] of spans){
-          if(id!==token)return;
-          const bytes=await loadTrack(n);
-          if(id!==token)return;
-          const track=await ac.decodeAudioData(bytes.slice(start*144,(start+len)*144));
-          if(id!==token)return;
-          if(ac.state!=='running')throw Error('suspended');
-          const offset=at*len*.024;
-          await new Promise(resolve=>{
-            source=ac.createBufferSource();
-            source.buffer=track;source.connect(ac.destination);
-            source.onended=resolve;
-            source.start(0,offset,len*.024-offset);
-          });
-          at=0;
-        }
-      }catch{if(id===token)label('자막');}
-      done();
-    };
-    waiting=true;limit=performance.now()+Math.max(6800,frame.seconds*1700*(1-at)+2500);
-    if(!synth||!window.SpeechSynthesisUtterance||failed){fallback();return;}
-    const speak=()=>{
-      if(id!==token)return;
-      try{
-        const choices=available();
-        const male=choices.find(v=>/인준|현수|남성|injoon|hyunsu|bongjin|gookmin|seoyeon-male|\bmale\b|ko-kr-x-kod/i.test(v.name));
-        const voice=male||choices.find(v=>v.default)||choices.find(v=>v.localService)||choices[0];
-        const text=frame.speech;
-        // On seek, restart at a nearby word boundary instead of cutting through a number.
-        let from=at<.1?0:text.lastIndexOf(' ',Math.floor(at*text.length))+1;
-        if(from>=text.length-2)from=0;
-        const u=utterance=new SpeechSynthesisUtterance(text.slice(from));
-        u.lang='ko-KR';if(voice)u.voice=voice;
-        u.rate=1;u.pitch=male?1:.93;u.volume=1;
-        const unavailable=()=>{
-          if(token!==id||utterance!==u)return;
-          failed=true;clearTimeout(timer);
-          u.onend=u.onerror=u.onstart=null;
-          utterance=null;try{synth.cancel();}catch{}
-          fallback();
-        };
-        u.onstart=()=>{if(token===id){clearTimeout(timer);label('음성 해설');}};
-        u.onend=done;u.onerror=unavailable;
-        timer=setTimeout(unavailable,2200);
-        synth.speak(u);
-      }catch{failed=true;fallback();}
-    };
-    label('음성 해설');
-    if(available().length)speak();
-    else timer=setTimeout(()=>{
-      if(id!==token)return;
-      if(synth.getVoices().length&&!available().length)fallback();
-      else speak();
-    },180);
+      const total=spans.reduce((t,s)=>t+s[2]*.024,0);
+      // Time left at the end of each slide is for reading, not a slower recording.
+      let offset=frame.seconds*at;
+      if(offset>=total&&at>0){label('남성 해설');return;}
+      for(const [n,start,len] of spans){
+        if(offset>=len*.024){offset-=len*.024;continue;}
+        const bytes=await loadTrack(n);
+        if(id!==token)return;
+        const track=await ac.decodeAudioData(bytes.slice(start*144,(start+len)*144));
+        if(id!==token)return;
+        if(ac.state!=='running')throw Error('suspended');
+        label('남성 해설');
+        limit=performance.now()+Math.max(2700,total*1000+1800);
+        await new Promise(resolve=>{
+          resume=resolve;
+          source=ac.createBufferSource();
+          source.buffer=track;source.connect(ac.destination);
+          source.onended=resolve;
+          source.start(0,offset,len*.024-offset);
+          if(next)clip(next,q).then(parts=>{
+            if(token===id&&parts[0])return loadTrack(parts[0][0]);
+          }).catch(()=>{});
+        });
+        if(id!==token)return;
+        source.disconnect();source=null;resume=null;
+        offset=0;
+      }
+    }catch{if(id===token)label('자막');}
+    finally{if(id===token)waiting=false;}
   }
   function toggle(){
     enabled=!enabled;
     try{localStorage.setItem(pref,enabled?'on':'off');}catch{}
-    if(enabled){prime();failed=false;}else stop();
-    label(enabled?'음성 해설':'음소거');
+    if(enabled)prime();else stop();
+    label(enabled?'남성 해설':'음소거');
     return enabled;
   }
-  if(enabled){prime();available();}
-  label(enabled?'음성 해설':'음소거');
+  if(enabled)prime();
+  label(enabled?'남성 해설':'음소거');
   return {say,stop,toggle,busy:()=>waiting&&performance.now()<limit};
 }
 
+
 const lessonStyle=`
 #scrParts.pe-watch{background:linear-gradient(165deg,#d9e9ff,#eee8ff 53%,#fff2e3);padding-bottom:0}
-#scrParts .pe-movie{--pl:#5042de;--pl2:#088bdf;--bg:#eef1ff;--fg:#3420a7;--shadow:#3121a2;max-width:620px;gap:10px;padding:10px 13px calc(14px + env(safe-area-inset-bottom))}
+#scrParts .pe-movie{--pl:#5634db;--pl2:#087eea;--bg:#eef1ff;--fg:#3420a7;--shadow:#3121a2;max-width:620px;gap:10px;padding:10px 13px calc(14px + env(safe-area-inset-bottom))}
 #scrParts .pe-movie[data-page="1"]{--pl:#0655cf;--pl2:#00b1bf;--bg:#e0f8ff;--fg:#064894;--shadow:#06429d}
-#scrParts .pe-movie[data-page="2"]{--pl:#8329ce;--pl2:#ef4677;--bg:#ffebf8;--fg:#8a1669;--shadow:#701a9b}
+#scrParts .pe-movie[data-page="2"]{--pl:#8422bf;--pl2:#d92e78;--bg:#ffebf8;--fg:#8a1669;--shadow:#701a9b}
 #scrParts .pe-tabs button{color:#3c476b;background:#ffffffb8;font-weight:900}
 #scrParts .pe-tabs .pe-now,#scrParts .pe-controls .pe-solid{background:linear-gradient(120deg,var(--pl),var(--pl2));box-shadow:0 4px 12px #3634a233;color:white}
 #scrParts .pe-stage{padding:0;border:0;border-radius:24px;gap:0;background:white;overflow:hidden;justify-content:flex-start;min-height:clamp(350px,54dvh,496px);box-shadow:0 9px 22px #423f9f20}
-#scrParts .pl-art{position:relative;display:grid;place-items:center;background:linear-gradient(123deg,var(--pl),var(--pl2));overflow:hidden;flex:none}
+#scrParts .pl-art{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#94f9ff54,transparent 60%),linear-gradient(135deg,var(--pl),var(--pl2));overflow:hidden;flex:none}
 #scrParts .pl-art>span{display:block;position:relative;color:white;font-size:clamp(15px,4.2vw,21px);font-weight:900;line-height:1.25;padding:0 9px 13px;text-shadow:0 1px 4px #14175da1}
-#scrParts .pl-pic{overflow:visible;display:block;width:100%;height:clamp(94px,15.6dvh,151px)}
+#scrParts .pl-pic{overflow:visible;display:block;min-width:0;width:100%;height:clamp(94px,15.6dvh,151px)}
 #scrParts .pl-board{flex:1;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;padding:17px 15px;min-width:0;line-height:1.5}
 #scrParts .pl-board h2{color:var(--fg);font-size:clamp(18px,5.1vw,24px);line-height:1.32;text-wrap:balance}
 #scrParts .pl-note{background:var(--bg);border-radius:16px;font-size:clamp(15px,4.1vw,19px);font-weight:770;color:#182340;padding:14px;white-space:pre-line;line-height:1.65;letter-spacing:-.018em;text-wrap:pretty}
-#scrParts .pl-board mark{box-decoration-break:clone;-webkit-box-decoration-break:clone;background:linear-gradient(transparent 50%,#ffdf58 50%);color:#1b2262;font-weight:920}
+#scrParts .pl-board mark{white-space:nowrap;box-decoration-break:clone;-webkit-white-space:nowrap;box-decoration-break:clone;background:linear-gradient(transparent 50%,#ffdf58 50%);color:#1b2262;font-weight:920}
 #scrParts .pl-board .pl-rule{background:var(--bg);padding:10px 8px;color:var(--fg);font-weight:880;line-height:1.4}
 #scrParts .pl-board .pl-trap{background:#fff0e4;color:#893113;border:1px solid #ffc291}
 #scrParts .pl-board .pe-compare{font-size:clamp(14px,3.9vw,18px)}
@@ -460,6 +531,19 @@ const lessonStyle=`
 #scrParts .pe-controls .pl-voice{color:var(--pl);background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;width:52px;font-size:10px;gap:1px;border-radius:12px}
 #scrParts .pl-voice[aria-pressed=false]{color:#545e76;background:#eef0f7}
 #scrParts .pl-voice[aria-pressed=true] .pl-mute,#scrParts .pl-voice[aria-pressed=false] .pl-wave{display:none}
+#scrParts .pl-pic .pl-drive{animation:pl-drive .68s cubic-bezier(.17,.88,.34,1.1)}
+@keyframes pl-drive{from{transform:translateX(-58px)}}
+#scrParts .pe-tabs button{display:flex;align-items:center;justify-content:center;gap:5px;min-height:43px;box-shadow:0 2px 7px #32348a09;border:1px solid #ffffffd6}
+#scrParts .pe-tabs button b{display:grid;place-items:center;line-height:1;width:20px;height:20px;border-radius:50%;background:var(--bg);font-size:12px;color:var(--fg);font-variant-numeric:tabular-nums}
+#scrParts .pe-tabs button.pe-now b{background:white}
+#scrParts .pl-pic{filter:drop-shadow(0 3px 2px #11175322)}
+#scrParts .pe-stage{overflow:auto;overscroll-behavior:contain;min-width:0}
+#scrParts .pe-caption{min-width:0;line-height:1.42;text-wrap:pretty;word-break:keep-all;overflow-wrap:anywhere}
+#scrParts .pe-controls input{appearance:none;background:linear-gradient(to right,var(--pl) 0,var(--pl2) var(--fill),#e4e9f5 var(--fill)) center / 100% 6px no-repeat;min-height:38px}
+#scrParts .pe-controls input::-webkit-slider-thumb{appearance:none;background:var(--pl);width:17px;height:17px;border-radius:50%;border:2.5px solid white;box-shadow:0 1px 7px #1b31894d}
+#scrParts .pe-controls input::-moz-range-thumb{background:var(--pl);width:14px;height:14px;border-radius:50%;border:2px solid white}
+#scrParts .pe-controls .pl-voice{width:58px;white-space:nowrap;gap:1px}
+#scrParts .pe-controls .pe-solid{border:1px solid #ffffff52}
 #scrParts .pl-pic .pl-float{animation:pl-hover 2.5s ease-in-out infinite}
 #scrParts .pl-pic .pl-bob{animation:pl-lift 1.9s ease-in-out infinite}
 #scrParts .pl-pic .pl-fire{animation:pl-burn .52s ease-in-out infinite alternate}
@@ -469,6 +553,8 @@ const lessonStyle=`
 @keyframes pl-burn{to{transform:scale(1.06,1.19) skewX(-5deg)}}
 @media(prefers-reduced-motion:reduce){#scrParts .pl-pic *{animation:none!important}}
 @media(max-width:359px),(max-height:720px){
+ #scrParts .pe-tabs button{gap:3px;font-size:12px}
+ #scrParts .pe-controls small{font-size:10px}
  #scrParts .pe-movie{gap:7px;padding:7px 9px}
  #scrParts .pl-board{padding:12px 10px;gap:8px}
  #scrParts .pl-note{font-size:14px;line-height:1.52;padding:10px}
@@ -476,6 +562,12 @@ const lessonStyle=`
  #scrParts .pl-pic{height:86px}
  #scrParts .pe-caption{padding:8px 12px;font-size:14px;min-height:54px}
  #scrParts .pe-controls{gap:5px;padding:6px}
+}
+@media(orientation:portrait){
+ #scrParts .pe-movie{min-height:calc(100dvh - 65px - env(safe-area-inset-top));display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;align-content:start}
+ #scrParts .pe-stage{max-height:calc(100dvh - 234px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:310px}
+ #scrParts .pl-board{flex:1 0 auto}
+ #scrParts .pe-controls{position:sticky;bottom:env(safe-area-inset-bottom)}
 }
 @media(orientation:portrait) and (max-height:745px){
  #scrParts .pl-stats{gap:4px}
@@ -487,11 +579,13 @@ const lessonStyle=`
  #scrParts .pe-stage{min-height:310px}
 }
 @media(orientation:landscape) and (max-height:550px){
+ #scrParts .pe-tabs button{min-height:36px}
  #scrParts .pe-movie{max-width:840px;padding:4px 10px;gap:4px}
  #scrParts .pe-stage{display:grid;grid-template-columns:29% minmax(0,1fr);align-items:stretch;min-height:0;border-radius:16px;overflow-y:auto}
  #scrParts .pl-art{display:flex;flex-direction:column;justify-content:center}
  #scrParts .pl-pic{width:155%;height:clamp(66px,26dvh,136px);margin-inline:-27.5%}
  #scrParts .pl-art>span{font-size:14px;padding:1px 7px 6px}
+ #scrParts .pl-art{position:sticky;top:0;max-height:calc(100dvh - 126px)}
  #scrParts .pl-board{padding:6px 10px;gap:5px;justify-content:safe center}
  #scrParts .pl-board h2{font-size:16px}
  #scrParts .pe-caption{min-height:25px;padding:5px 10px;font-size:13px;border-radius:10px}
@@ -518,11 +612,11 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   for(const f of list){ f.start=duration;duration+=f.seconds; }
   duration=Math.ceil(duration);
   const names=['1 핵심','2 '+(q.m?'계산':'풀이'),'3 정답·함정'];
-  root.innerHTML=`<div class="pe-tabs">${names.map((name,i)=>`<button type="button" data-phase="${i}">${name}</button>`).join('')}</div>
+  root.innerHTML=`<div class="pe-tabs" role="group" aria-label="풀이 단계">${names.map((name,i)=>`<button type="button" data-phase="${i}"><b>${i+1}</b>${name.slice(2)}</button>`).join('')}</div>
     <div class="pe-stage pe-card"></div><div class="pe-caption"></div>
     <div class="pe-controls"><button type="button" class="pe-solid" aria-label="일시정지">${pauseIcon}</button>
       <input aria-label="영상 진행" type="range" min="0" max="${duration}" step="0.05" value="0">
-      <small></small><button type="button" aria-label="처음부터 재생" class="pl-reset">↺</button>
+      <small></small><button type="button" aria-label="처음부터 재생" class="pl-reset"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4.2 10a8 8 0 1 1 1.5 7"/></svg></button>
       <button type="button" class="pl-voice"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="pl-wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="pl-mute" d="M16 9l6 6m0-6-6 6"/></svg><span class="pl-sound"></span></button></div>`;
   const stage=root.querySelector('.pe-stage'), caption=root.querySelector('.pe-caption');
   const tabs=[...root.querySelectorAll('[data-phase]')];
@@ -538,7 +632,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     if(active!==k){
       root.dataset.page=f.phase;
       active=k;
-      stage.innerHTML=f.content;
+      stage.innerHTML=f.render();
       stage.scrollTop=0;
       caption.textContent=f.caption;
       items=[...stage.querySelectorAll('[data-in]')];
@@ -551,17 +645,24 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     }
     if(playing&&!dragging&&speaking!==k){
       speaking=k;
-      voice.say(f,fraction);
+      voice.say(f,fraction,list[k+1]);
     }
     const showAll=reduce||!playing;
     for(const node of items){
       const p=showAll?1:1-(1-clamp((fraction-Number(node.dataset.in))*7))**3;
+      if(node._visible===p)continue;
+      node._visible=p;
       node.style.opacity=String(p);
       node.style.translate=`0 ${(1-p)*10}px`;
     }
     for(const bar of bars)bar.style.transform=`scaleX(${Number(bar.dataset.scale)*(showAll?1:clamp((fraction-.12)*2.4))})`;
     for(const line of cuts)line.style.transform=`rotate(-10deg) scaleX(${showAll?1:clamp((fraction-.17)*7)})`;
-    bar.value=t;
+    const position=Math.floor(t*20);
+    if(bar._tick!==position){
+      bar._tick=position;
+      if(!dragging)bar.value=t;
+      bar.style.setProperty('--fill',(100*t/duration)+'%');
+    }
     const tick=clock(t)+' / '+clock(duration);
     if(time.textContent!==tick)time.textContent=tick;
   }
@@ -580,6 +681,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     playing=next;
     root.toggleAttribute('data-paused',!next);
     if(!next){voice.stop();speaking=-1;}
+    if(next&&ac&&ac.state!=='running')prime();
     if(next && t>=duration)t=0;
     toggle.innerHTML=next?pauseIcon:playIcon;
     toggle.setAttribute('aria-label',next?'일시정지':'재생');

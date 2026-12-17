@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="보험설계사 쪽집게">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
@@ -34,7 +34,7 @@
   html,body{margin:0;padding:0;height:100%}
   body{
     background:var(--bg);color:var(--ink);
-    font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif;
+    font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Arial,sans-serif,"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji";
     -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
     font-size:16px;line-height:1.5;letter-spacing:-0.012em;
     overscroll-behavior-y:none;
@@ -1740,6 +1740,32 @@
   .sj-sec .big .st svg{width:14px;height:14px}
   .sj-sec .big .st .on{fill:#F59E0B}.sj-sec .big .st .off{fill:#E5E7EB}
   .sj-sec .big .tag{margin-left:auto;font-size:9px;font-weight:900;padding:3px 8px;border-radius:99px;background:#F5F3FF;color:#6D28D9;white-space:nowrap}
+  /* 학습 화면의 조작부만 보강한다. */
+  :is(.act-b,.hp,.qn-b,.sb-btn,.submitrow button,.vcb,.vodX,.vodRotate,.dr-back):focus-visible{
+    outline:3px solid #2461d6;outline-offset:3px}
+  .hp:not(.soon){box-shadow:0 3px 0 #1d2f5008,0 6px 16px #16356206}
+  .hp:not(.soon) .tag{box-shadow:inset 0 1px 1px #ffffff52}
+  .hp .bar i{background:linear-gradient(100deg,var(--pc),color-mix(in srgb,var(--pc),white 24%))}
+  .qn-b:enabled,.sb-btn,.dr-back,.act-b:not(.vod-b,.dark){box-shadow:0 2px 0 #e2eaf5}
+  .submitrow button,.act-b.vod-b,.dr-sum .sacts2 button.pri,.rs-acts .pri{
+    background:linear-gradient(110deg,#135aca,#0385c1 69%,#069bb8);box-shadow:0 5px 14px #125ac629,inset 0 1px 1px #ffffff50}
+  .act-b.vod-b svg{flex:none;border-radius:50%;background:white;color:#0b60cb}
+  .vod .vcb{min-height:37px;border-radius:12px;box-shadow:0 2px 0 #d5e1f3;color:#254471}
+  .vod .vcb.play{background:linear-gradient(130deg,#3150dc,#0a87ed);box-shadow:0 4px 12px #164ec435,inset 0 1px 2px #ffffff55;color:white}
+  .vod .vcb.off{opacity:1;color:#77859d;box-shadow:none;background:#edf1f6}
+  .vod .vcb svg,.vodX svg{display:block;width:18px;height:18px;pointer-events:none}
+  .vod .vcb.off .wave,.vod .vcb:not(.off) .offmark{display:none}
+  .vod .vodTime{white-space:nowrap;font-family:Arial,sans-serif;font-size:clamp(10px,2.75vw,12px)}
+  .vod .vodProg{pointer-events:auto;touch-action:none;cursor:pointer;min-height:34px}
+  .vod .vodProg:focus-visible{outline:2px solid #1753c9;border-radius:6px}
+  .vodProg .tr{overflow:visible;height:5px}
+  .vodProg .tr i{position:relative}
+  .vodProg .tr i:after{content:"";position:absolute;right:-5px;top:-3px;width:11px;height:11px;border-radius:50%;background:#415ee7;box-shadow:0 0 0 2px white,0 1px 5px #324bab77}
+  @media(max-width:365px){.vod:not(.vodWide) .vodCtl{gap:5px;padding-inline:7px}.vod:not(.vodWide) .vcb{min-width:30px;padding-inline:4px}}
+  @media(prefers-reduced-motion:no-preference){
+    :is(.act-b,.qn-b,.sb-btn,.submitrow button,.vcb,.vodX,.vodRotate,.dr-back){transition:transform .12s,box-shadow .16s}
+    :is(.act-b,.qn-b,.sb-btn,.submitrow button,.vcb,.vodX,.vodRotate,.dr-back):enabled:active{transform:translateY(1px) scale(.976);box-shadow:none}
+  }
 </style>
 </head>
 <body>
@@ -2375,7 +2401,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="16" rx="1.6" transform="rotate(-45 12 12)"/><path d="M14 2a9 9 0 0 1 8 8m-3-2 3 2 1-3M10 22a9 9 0 0 1-8-8m3 2-3-2-1 3"/></svg>
         <span>가로</span>
       </button>
-      <button type="button" class="vodX" id="vodClose" aria-label="닫기">✕</button>
+      <button type="button" class="vodX" id="vodClose" aria-label="닫기"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     </div>
     <div class="vodCap" id="vodCap"><span>재생을 누르면 설명이 시작됩니다</span></div>
     <div class="vodBoardWrap" id="vodBoardWrap" role="group" aria-label="가운데 한 번 재생 또는 일시정지, 왼쪽 두 번 10초 뒤로, 오른쪽 두 번 10초 앞으로">
@@ -2384,13 +2410,13 @@
       <div class="vodFeedback" id="vodFeedback" role="status" aria-live="polite"></div>
     </div>
     <div class="vodCtl" id="vodControls">
-      <button type="button" class="vcb play" id="vodPlay" aria-label="재생">▶</button>
-      <button type="button" class="vcb" id="vodReplay" aria-label="다시 보기">↺</button>
-      <div class="vodProg" id="vodProg"><div class="tr"><i id="vodProgBar"></i></div></div>
+      <button type="button" class="vcb play" id="vodPlay" aria-label="재생"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg></button>
+      <button type="button" class="vcb" id="vodReplay" aria-label="다시 보기"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 1.7 7.4"/></svg></button>
+      <div class="vodProg" id="vodProg" role="slider" tabindex="0" aria-label="영상 진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="tr"><i id="vodProgBar"></i></div></div>
       <span class="vodTime" id="vodTime">0:00</span>
       <button type="button" class="vcb" id="vodSpeed" aria-label="배속">1.0x</button>
-      <button type="button" class="vcb" id="vodVoice" aria-label="음성">🔊</button>
-      <button type="button" class="vcb" id="vodSfx" aria-label="효과음">🔔</button>
+      <button type="button" class="vcb" id="vodVoice" aria-label="음성"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="offmark" d="M16 9l6 6m0-6-6 6"/></svg></button>
+      <button type="button" class="vcb" id="vodSfx" aria-label="효과음" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0l2 7H3Zm5 10q2 3 4 0"/><path class="offmark" d="M3 3l18 18"/></svg></button>
     </div>
   </div>
 </div>
@@ -2488,20 +2514,16 @@
   /* ================= data ================= */
   function fetchBundle(bi, cb){
     if(BUNDLE[bi]){ cb(true); return; }
-    if(LOADING[bi]){ setTimeout(function(){ fetchBundle(bi, cb); }, 160); return; }
-    LOADING[bi] = true;
-    fetch(burl(bi), {cache:"no-store"}).then(function(res){
+    if(LOADING[bi]){ LOADING[bi].then(cb);return; }
+    LOADING[bi]=fetch(burl(bi), {cache:"no-store"}).then(function(res){
       if(!res.ok) throw new Error("http " + res.status);
       return res.json();
     }).then(function(list){
       BUNDLE[bi] = list;
       list.forEach(function(x){ DB[x.round-1] = x; });
-      LOADING[bi] = false;
-      cb(true);
-    }).catch(function(){
-      LOADING[bi] = false;
-      cb(false);
-    });
+      return true;
+    }).catch(function(){return false;}).finally(function(){delete LOADING[bi];});
+    LOADING[bi].then(cb);
   }
   function fetchRound(r, cb){
     if(DB[r-1]){ if(cb) cb(true); return; }
@@ -3091,7 +3113,7 @@
     if(q.x) h += '<div class="esec x"><div class="h"><i>2</i>실전 예시</div><div class="b">'+esc(q.x)+'</div></div>';
     if(q.c) h += '<div class="esec c"><div class="h"><i>3</i>함정 포인트</div><div class="b">'+esc(q.c)+'</div></div>';
     h += '<div class="acts">';
-    h += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'">🎬 영상 설명<i>NEW</i></button>';
+    h += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg> 영상 설명<i>NEW</i></button>';
     if(!ex) h += '<button type="button" class="act-b" data-retry="'+i+'">↺ 다시 풀기</button>';
     h += '</div></div>';
     return h;
@@ -3798,7 +3820,8 @@
       var i = 1;
       (function next(){
         if(i > 6 || !navigator.onLine) return;
-        fetch("b" + i + ".json", { cache: "no-cache" })
+        if(BUNDLE[i]||LOADING[i]){i++;next();return;}
+        fetch("b" + i + ".json", {cache:"no-cache",priority:"low"})
           .catch(function(){})
           .then(function(){ i++; setTimeout(next, 800); });
       })();
@@ -7700,7 +7723,9 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
 */
 (function () {
   "use strict";
-  var FONT = "Pretendard,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
+  var fontEpoch=0;
+  if(document.fonts)document.fonts.addEventListener("loadingdone",function(){fontEpoch++;});
+  var FONT = "'Pretendard Variable',Pretendard,'Noto Sans KR',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif";
 
   function $(id) { return document.getElementById(id); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -7922,7 +7947,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     };
 
     // 가로 판서는 실제 남은 폭에 맞춰 문단을 다시 나눈다. 화면 회전 시 새 판서와 함께 초기화된다.
-    var lineCache = new Map();
+    var lineCache = new Map(), layoutCache=new Map(), measuredAt=fontEpoch;
     function wideLines(str, size, width, weight) {
       var key = [size, width, weight, str].join("|");
       if (lineCache.has(key)) return lineCache.get(key);
@@ -7968,28 +7993,38 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       var metrics=[], step, full, height, i;
       ctx.save();
       ctx.textBaseline="alphabetic"; ctx.textAlign="left";
-      if(o.wide && Array.isArray(str)){
-        size=Math.max(Math.min(14,H*.066),fs*H*1.62);
-        rows=wideLines(rows.join(" "),size,maxW,opt.w||800);
-      }
-      for(var pass=0;pass<5;pass++){
-        ctx.font=(opt.w||800)+" "+size.toFixed(2)+"px "+FONT;
-        step=size*(o.wide ? 1.30 : 1.42);
-        full=0;
-        for(i=0;i<rows.length;i++){
-          var m=ctx.measureText(rows[i]);
-          var left=Number.isFinite(m.actualBoundingBoxLeft)?m.actualBoundingBoxLeft:0;
-          var right=Number.isFinite(m.actualBoundingBoxRight)?m.actualBoundingBoxRight:m.width;
-          metrics[i]={left:left,right:right,
-            up:Number.isFinite(m.actualBoundingBoxAscent)?m.actualBoundingBoxAscent:size*.8,
-            down:Number.isFinite(m.actualBoundingBoxDescent)?m.actualBoundingBoxDescent:size*.12};
-          full=Math.max(full,right+left);
+      if(fontEpoch!==measuredAt){measuredAt=fontEpoch;lineCache.clear();layoutCache.clear();}
+      var layoutKey=[size,maxW,maxH,opt.w||800,Array.isArray(str),rows.join("\n")].join("|");
+      var saved=layoutCache.get(layoutKey);
+      if(saved){
+        rows=saved.rows;size=saved.size;metrics=saved.metrics;step=saved.step;
+        height=saved.height;full=saved.full;ctx.font=saved.font;
+      }else{
+        if(o.wide && Array.isArray(str)){
+          size=Math.max(Math.min(14,H*.066),fs*H*1.62);
+          rows=wideLines(rows.join(" "),size,maxW,opt.w||800);
         }
-        height=metrics[0].up+(rows.length-1)*step+metrics[rows.length-1].down;
-        var ratio=Math.min(maxW/Math.max(1,full),maxH/Math.max(1,height));
-        if(ratio>=1 || pass===4)break;
-        // 작은 글꼴에서는 브라우저가 여러 크기를 같은 픽셀 폭으로 반올림할 수 있다.
-        size=Math.min(size*ratio*.995, size-.4);
+        for(var pass=0;pass<5;pass++){
+          ctx.font=(opt.w||800)+" "+size.toFixed(2)+"px "+FONT;
+          step=size*(o.wide ? 1.30 : 1.42);
+          full=0;
+          for(i=0;i<rows.length;i++){
+            var m=ctx.measureText(rows[i]);
+            var left=Number.isFinite(m.actualBoundingBoxLeft)?m.actualBoundingBoxLeft:0;
+            var right=Number.isFinite(m.actualBoundingBoxRight)?m.actualBoundingBoxRight:m.width;
+            metrics[i]={left:left,right:right,
+              up:Number.isFinite(m.actualBoundingBoxAscent)?m.actualBoundingBoxAscent:size*.8,
+              down:Number.isFinite(m.actualBoundingBoxDescent)?m.actualBoundingBoxDescent:size*.12};
+            full=Math.max(full,right+left);
+          }
+          height=metrics[0].up+(rows.length-1)*step+metrics[rows.length-1].down;
+          var ratio=Math.min(maxW/Math.max(1,full),maxH/Math.max(1,height));
+          if(ratio>=1 || pass===4)break;
+          // 작은 글꼴에서는 브라우저가 여러 크기를 같은 픽셀 폭으로 반올림할 수 있다.
+          size=Math.min(size*ratio*.995, size-.4);
+        }
+        if(layoutCache.size>=300){layoutCache.clear();lineCache.clear();}
+        layoutCache.set(layoutKey,{rows:rows,size:size,metrics:metrics,step:step,full:full,height:height,font:ctx.font});
       }
       var align=opt.align||"left", y0=fy*H, x0=fx*W;
       if(opt.middle)y0+=metrics[0].up-height/2;
@@ -8388,7 +8423,12 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
 
     var pr = clamp(t / st.dur, 0, 1);
     var bar = $("vodProgBar"); if (bar) bar.style.width = (pr * 100).toFixed(1) + "%";
-    var tm = $("vodTime"); if (tm) tm.textContent = mmss(t) + " / " + mmss(st.dur);
+    var tm=$("vodTime"), stamp=mmss(t)+" / "+mmss(st.dur);
+    if(tm && tm.textContent!==stamp){
+      tm.textContent=stamp;
+      $("vodProg").setAttribute("aria-valuenow",Math.round(pr*100));
+      $("vodProg").setAttribute("aria-valuetext",stamp);
+    }
 
     var cap = "", idx = -1, k;
     for (k = 0; k < st.caps.length; k++) { if (t >= st.caps[k].t0 && t < st.caps[k].t1) { cap = st.caps[k].cap; idx = k; break; } }
@@ -8458,7 +8498,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     cancelAnimationFrame(rafId);
     if(audio)audio.pause();
     setTalk(false);
-    $("vodPlay").textContent="▶";
+    $("vodPlay").innerHTML=playerGlyphs.play;
     $("vodPlay").setAttribute("aria-label","재생");
   }
   function captions() {
@@ -8478,7 +8518,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if (st.sfx) sac();
     st.playing=true; st.lastSfx=st.t-1;
     showControls();
-    $("vodPlay").textContent="❚❚";
+    $("vodPlay").innerHTML=playerGlyphs.pause;
     $("vodPlay").setAttribute("aria-label","일시 정지");
     $("vodHint").style.display="none";
     vc.base=st.t; vc.start=performance.now(); vc.running=true;
@@ -8505,7 +8545,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function finish() {
     resetPlayer(); st.t=st.dur; vc.base=st.dur;
-    $("vodPlay").textContent="↺";
+    $("vodPlay").innerHTML=playerGlyphs.repeat;
     $("vodPlay").setAttribute("aria-label","다시 재생");
   }
 
@@ -8538,7 +8578,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     drawAt(target);
     if(target>=st.dur)finish();
     else if(!st.playing){
-      $("vodPlay").textContent="▶";
+      $("vodPlay").innerHTML=playerGlyphs.play;
       $("vodPlay").setAttribute("aria-label","재생");
     }
     feedback(seconds<0?"left":"right",seconds<0?"−10초":"+10초");
@@ -8687,6 +8727,14 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
 
 
   var blobUrl, audioRequest;
+  var playerGlyphs={play:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>',pause:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14" stroke-width="4.5"/></svg>',repeat:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 1.7 7.4"/></svg>',voice:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="offmark" d="M16 9l6 6m0-6-6 6"/></svg>'};
+  function voiceIcon(){
+    var button=$("vodVoice");
+    button.classList.toggle("off",!st.voice);
+    button.innerHTML=playerGlyphs.voice;
+    button.setAttribute("aria-pressed",String(st.voice));
+    button.setAttribute("aria-label",st.voice?"남성 해설 끄기":"남성 해설 켜기");
+  }
   function releaseAudio(){
     if(audioRequest)audioRequest.abort();
     audioRequest=null;
@@ -8720,13 +8768,14 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       st.mode="audio";
       player.muted=!st.voice;
       player.preload="auto";
+      player.preservesPitch=true;
       player.addEventListener("ended",function(){ if(st.open && player===audio && st.mode==="audio")finish(); });
       player.addEventListener("error",function(){ if(st.open && player===audio && st.mode==="audio")captions(); });
       player.src=blobUrl;
       $("vodPlay").disabled=false;
-      $("vodVoice").textContent=st.voice ? "🔊":"🔇";
+      voiceIcon();
       $("vodVoice").title="남성 AI 음성";
-      $("vodVoice").setAttribute("aria-label","남성 AI 음성");
+
       if(!document.hidden)play();
       else showHint("▶ 재생을 누르면 설명이 시작됩니다");
     } catch(e) {
@@ -8747,7 +8796,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     vc.base=0; vc.running=false;
     $("vodTitle").textContent=r+"회 "+(i+1)+"번";
     $("vodSub").textContent=sc.sub;
-    $("vodPlay").textContent="▶";
+    $("vodPlay").innerHTML=playerGlyphs.play;
     $("vodSpeed").textContent=st.rate.toFixed(1)+"x";
     $("vodCap").innerHTML="<span></span>";
     $("vod").classList.add("on");
@@ -8777,6 +8826,15 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     return modules[src];
   }
   async function loadLessons(r,i) {
+    // The modules depend on the art API. Fetch in parallel, execute after the API exists.
+    var urls=["/vod-study.js","/vod-scenes.js",r===1?"/vod-1.js":"/vod-bank.js"];
+    urls.forEach(function(url){
+      if(modules[url]||(url==="/vod-1.js"&&SCENES["1-"+(i+1)]))return;
+      var link=document.createElement("link");
+      link.rel="preload";link.as="script";link.href=url;
+      link.onload=link.onerror=function(){link.remove();};
+      document.head.appendChild(link);
+    });
     await loadScript("/vod-art.js");
     var tasks=[loadScript("/vod-study.js"),loadScript("/vod-scenes.js")];
     if(r!==1)tasks.push(loadScript("/vod-bank.js"));
@@ -8845,7 +8903,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       st.voice = !st.voice;
       setTalk(st.playing);
       if (audio) audio.muted = !st.voice;
-      this.textContent = st.voice ? "🔊" : "🔇";
+      voiceIcon();
       this.classList.toggle("off", !st.voice);
     });
     var sfxBtn = $("vodSfx");
@@ -8854,8 +8912,21 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       if (snd.master) snd.master.gain.setTargetAtTime(st.sfx ? .9 : 0, snd.ctx.currentTime, .009);
       if (st.sfx) sac();
       this.classList.toggle("off", !st.sfx);
+      this.setAttribute("aria-pressed",String(st.sfx));
     });
     installTaps();
+    var seekBar=$("vodProg");
+    function scrub(e){
+      if(!st.open||st.mode==="pending")return;
+      var r=seekBar.getBoundingClientRect();
+      var f=turn===1?(e.clientY-r.top)/r.height:turn===-1?(r.bottom-e.clientY)/r.height:(e.clientX-r.left)/r.width;
+      setT(clamp(f,0,1)*st.dur);drawAt(st.t);showControls();
+    }
+    seekBar.addEventListener("pointerdown",function(e){if(e.isPrimary){seekBar.setPointerCapture(e.pointerId);scrub(e);}});
+    seekBar.addEventListener("pointermove",function(e){if(seekBar.hasPointerCapture(e.pointerId))scrub(e);});
+    seekBar.addEventListener("keydown",function(e){
+      if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();jump(e.key==="ArrowLeft"?-10:10);}
+    });
     var root=$("vod");
     root.addEventListener("click",showControls);
     root.addEventListener("pointermove",function(e){

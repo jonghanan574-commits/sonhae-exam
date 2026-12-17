@@ -183,19 +183,28 @@
     [/이내|이전|이후|다음 날|부터|시점/,"언제부터 셀까요?","date"],[/공제|한도|지급액|비율/,"계산 기준 확인","bill"],
     [/피보험자|보험자|보험회사|수익자|계약자/,"누구의 역할일까요?","group"],[/아니|않|없다|못한다/,"부정하는 말 확인","ban"]
   ];
+  // A doctor's diagnosis and a declaration of intent both contain 의사.
+  // Match whole concepts before nouns and avoid suffixes in unrelated verbs.
+  const heat=/화재|불길|불이(?!익|행)|불을|연소손해|소실되|방화|화상사고/;
   const matchers=[
+    [/개인정보|신용정보|비밀번호|유출/,"lock"],[/면허|운전경력/,"license"],[/풍수해|홍수|태풍|폭우/,"rain"],
+    [/휴업|공장|조업|기업휴지/,"factory"],[/고지의무|통지|청약철회서|등기우편/,"notice"],
+    [/계약상 의무|채무불이행|계약불이행|의사표시|의사결정|약관상 불이익/,"sign"],
+    [/진단서|영수증|청구서|청약서/,"file"],[/정비소|차량 수리|자기차량손해|자동차 수리|차량 파손/,"wreck"],
+    [/보험료를 계산|보험금 계산|산출방법|계산식|곱하면|나누면|계산해/,"calculator"],
     [/간판|네온사인/,"shop"],[/귀금속|보석/,"gem"],[/냉장고/,"fridge"],[/장롱|가재도구/,"closet"],[/그림|골동품/,"painting"],[/침수|소방|소화기|젖|물에 빠|물에 잠/,"water"],[/도난|훔|절도/,"lock"],
-    [/화재|불길|불이|연소|폭발|소실|방화/,"flame"],[/항공|비행/,"plane"],[/기간보험|구간보험|기간과 구간/,"route"],[/상해와 질병|상해·질병/,"hurt"],[/여행|휴대품|가방/,"bag"],[/스키/,"ski"],[/운송|화물/,"parcel"],
-    [/선박|해상/,"ship"],[/어린이|미성년|아동|원생|유아/,"child"],[/고령|노인|치매|간병|요양/,"care"],
-    [/실손|자기부담|공제|영수증|의료비/,"bill"],[/입원/,"bed"],[/진단|의사|수술/,"doctor"],[/약국|조제/,"pill"],
-    [/병원|질병|급여|통원|의원/,"hospital"],[/부상|상해|장해|다친|다쳤|대인배상|피해자/,"hurt"],
-    [/이륜차|오토바이/,"moto"],[/자전거/,"bike"],[/버스|대중교통/,"bus"],[/수리|파손|대물|정비|차량손해/,"wreck"],
+    [heat,"flame"],[/항공|비행/,"plane"],[/기간보험|구간보험|기간과 구간/,"route"],[/상해와 질병|상해·질병/,"hurt"],[/여행|휴대품|가방/,"bag"],[/스키/,"ski"],[/운송|화물/,"parcel"],
+    [/선박|해상보험|해상운송|해상·/,"ship"],[/어린이|미성년|아동|유치원생|유아/,"child"],[/고령|노인|치매|간병|요양/,"care"],
+    [/실손|자기부담|공제액|의료비/,"bill"],[/입원/,"bed"],[/진단|(?:^|\s)의사(?:가|의 진|에게|의 처방)|수술/,"doctor"],[/약국|조제/,"pill"],
+    [/병원|질병|비급여|통원|의원|급여 의료/,"hospital"],[/부상|(?:^|[^보])상해(?!요|야|주|지|도|서)|장해|다친|다쳤|대인배상|피해자/,"hurt"],
+    [/이륜차|오토바이/,"moto"],[/자전거/,"bike"],[/버스|대중교통/,"bus"],[/대물배상|차량손해|차 수리/,"wreck"],[/파손|훼손|깨뜨/,"broken"],
     [/자동차|운전|차량|면허|교통/,"car"],[/건물|주택|아파트/,"house"],[/선물|사은품|특별이익/,"gift"],[/벌금|처벌|배상|과실/,"justice"],
-    [/교육|약관|설명서/,"book"],[/설계사|모집|대리점|중개사/,"agent"],[/기간|일 이내|시효|개월|생일|나이|년|만기/,"date"],
+    [/교육|약관|설명서/,"book"],[/설계사|모집|대리점|중개사/,"agent"],[/기간|일 이내|시효|개월|생일|나이|\d+년|매년|만기/,"date"],
     [/통지|고지|알린/,"mail"],[/개인정보|동의|증권|서류|서명|청약|계약/,"sign"],[/보장|담보/,"shield"],[/비율|%|점수/,"chart"],
     [/[천만억0-9]\s*원|금액|보험금|보험료|지급/,"money"],[/소비자|고객|본인/,"person"]
   ];
   const prop=(s,fallback,exclude)=>matchers.find(([re,id])=>id!==exclude&&re.test(s))?.[1]||fallback;
+  const motifs={3:"house",9:"ship",10:"rain",20:"notice",26:"bus",41:"calculator",56:"calculator",58:"hurt",66:"justice",81:"factory",88:"calculator",89:"bill",101:"ski",102:"route",104:"ski",123:"calculator",125:"calculator",127:"parcel",129:"notice",137:"license",159:"hurt",161:"calculator",167:"book"};
   const approach={
     right:["조건","결론","둘 다 일치"],wrong:["조건","어긋난 부분","고쳐 읽기"],except:["공통점","해당 항목","예외 찾기"],
     who:["하는 일","권한","담당자"],time:["기준일","경과 기간","마지막 날"],math:["기준 금액","계산 조건","구하는 값"],
@@ -252,7 +261,7 @@
     const {pen,para,keys,modes}=tools;
     const {W,H}=g,U=Math.min(W,H*.72), elapsed=t-start;
     const at=(f=0)=>g.kAt(t,start+dur*f), k=item.continued?g.kAt(t,start-.4):at(), z=at(.08);
-    const pic=({crash:"wreck",drive:"car",burn:"flame",alert:"ban"}[item.pic]||item.pic);
+    const pic=motifs[u]||({crash:"wreck",drive:"car",burn:"flame",alert:"ban"}[item.pic]||item.pic);
     const pairs=cases[u],col=kind==="trap"?amber:kind==="example"?indigo:blue;
     const lbl=(s,x,y,w,a=k,c=P.ink,fs=.034)=>text(g,s,x,y,fs,c,a,w);
     const box=(x,y,w,h,a,fill="#fff",stroke=P.line)=>cardBox(g,a,x,y,w,h,{fill,stroke,r:15});
@@ -436,8 +445,8 @@
     function film(){
       const cash=kind==="example"&&examples[u+":"+step];
       if(cash){compareMoney(cash);return;}
-      const clues=keys(body), lead=prop(body,pic), tail=prop(body.slice(Math.floor(body.length*.42)),lead===pic?pairs[step%pairs.length][0]:pic,lead);
-      const fire=/불이|불을|불길|소실|화재가|방화|화재로/.test(body);
+      const clues=keys(body), lead=prop(body,pic), tail=prop(body,lead===pic?"search":pic,lead);
+      const fire=lead==="flame"&&heat.test(body)&&/주택|공장|건물|가게|창고|아파트|주거|집에|집이|집을/.test(body);
       const accident=/충돌|접촉사고|교통사고|추돌|자동차사고|차량 사고/.test(body);
       cardBox(g,k,.06,.207,.88,.351,{grad:gradient(g,.21,.56,"#DBEDFF","#F9FDFF"),stroke:"#CDDEF6"});
       g.clipCard(.06*W,.207*H,.88*W,.351*H,14,()=>{
@@ -453,15 +462,15 @@
           art.fire(g,{cx:.30*W,baseY:.49*H,w:.245*U,h:.23*U,t,amt:heat});
           tile(lead==="flame"?"shield":lead,.713,.38,.21,at(.37),green);cue(.17,"fire");return;
         }
-        if(u===9||(lead==="plane"&&!/사망/.test(body))||lead==="ship"||/구간|귀가/.test(body)){
+        if(lead==="plane"||lead==="ship"||/출발지|도착지|귀가 중|운송 중|항해/.test(body)){
           const travel=ease(elapsed/dur);
-          const marine=u===9||lead==="ship";
+          const marine=lead==="ship"||/선박|항해/.test(body);
           for(let i=0;i<16;i++)line(.15+i*.044,.417,.021,.006,"#7AA1DD",k);
-          tile(marine?"ship":lead==="plane"?"plane":"car",.183+.49*travel,.356-.052*Math.sin(Math.PI*travel),.187,k);
+          tile(marine?"ship":lead==="plane"?"plane":/운송|화물/.test(body)?"truck":lead==="route"?"person":"car",.183+.49*travel,.356-.052*Math.sin(Math.PI*travel),.187,k);
           tile("flag",.852,.381,.108,z,green);
           lbl("출발",.174,.492,.21,k,blue);lbl("도착",.822,.492,.21,at(.6),green);return;
         }
-        if(clues.length&&/일|개월|기간|부터|세|년|시효/.test(clues.join(''))){
+        if(clues.length&&clues.every(s=>/일|개월|시간|주|세|년/.test(s))){
           const labels=clues.length===1?["기준 확인",clues[0]]:clues;
           line(.19,.392,.62*ease(elapsed/dur*1.6),.012,P.sky,k);
           labels.forEach((s,j)=>{
@@ -471,14 +480,14 @@
             lbl(s,x,.486,.282,b,tones[j]);cue(f,"clock");
           });return;
         }
-        if(lead==="bill"||lead==="money"||lead==="chart"||clues.length>1){
+        if(lead==="bill"||lead==="money"||lead==="calculator"||clues.length>1){
           tile(lead,.247,.375,.224,z,blue);
           if(clues.length){
             const count=clues.length;
             clues.forEach((s,j)=>{
               const y=.375+(j-(count-1)/2)*.095, a=at(.1+j*.18);
               line(.424,y-.037,.438,.079,tints[j],a);cell(g,s,.643,y+.0025,.038,tones[j],a,.395,.065);
-            });cue(.24,"coin");return;
+            });cue(.24,/원|금액/.test(body)?"coin":"pop");return;
           }
           tile(tail===lead?"bank":tail,.737,.38,.212,at(.32),green);
           tile("coin",.36+.262*ease(elapsed/dur*1.28),.38-.07*Math.sin(Math.PI*clamp(elapsed/dur*1.28)),.091,z,amber);
@@ -631,7 +640,7 @@
     if(kind==="rule"&&item.body){
       header("가장 중요한 근거",name,blue);
       box(.064,.222,.872,.663,k,"#FFF9E9","#F2D299");
-      tile(pic,.38,.395,.234,k,blue);
+      tile(prop(body,pic),.38,.395,.234,k,blue);
       pen(g,t,start+dur*.5,"star",.707,.38,.067*U/W,.067*U/H);
       para(g,z,body,.688,7,.036,P.ink,.752);return;
     }
@@ -643,7 +652,7 @@
         tile(prop(body,pic),.5,.701,.161,z,blue);numbers(values);return;
       }
       if(trap&&step%2===0){
-        const a=prop(body,pic), b=prop(body.slice(Math.floor(body.length*.48)),a==="search"?"book":"search",a);
+        const a=prop(body,pic), b=prop(body,a==="search"?"book":"search",a);
         box(.062,.205,.876,.319,k,"#FFF6E7","#F5DBB3");
         tile(a,.265,.36,.216,k,amber);
         tile(b,.737,.36,.21,at(.26),indigo);
@@ -654,7 +663,7 @@
       note(body,.21,.397,amber,k);
       if(values.length){lbl("비교할 숫자",.5,.725,.56,z,amber,.036);numbers(values);}
       else{
-        const a=prop(body,pic), b=prop(body.slice(Math.floor(body.length*.5)),"search",a);
+        const a=prop(body,pic), b=prop(body,"search",a);
         tile(a,.258,.768,.211,z,amber);tile(b,.747,.768,.204,at(.42),blue);
         g.arrow(W*.415,H*.77,W*.574,H*.77,{k:at(.31),col:amber,lw:3,head:8});
       }
@@ -675,5 +684,5 @@
       });return;
     }
   }
-  window.VOD_CASES={teach};
+  window.VOD_CASES={teach,prop,motifs};
 })(window.VOD_ART);

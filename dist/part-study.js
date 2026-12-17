@@ -1,4 +1,7 @@
-import { movie } from './part-lesson.js';
+let lesson,loading;
+function loadLesson(){
+  return loading??=import('./part-lesson.js').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+}
 import { createBattle } from './part-battle.js';
 import { createMap } from './part-map.js';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
@@ -24,6 +27,8 @@ const pauseIcon = '<svg viewBox="0 0 24 24" width="19" height="19" fill="current
 const correctIndex = a => Number.isInteger(a) && a>=0 && a<4;
 const button = (action,label,cls='',attrs='') =>
   `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
+const glyph=d=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const backIcon=glyph('M15 5l-7 7 7 7'),nextIcon=glyph('M9 5l7 7-7 7');
 const meter = (n,total) => `<div class="pe-meter"><i style="width:${100*n/total}%"></i></div>`;
 const style = `
 #scrParts{background:linear-gradient(170deg,var(--ps),#f8fafc 300px);padding:0 0 calc(env(safe-area-inset-bottom) + 20px);color:#172139;word-break:keep-all;overflow-wrap:anywhere}
@@ -120,6 +125,35 @@ const style = `
  #scrParts .pe-controls{position:static;padding:3px 7px;border-radius:13px}
  #scrParts .pe-controls button{width:37px;min-height:35px;border-radius:11px}
 }
+#scrParts .pe-head button,#scrParts .pe-nav button{display:inline-flex;align-items:center;justify-content:center;gap:5px;line-height:1.25}
+#scrParts .pe-head button{color:var(--pc);background:var(--ps);box-shadow:inset 0 0 0 1px #1931640a;letter-spacing:-.04em}
+#scrParts .pe-wrap .pe-card{box-shadow:0 8px 22px #1029630a,0 2px 3px #22345805}
+#scrParts .pe-wrap .pe-nav button:not(.pe-solid),#scrParts .pe-cells button{box-shadow:0 3px 0 #e4eaf3}
+#scrParts .pe-nav .pe-solid,#scrParts .pe-film{
+ border:1px solid #00000009;box-shadow:inset 0 1px 0 #ffffff4f,0 3px 0 color-mix(in srgb,var(--pc),#121650 32%),0 7px 14px color-mix(in srgb,var(--pc) 22%,transparent);
+ background:linear-gradient(110deg,color-mix(in srgb,var(--pc),#251da0 34%),var(--pc) 75%,color-mix(in srgb,var(--pc),#35d9fa 21%));color:white}
+#scrParts .pe-film{font-size:16px;min-height:54px;font-weight:900;letter-spacing:-.025em}
+#scrParts .pe-film svg{padding:6px;width:28px;height:28px;border-radius:50%;background:#ffffff38;box-shadow:inset 0 0 0 1px #ffffff45}
+#scrParts .pe-opt{align-items:flex-start;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+#scrParts .pe-opt:not(:disabled){box-shadow:0 2px 0 #e3e9f2;background:linear-gradient(160deg,#fff,#f6f9ff)}
+#scrParts .pe-opt span:first-child{display:grid;place-items:center;line-height:1;width:24px;height:24px;font-size:13px;border-radius:50%;border:1px solid #d6e0ef;font-variant-numeric:tabular-nums;background:white;color:#455677}
+#scrParts .pe-opt.pe-bad span:first-child,#scrParts .pe-opt.pe-good span:first-child{background:#08785a;border-color:transparent;color:white}
+#scrParts .pe-opt.pe-bad span:first-child{background:#c92d55}
+#scrParts .pe-opt small{display:inline-block;font-weight:900;padding:2px 6px;border-radius:6px;background:#ffffffbd;margin:0 0 0 6px;font-size:11px;white-space:nowrap}
+#scrParts .pe-meter i{background:linear-gradient(90deg,var(--pc),#24cbc7)}
+#scrParts .pe-num{line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}
+#scrParts .pe-good .pe-num{color:#067456}
+#scrParts .pe-bad .pe-num{color:#b61c46}
+#scrParts .pe-wrap button:enabled:active{transform:translateY(2px) scale(.992);box-shadow:none}
+#scrParts .pe-opt:enabled:active{border-color:var(--pc);background:var(--ps)}
+#scrParts button:focus-visible,#scrParts input:focus-visible{outline:3px solid #2559d8;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ #scrParts :is(.pe-opt,.pe-film,.pe-nav button,.is-start,.pe-tabs button,.pe-controls button,.pe-head button){transition:transform .12s,box-shadow .16s,border-color .15s}
+}
+@media(hover:hover){
+ #scrParts .pe-opt:enabled:hover{border-color:var(--pc)}
+ #scrParts :is(.pe-film,.is-start,.pe-nav button,.pe-controls button):enabled:hover{filter:brightness(1.055)}
+}
 `;
 
 export function createParts(el,subjects,read,save,go,back,home) {
@@ -139,7 +173,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
   }
   function header(name,sub,onSets=false,extra=''){
     return `<div class="pe-top"><div class="pe-head">
-      ${button('back','‹','','aria-label="뒤로"')}<div><b>${name}</b><small>${sub}</small></div>
+      ${button('back',backIcon,'','aria-label="뒤로"')}<div><b>${name}</b><small>${sub}</small></div>
       ${onSets?button('home','홈'):button('sets','세트 지도')}</div>${extra}</div>`;
   }
   const move = (view,i=0,set=state.set) => go({s:state.s,view,set,i});
@@ -190,9 +224,19 @@ export function createParts(el,subjects,read,save,go,back,home) {
     }
     if(state.view==='movie' && correctIndex(answers[i])){
       el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+'<div class="pe-movie"></div>';
-      stopMovie=movie(el.querySelector('.pe-movie'),questions[i],answers[i],playIcon,pauseIcon);
+      const root=el.querySelector('.pe-movie'),id=loadID;
+      if(lesson)stopMovie=lesson.movie(root,questions[i],answers[i],playIcon,pauseIcon);
+      else {
+        root.textContent='해설을 준비하고 있어요…';
+        loadLesson().then(()=>{
+          if(id===loadID)stopMovie=lesson.movie(root,questions[i],answers[i],playIcon,pauseIcon);
+        }).catch(()=>{
+          if(id===loadID)root.innerHTML='인터넷 연결을 확인해 주세요.'+button('retry','다시 불러오기','pe-film');
+        });
+      }
       return;
     }
+    loadLesson().catch(()=>{});
     question();
   }
   function question(fresh=false){
@@ -205,7 +249,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
       ${meter(count,20)}<div class="pe-question">${esc(q.q)}</div>
       ${q.o.map((text,n)=>{
         const status=!answered?'':n===q.a?'정답':n===chosen?'내 답':'';
-        return button('answer',`<span>${symbols[n]}</span><span>${esc(text)}${status?'<small>'+status+'</small>':''}</span>`,
+        return button('answer',`<span>${n+1}</span><span>${esc(text)}${status?'<small>'+status+'</small>':''}</span>`,
           'pe-opt '+(status?(n===q.a?'pe-good':'pe-bad'):''),`data-choice="${n}" ${answered?'disabled':''}`);
       }).join('')}</div>
       ${answered?`<div class="pe-card pe-analysis" aria-live="polite">
@@ -214,8 +258,8 @@ export function createParts(el,subjects,read,save,go,back,home) {
         ${q.m?`<div class="pe-key">${esc(q.m.f)}</div>`:''}
         <div style="margin-top:10px">${esc(q.e)}</div><div class="pe-alert"><strong>함정 체크</strong><br>${esc(q.c)}</div>
       </div>`:''}
-      <div class="pe-nav">${button('prev','‹ 이전','',i===0?'disabled':'')}
-      ${button(i===19?'result':'next',i===19?'채점 결과':'다음 ›','pe-solid',answered?'':'disabled')}</div>
+      <div class="pe-nav">${button('prev',backIcon+'이전','',i===0?'disabled':'')}
+      ${button(i===19?'result':'next',i===19?'채점 결과':'다음'+nextIcon,'pe-solid',answered?'':'disabled')}</div>
       ${count===20 && i!==19?button('result','채점 결과 보기','pe-film'):''}</div>`;
   }
   el.addEventListener('click', e=>{

@@ -3,7 +3,9 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261218b";
+const VERSION = "sonhae-cbt-v20261218c";
+// The original exam recordings are versioned in the file names.
+const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
@@ -44,7 +46,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CORE && k !== DATA && k !== FONTS)
+          .filter((k) => k !== CORE && k !== SPEECH && k !== DATA && k !== FONTS)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -128,22 +130,25 @@ self.addEventListener("fetch", (event) => {
   // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
   if (path.startsWith("/api/")) return;
 
-  const audio = VOD_AUDIO.test(path) || path === "/part-sfx.mp3";
+  const audio = VOD_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
   const partData = /^\/part-(?:[0-3]|proof)\.json$/.test(path);
-  if (partData || path === "/part-study.js" || path === "/part-map.js" || path === "/part-battle.js" || path === "/part-lesson.js" || audio || LAZY_ASSETS.includes(path)) {
+  if (partData || path === "/part-study.js" || path === "/part-map.js" || path === "/part-battle.js" || path === "/part-lesson.js" || path === "/part-voice.js" || audio || LAZY_ASSETS.includes(path)) {
     if (req.headers && req.headers.has("range")) return;
-    event.respondWith((async () => {
-      const cache = await caches.open(CORE);
+    let written;
+    const response=(async () => {
+      const cache = await caches.open(VOD_AUDIO.test(path) ? SPEECH : CORE);
       const cached = await cache.match(req);
       if (cached) return cached;
       const res = await fetch(req, {cache: "reload"});
       const mime=res.headers.get("content-type") || "";
       if (res.status===200 && (partData ? /application\/json/i : audio ? /^audio\//i : /javascript|ecmascript/i).test(mime)) {
-        await cache.put(req, res.clone()).catch(() => null);
+        written=cache.put(req, res.clone()).catch(() => null);
       }
       return res;
-    })());
+    })();
+    event.respondWith(response);
+    event.waitUntil(response.then(()=>written,()=>null));
     return;
   }
 

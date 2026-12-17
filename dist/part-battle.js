@@ -88,14 +88,14 @@ function audible(enemy,style,success,win,combo){
   sample(style===3?19:style===0?18:17,now,style===3 ? .105 : .24,f*(heavy ? .88 : 1.16),.28);
   if(!success){
     // The blow lands on the knight's breastplate. Let the vocal follow the metal.
-    const cry=pick([0,1,2,3,6,7,11,12,15,16].filter(n=>n!==lastCry));lastCry=cry;
+    const cry=pick([7,8,10,11,12,13].filter(n=>n!==lastCry));lastCry=cry;
     const thud=pick([20,21,22,23].filter(n=>n!==lastHit));lastHit=thud;
     sample(thud,t,.89,heavy ? .76:f);
     sample(pick([28,29,30]),t+.006,.51,f*(heavy ? .77:1.08),.39);
     sample(pick(materials[m]),t+.03,.34,f);
     tone(t,heavy?157:218,44,heavy ? .19:.13,.35);
     tone(t+.018,925*f,554*f,.16,.074,'triangle');
-    sample(cry,t+random(.045,.075),.44,random(.88,1.05),.36);
+    sample(cry,t+random(.045,.075),.44,random(.84,.97),.36);
     return;
   }
   const thud=pick([20,21,22,23].filter(n=>n!==lastHit));lastHit=thud;
@@ -108,9 +108,9 @@ function audible(enemy,style,success,win,combo){
   if(m==='ice')sample(41,t+.067,.27,f*1.21);
   if(m==='soft')sample(40,t+.074,.38,f*1.65);
   if(m==='rock'||heavy)sample(36,t+.091,.24,f*.73,.32);
-  const candidates=enemy.pitch<.95?[0,1,3,6,7,10,11,12,13,16]:[0,2,4,5,6,8,9,11,14,15];
+  const candidates=enemy.pitch<.95?[7,8,11,12,13]:[7,8,10,11,12,13];
   const cry=pick(candidates.filter(n=>n!==lastCry));lastCry=cry;
-  sample(cry,t+random(.045,.085),.32,enemy.pitch*random(.92,1.10),.345);
+  sample(cry,t+random(.045,.085),.32,Math.min(.98,enemy.pitch)*random(.88,1.01),.345);
   if(win){
     [523,659,784,1046].forEach((hz,i)=>tone(t+.27+i*.09,hz,hz,.27,.14,'triangle'));
   }else if(combo>0&&combo%5===0)sample(41,t+.23,.25,1.4);

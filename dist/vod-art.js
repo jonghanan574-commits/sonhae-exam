@@ -74,6 +74,32 @@
     g.move(0,(1-p)*size*.09);
     if (id!=="car" && id!=="wreck" && id!=="taxi") dot(50,96,38,"rgba(20,47,99,.10)",4);
     switch(id) {
+      case "calculator":
+        rect(12,3,76,94,13,"#699DFF","#3341B1",ink);
+        rect(20,12,60,24,5,"#8FF5DB","#EDFFFA");
+        line(45,23,70,23,"#1A7D75",3);line(58,29,70,29,"#1A7D75",3);
+        for(let j=0;j<9;j++)rect(21+j%3*21,43+Math.floor(j/3)*16,16,12,3,j%3===2?"#FFBB43":white,j%3===2?"#FF7C3D":"#C2DEFF");
+        break;
+      case "license":
+        rect(4,15,92,69,10,"#F6FDFF","#C5E4FF","#7CA6E9");
+        rect(4,15,92,14,6,"#26BCF5","#475AE2");
+        rect(12,37,32,38,6,white);dot(28,49,9,skin);rect(17,60,22,12,6,tint);
+        line(53,43,84,43,ink,4);line(53,53,72,53,"#7489BD",4);check(80,70,14);break;
+      case "rain":
+        for(const j of [19,45,71])line(j+9,5,j,20,"#3BBEFA",5);
+        line(50,20,50,85,ink,5);line(50,85,56,93,ink,6);line(56,93,65,87,ink,6);
+        dot(50,54,46,"#6974FF",31);dot(50,54,23,"#51D5FC",31);
+        for(const j of [4,35,66])rect(j,52,31,11,5,"#2442AA");
+        break;
+      case "notice":
+        rect(6,23,88,60,9,"#FCFCFF","#ACCDFE","#5083DD");
+        poly([[8,26],[92,26],[50,62]],"#617DC7");poly([[8,23],[92,23],[50,55]],"#E6F5FF");
+        dot(50,53,11,P.red);line(50,48,50,53,white,3);dot(50,58,1.8,white);break;
+      case "factory":
+        rect(66,8,15,52,3,"#AFC1EE","#5F79B0");rect(66,9,15,7,1,"#FF6D64");
+        poly([[5,49],[32,27],[32,49],[60,27],[60,49],[87,27],[95,48],[95,91],[5,91]],"#4786E3");
+        for(const j of [13,41,69])rect(j,57,18,15,2,white,"#85D8FF");
+        rect(4,83,92,9,3,ink);break;
       case "gem":
         poly([[5,37],[24,14],[76,14],[95,37],[50,90]],"#2393F2");
         poly([[5,37],[95,37],[76,14],[24,14]],"#85DDFF");

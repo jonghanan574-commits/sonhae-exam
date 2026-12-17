@@ -70,15 +70,6 @@
       }
     });
   }
-  function matchIcon(s){
-    if(/진단|치료|의료|병원|질병|입원/.test(s))return "hospital";
-    if(/일 이내|기간|이후|만기|개월|시효|연령/.test(s))return "date";
-    if(/배상|사망|보상|보호/.test(s))return "shield";
-    if(/보험료|비용|한도|금액|부담금|[천만억0-9]\s*원|%/.test(s))return "coin";
-    if(/신청|계약|서류/.test(s))return "sign";
-    if(/법|처벌|책임/.test(s))return "justice";
-    return "search";
-  }
   function fingerprint(q){
     const key=q.q+q.o.join("|")+q.e+q.x+q.c;
     let hash=0;
@@ -96,6 +87,10 @@
     if(!q || q.a!==answer || q.n!==i+1 || fingerprint(q)!==hash)throw Error("Question data changed");
     const [,type,caseText,trapText,pack,caseRange,trapRange]=topics[topicId];
     const topic=window.VOD_STUDY.topicName(r,i);
+    const {prop,motifs}=window.VOD_CASES;
+    const hero=motifs[topicId]||type;
+    const result=prop(caseText,"search",hero);
+    const trapIcon=prop(trapText,"book");
     const [point,start,length]=clip;
     const intro=wrong ? 16 : [17,18,19,21][(r+i)%4];
     const verdict=answer*4+(wrong?1:[0,2,3][(r+i)%3]);
@@ -134,7 +129,7 @@
             badge(g,t,.192,.75,.616,.086,wrong?"틀린 설명을 골라요":"묻는 조건을 확인하세요",wrong?P.redD:blue,show,.032);
             g.cue(t,start+.1,"paper");
           }else if(j===1){
-            scene(g,t,k,type,matchIcon(q.q+" "+selected),caseText);
+            scene(g,t,k,hero,result,caseText);
             cardBox(g,show,.06,.55,.88,.355,{stroke:"#D1E2FD"});
             text(g,"이런 상황을 생각해 보세요",.5,.625,.028,P.purple,show,.7);
             copy(g,show,caseText,.757,22,.79,5,.036,.225);
@@ -152,7 +147,7 @@
             g.cue(t,start+.06,wrong?"alert":"pop");
           }else if(j===3){
             cardBox(g,k,.06,.225,.88,.69,{grad:gradient(g,.225,.91,"#FFF6E6",white),stroke:"#FFD790"});
-            icon(g,matchIcon(q.c),.5*W,.362*H,.218*unit,k,t,P.orange);
+            icon(g,trapIcon,.5*W,.362*H,.218*unit,k,t,P.orange);
             text(g,"헷갈리기 쉬운 부분",.5,.548,.035,"#9B4A09",k,.72);
             copy(g,show,trapText,.717,22,.77,5,.037,.249);
             g.cue(t,start+.12,"alert");
