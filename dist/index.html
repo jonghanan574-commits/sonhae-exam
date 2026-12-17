@@ -718,11 +718,11 @@
   .vodWide .vodTop .vt{margin-right:auto}
   .vodWide .vodTop .vnew,.vodWide .vodTop .vodTalk{margin-left:0}
   .vodWide .vodCtl #vodSpeed{width:auto}
-  .vodWide .vodPanel{max-width:none;padding:var(--vt) var(--vr)
+  .vodWide .vodPanel{--lesson-width:100%;max-width:none;padding:var(--vt) var(--vr)
     var(--vb) var(--vl);background:#F4F7FD}
   .vodWide .vodBoardWrap{flex:1 1 0;width:100%}
   .vodWide .vodTop{position:absolute;z-index:3;pointer-events:none;top:var(--vt);
-    left:var(--vl);right:var(--vr);
+    left:var(--vl);right:var(--vr);margin-inline:auto;max-width:calc(var(--lesson-width) + 48px);
     gap:6px;padding:3px clamp(6px,1.4vmax,20px);border:none;background:none}
   .vodWide .vodTop .vt{flex-direction:row;align-items:baseline;gap:6px;max-width:26%}
   .vodWide .vodTop .vt b{font-size:clamp(12px,1.7vmax,17px);white-space:nowrap}
@@ -731,7 +731,9 @@
     color:#16223C;background:rgba(255,255,255,.93);box-shadow:0 2px 8px #1B325516}
   .vodWide .vodCap{order:1;min-height:0;max-height:none;height:2.72em;line-height:1.28;
     font-size:clamp(12px,min(2.1vmax,4.2vmin),22px);padding:0 2.4%;border:0}
-  .vodWide .vodCtl{order:2;gap:clamp(5px,1.05vmax,14px);border:0;padding:2px 2% 5px}
+  .vodWide .vodCap span{max-width:max(var(--lesson-width),min(100%,36em))}
+  .vodWide .vodCtl{order:2;gap:clamp(5px,1.05vmax,14px);border:0;
+    padding:2px max(2%,calc((100% - var(--lesson-width)) / 2)) 5px}
   .vodWide .vodCtl .vcb{height:clamp(32px,9.5vmin,46px);min-width:clamp(36px,5.8vmax,60px);
     padding:0 7px;font-size:clamp(13px,1.8vmax,17px)}
   .vodWide .vodCtl .vcb.play{width:clamp(44px,7vmax,74px)}
@@ -7942,7 +7944,11 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     var cv = $("vodBoard");
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     bctx = cv.getContext("2d");
-    board = Board(bctx, w, h);
+    // 긴 가로 화면에서도 배경과 터치 영역은 유지하고 판서만 가운데 모은다.
+    // 양쪽 여백은 각각 최대 1/6, 작은 화면은 조작부 너비를 확보한다.
+    var lessonWidth = wide ? Math.min(w, Math.round(Math.max(480, w * 2 / 3, h * 2.1))) : w;
+    if (wide) wrap.parentElement.style.setProperty("--lesson-width",lessonWidth+"px");
+    board = Board(bctx, lessonWidth, h);
     window.__board = board;   /* 검수용(화면에는 없음): 카드 사각형 계측 */
     bg = paintBg();
     drawAt(st.playing?curTime():st.t);
@@ -7994,6 +8000,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     bctx.clearRect(0, 0, BW, BH);
     if (bg) bctx.drawImage(bg, 0, 0, BW, BH);
+    bctx.save();
+    bctx.translate((BW - board.W) / 2, 0);
 
     var curPg = 1, pageT = 0, i;
     for (i = 0; i < st.pages.length; i++) { if (t >= st.pages[i].t0 - 0.0001) { curPg = st.pages[i].pg; pageT = st.pages[i].t0; } }
@@ -8022,6 +8030,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
         }
       }
     }
+    bctx.restore();
     var wk = (t - pageT) / 0.42;
     if (curPg > 1 && wk >= 0 && wk < 1) pageFade(bctx, BW, BH, wk);
 
