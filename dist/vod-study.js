@@ -201,7 +201,7 @@
         const y=.692+(j-(n-1)/2)*step;
         cardBox(g,k,.159,y-step*.43,.682,step*.86,{fill:"#FFFFFFBD",stroke:"#F8E7BC",shadow:false,r:9});
         text(g,word[0],.259,y+.012,.041,[blue,P.purple,green,"#A94311"][j%4],k,.11);
-        text(g,"→",.387,y+.011,.033,P.sub,k,.085);
+        g.arrow(.347*W,y*H,.427*W,y*H,{col:blue,k:b,sfx:false});
         text(g,word,.598,y+.012,.038,P.ink,b,.374);
         g.cue(t,s,"pop");
       });
