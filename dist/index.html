@@ -2526,7 +2526,7 @@
   var bms = loadMap(BKEY);
   var user = loadMap(UKEY);
 
-  var cur = 1, qIdx = 0;
+  var cur = 1, qIdx = 0, retrying = false;
   var tab = "home", gridMode = "learn", noteTab = "wrong";
   var subjFilter = "all", noteFilter = "all";
   var penOn = false, penColor = "ink";
@@ -2607,6 +2607,7 @@
   /* ================= screens ================= */
   var SCR = ["scrHome","scrNotes","scrStats","scrSolve","scrDrill"];
   function showScreen(name){
+    navigationChanged();
     for(var i=0;i<SCR.length;i++) $(SCR[i]).classList.toggle("on", SCR[i]===name);
     $("tabbar").classList.toggle("hide", name==="scrSolve" || name==="scrDrill");
     var map = {scrHome:"home", scrNotes:"notes", scrStats:"stats"};
@@ -2756,7 +2757,7 @@
     if(!DB[r0-1]) fetchRound(r0, function(){ if(tab==="home") renderHome(); });
     if(!DB[SPECIAL-1]) fetchRound(SPECIAL, function(ok){ if(ok && tab==="home") renderHome(); });
 
-    gridMode = isExam(r0) && !graded(r0) ? "exam" : gridMode;
+    if(!navRestoring) gridMode = isExam(r0) && !graded(r0) ? "exam" : gridMode;
     var segs = document.querySelectorAll("#modeSeg button");
     for(var i=0;i<segs.length;i++) segs[i].classList.toggle("on", segs[i].getAttribute("data-g")===gridMode);
     renderHomeChips();
@@ -3008,6 +3009,7 @@
   /* ================= solve ================= */
   var loadTok = 0;
   function openQ(r, qi){
+    retrying = false;
     cur = r; qIdx = Math.max(0, Math.min(TOTAL-1, qi||0));
     state.last = cur; state.lastQ = qIdx; save();
     showScreen("scrSolve");
@@ -3015,6 +3017,7 @@
     renderSolve();
   }
   function renderSolve(){
+    navigationChanged();
     var r = cur, s = rs(r), ex = isExam(r);
     $("sbTitle").textContent = r + "회";
     $("sbSub").textContent = (ex?"실전 모드":"학습 모드") + " · " + (qIdx+1) + "번";
@@ -3030,14 +3033,14 @@
       $("qaBox").innerHTML = "";
       $("submitRow").hidden = true;
       fetchRound(r, function(ok){
-        if(tok !== loadTok) return;
+        if(tok !== loadTok || cur !== r || !$("scrSolve").classList.contains("on")) return;
         if(!ok){ $("qbodyWrap").innerHTML = '<div class="qwrap"><div class="empty"><div class="e1">📡</div><div class="e2">불러오지 못했어요</div><div class="e3">인터넷 연결을 확인해 주세요</div><button type="button" class="act-b dark" style="margin:14px auto 0;max-width:150px" data-reload>다시 시도</button></div></div>'; return; }
         renderSolve();
       });
       return;
     }
 
-    var q = d.questions[qIdx], chosen = s.answers[qIdx];
+    var q = d.questions[qIdx], chosen = retrying && !ex ? null : s.answers[qIdx];
     var rev = ex ? s.submitted : chosen!==null;
     var wrong = rev && chosen!==q.a;
     var cls = rev ? (wrong?"wrong":"right") : (ex && chosen!==null ? "pending" : "");
@@ -3122,7 +3125,8 @@
   });
   $("qaBox").addEventListener("click", function(e){
     var rt = e.target.closest("[data-retry]");
-    if(rt){ var s = rs(cur); s.answers[qIdx]=null; save(); renderSolve(); return; }
+    // 다시 풀기는 화면에서만 답을 가린다. 새 답을 고른 시점에만 기록을 바꾼다.
+    if(rt){ retrying = true; renderSolve(); return; }
     var cl = e.target.closest("[data-call]");
     if(cl){ callFor(qIdx); return; }
     if(e.target.closest("[data-reset]")){ resetRound(); return; }
@@ -3130,21 +3134,27 @@
   function canAnswer(){
     var s = rs(cur);
     if(isExam(cur)) return !s.submitted;
-    return s.answers[qIdx] === null;
+    return retrying || s.answers[qIdx] === null;
   }
   function chooseOption(k){
     var s = rs(cur);
+    retrying = false;
     s.answers[qIdx] = k; save();
     var ex = isExam(cur);
     renderSolve();
     if(!ex){
       var q = DB[cur-1].questions[qIdx];
       if(k===q.a) toast(cur+"회 "+q.n+"번 정답 ✓");
-      var qa = $("qaBox");
-      if(qa && qa.innerHTML) setTimeout(function(){ qa.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 80);
+      var qa = $("qaBox"), answerView = qa.firstElementChild;
+      function stillHere(){
+        return answerView && answerView === qa.firstElementChild && $("scrSolve").classList.contains("on") &&
+          !document.querySelector(".sheet.on, #vod.on, #modal.on");
+      }
+      if(qa && qa.innerHTML) setTimeout(function(){ if(stillHere()) qa.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 80);
       if(answered(cur)===TOTAL && !shownRes[cur+"_"+qIdx]){
-        shownRes[cur+"_"+qIdx] = 1;
-        setTimeout(function(){ showResult(); }, 700);
+        setTimeout(function(){
+          if(stillHere()){ shownRes[cur+"_"+qIdx] = 1; showResult(); }
+        }, 700);
       }
     }
   }
@@ -3178,14 +3188,14 @@
       else toast("마지막 회차의 마지막 문제입니다");
       return;
     }
-    qIdx = i; state.lastQ = i; save();
+    retrying = false; qIdx = i; state.lastQ = i; save();
     $("qscroll").scrollTop = 0;
     renderSolve();
   }
   $("btnQPrev").onclick = function(){ navQ(-1); };
   $("btnQNext").onclick = function(){ navQ(1); };
   $("btnOmr").onclick = openOmr;
-  $("btnBack").onclick = function(){ renderHome(); showScreen("scrHome"); $("scrHome").scrollTop = 0; };
+  $("btnBack").onclick = goBackOne;
   $("btnQOmr").onclick = openOmr;
 
   /* ---------- submit / result ---------- */
@@ -3206,7 +3216,7 @@
     saveMap(PKEY, pen); saveMap(CKEY, checks);
     save();
     closeSheet("res"); closeSheet("omr");
-    qIdx = 0; state.lastQ = 0; save();
+    retrying = false; qIdx = 0; state.lastQ = 0; save();
     renderSolve();
     toast(cur + "회를 초기화했습니다");
   }
@@ -3243,7 +3253,7 @@
     var s = rs(cur), firstWrong = -1;
     for(var i=0;i<TOTAL;i++){ if(s.answers[i]!==d.questions[i].a){ firstWrong = i; break; } }
     if(firstWrong<0){ toast("틀린 문제가 없습니다 🎉"); return; }
-    qIdx = firstWrong; state.lastQ = qIdx; save();
+    retrying = false; qIdx = firstWrong; state.lastQ = qIdx; save();
     $("qscroll").scrollTop = 0; renderSolve();
   };
 
@@ -3275,7 +3285,7 @@
     var b = e.target.closest(".o"); if(!b) return;
     var i = +b.getAttribute("data-qi");
     closeSheet("omr");
-    qIdx = i; state.lastQ = i; save();
+    retrying = false; qIdx = i; state.lastQ = i; save();
     $("qscroll").scrollTop = 0; renderSolve();
   });
   $("omrReset").onclick = function(){ resetRound(); };
@@ -3862,6 +3872,7 @@
 
   var DLN = 20, DLSTORAGE = "sonhae_drill2.v1";
   var DLST = loadMap(DLSTORAGE), DLBANK = {}, DLMETA = null;
+  var drillSequence = 0;
   var DL = {mode:"ox", si:-1, phase:"pick", bank:null, set:[], i:0, ans:[], pick:null, right:0, review:false, t1:null, t2:null};
 
   window.addEventListener("storage", function(e){
@@ -3901,12 +3912,13 @@
     return a;
   }
   function dlBank(mode, si, cb){
-    var key = mode + si;
+    var key = mode + si, run = DL.run;
     if(DLBANK[key]) return cb(DLBANK[key]);
     fetch("d/" + (mode==="ox" ? "ox" : "bl") + si + ".json")
       .then(function(r){ if(!r.ok) throw new Error("http"); return r.json(); })
       .then(function(a){ DLBANK[key] = a; cb(a); })
-      .catch(function(){ DL.phase = "pick"; DL.si = -1; dlRender();
+      .catch(function(){ if(DL.phase !== "load" || DL.run !== run) return;
+        DL.phase = "pick"; DL.si = -1; dlRender();
         toast("문제를 불러오지 못했어요", "잠시 후 다시 시도해 주세요"); });
   }
   function dlPickSet(bank, si){
@@ -3942,12 +3954,12 @@
     }
   }
   function dlStart(si){
-    var mode = DL.mode;
+    var mode = DL.mode, run = DL.run = {id:++drillSequence};
     DL.si = si;
     DL.phase = "load";
     dlRender();
     dlBank(mode, si, function(bank){
-      if(DL.phase !== "load" || DL.mode !== mode || DL.si !== si) return;
+      if(DL.phase !== "load" || DL.run !== run || DL.mode !== mode || DL.si !== si) return;
       DL.review = false;
       DL.bank = bank;
       DL.set = dlPickSet(bank, si);
@@ -4048,6 +4060,7 @@
     return h;
   }
   function dlRender(){
+    navigationChanged();
     var pick = $("drPick"), card = $("drCard"), grade = $("drGrade"), foot = $("drFoot");
     var ph = DL.phase;
     pick.hidden = (ph !== "pick");
@@ -4089,27 +4102,32 @@
     clearTimeout(DL.t1);
     if(DL.phase !== "solve" || DL.pick === null) return;
     if(DL.i >= DL.set.length - 1){ dlGradeStart(); return; }
-    DL.i++; DL.pick = null;
+    DL.i++; DL.pick = DL.ans[DL.i] == null ? null : DL.ans[DL.i];
     dlRender();
     var bd = $("drBody"); if(bd) bd.scrollTop = 0;
+  }
+  function dlFinishGrade(){
+    if(!DL.run.graded){ dlRecordSet(); DL.run.graded = true; }
+    DL.phase = "result"; dlRender();
+    $("drBody").scrollTop = 0;
   }
   function dlGradeStart(){
     DL.right = 0;
     for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] === DL.set[i].a) DL.right++; }
+    if(DL.run.graded){ dlFinishGrade(); return; }
     DL.phase = "grade"; DL.pick = null;
     dlRender();
     var bd = $("drBody"); if(bd) bd.scrollTop = 0;
     clearTimeout(DL.t2);
     DL.t2 = setTimeout(function(){
       if(DL.phase !== "grade") return;
-      dlRecordSet();
-      DL.phase = "result"; dlRender();
-      var b2 = $("drBody"); if(b2) b2.scrollTop = 0;
+      dlFinishGrade();
     }, 2850);
   }
   function dlAct(a){
     if(a === "more"){ dlStart(DL.si); return; }
     if(a === "wrong"){
+      DL.run = {id:++drillSequence};
       DL.review = true;
       var keep = [];
       for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] !== DL.set[i].a) keep.push(DL.set[i]); }
@@ -4139,11 +4157,7 @@
     if(m === DL.mode && DL.phase === "pick") return;
     dlOpenPick(m);
   });
-  $("drBack").onclick = function(){
-    if(DL.phase === "pick"){ goTab("home"); return; }
-    if(DL.phase === "grade") return;
-    dlOpenPick(DL.mode);
-  };
+  $("drBack").onclick = goBackOne;
   function openDrill(mode){ dlOpenPick(mode); }
 
   /* =========================================================
@@ -5925,6 +5939,202 @@ var PENTS78 = [
     var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdminRender(); lgShOpen("adminSheet"); };
   })();
 
+  /* 뒤로가기는 화면의 위치만 복원한다. 채점·오답·필기 데이터는 항상 최신 기록을 사용한다.
+     브라우저에는 현재 페이지의 식별자와 순번만 넣고, 새로고침 전 기록은 재사용하지 않는다. */
+  var navSession = Date.now().toString(36), navFrames = [], navIndex = 0, navFloor = 0;
+  var navRestoring = false, navQueued = false, navClosing = null, navNative = false;
+  var navDialogs = ["omrSheet","resultSheet","installSheet","modal","lkFull","vod","login","adminSheet","docSheet"];
+  function navOn(id){ return $(id).classList.contains("on"); }
+  function navView(){
+    var screen = SCR.find(navOn), layers = [];
+    var v = {screen:screen, tab:tab, grid:gridMode, subject:subjFilter, note:noteTab, filter:noteFilter,
+      r:cur, q:qIdx, layers:layers, scroller:$(screen)};
+    var key = screen;
+    if(screen === "scrHome") key += ":" + gridMode + ":" + subjFilter;
+    if(screen === "scrNotes") key += ":" + noteTab + ":" + noteFilter;
+    if(screen === "scrSolve"){
+      key += ":" + cur + ":" + qIdx;
+      v.scroller = $("qscroll");
+      if(retrying) layers.push("retry");
+      if(penOn) layers.push("pen");
+    }
+    if(screen === "scrDrill"){
+      v.scroller = $("drBody");
+      v.mode = DL.mode;
+      key += ":" + DL.mode;
+      if(DL.phase !== "pick"){
+        // 같은 세트의 앞뒤 문항은 답안 배열과 채점 완료 여부를 공유한다.
+        v.drill = {run:DL.run, si:DL.si, i:DL.i, bank:DL.bank, set:DL.set, ans:DL.ans,
+          review:DL.review, right:DL.right, phase:DL.phase};
+        key += ":" + DL.run.id + ":" + (DL.phase === "load" ? 0 :
+          DL.phase === "solve" ? DL.i : "result");
+      }
+    }
+    navDialogs.forEach(function(id){
+      if(!navOn(id) || (id === "login" && !lgFromHome)) return;
+      layers.push(id);
+      if(id === "lkFull"){
+        v.scroller = document.querySelector("#lkFull .lf-body");
+        if((navOn("lfSaju") || (navOn("lfMemo") && MM.src === "saju")) && $("sjForm").hidden) layers.push("sajuResult");
+        if((navOn("lfTarot") || (navOn("lfMemo") && MM.src === "tarot")) && $("tfGo")) layers.push("tarotResult");
+        if(navOn("lfMemo")) layers.push("lfMemo");
+      }
+      if(id === "modal" && $("mBack")) layers.push("modalDoc");
+      if(id === "docSheet") v.doc = lgDocTab;
+    });
+    v.base = key;
+    v.key = key + "|" + layers.join(",") + (v.doc || "");
+    v.top = v.scroller.scrollTop;
+    return v;
+  }
+  function rememberPosition(e){
+    var v = navFrames[navIndex];
+    if(v && !navRestoring && navClosing === null && (e.type !== "scroll" || e.target === v.scroller))
+      v.top = v.scroller.scrollTop;
+  }
+  function navigationChanged(){
+    if(!navFrames.length || navRestoring || navQueued || navClosing !== null) return;
+    navQueued = true;
+    Promise.resolve().then(function(){
+      navQueued = false;
+      if(!navRestoring && navClosing === null) recordView();
+    });
+  }
+  function writePosition(replace){
+    try{
+      history[replace ? "replaceState" : "pushState"]({sonhae:navSession, step:navIndex}, "");
+      navNative = true;
+      if(!replace) navFloor = Math.max(navFloor, navIndex + 1 - history.length);
+    }catch(e){ navNative = false; }
+  }
+  // 브라우저가 긴 회차의 앞쪽 기록을 잘라낸 경우에만 실제 이전 화면 한 칸을 보충한다.
+  function restoreBoundary(){
+    if(navNative && navIndex > 0 && navIndex === navFloor){
+      navFloor--; navIndex--;
+      writePosition(true);
+      navIndex++;
+      writePosition(false);
+    }
+  }
+  function recordView(){
+    var v = navView(), old = navFrames[navIndex];
+    if(v.key === old.key){ navFrames[navIndex] = v; return; }
+    var closed = old.layers.some(function(id){ return !v.layers.includes(id); });
+    // 닫기 버튼으로 닫은 창을 다음 뒤로가기에서 또 방문하지 않는다.
+    if(closed){
+      for(var i=navIndex-1; i>=0 && navFrames[i].base === old.base; i--){
+        if(navFrames[i].key === v.key){
+          if(navNative){
+            navClosing = Math.max(i, navFloor);
+            history.go(navClosing - navIndex);
+          }else navIndex = i;
+          return;
+        }
+      }
+    }
+    // 답안지에서 번호를 선택한 경우, 닫힌 답안지 자리에 새 문항이 온다.
+    var replace = closed && navIndex > 0;
+    if(!replace) navIndex++;
+    navFrames.length = navIndex;
+    navFrames.push(v);
+    writePosition(replace);
+  }
+  function restoreDialogs(v){
+    var has = function(id){ return v.layers.includes(id); };
+    if(navOn("vod") && !has("vod")) $("vodClose").click();
+    if(navOn("docSheet") && !has("docSheet")) lgShClose("doc");
+    if(has("docSheet") && v.doc !== lgDocTab){ lgDocTab = v.doc; lgDocRender(); }
+    if(navOn("adminSheet") && !has("adminSheet")) lgShClose("admin");
+    if(navOn("login") && lgFromHome && !has("login")) lgHide();
+    if(navOn("modal") && !has("modal")) closeModal();
+    else if(navOn("modal") && $("mBack") && !has("modalDoc")) $("mBack").click();
+    if(navOn("lkFull")){
+      if(!has("lkFull")) lfClose();
+      else {
+        if(navOn("lfMemo") && !has("lfMemo")) mmBackTo();
+        if(navOn("lfSaju") && $("sjBack") && !has("sajuResult")) $("sjBack").click();
+        if(navOn("lfTarot") && $("tfGo") && !has("tarotResult")){
+          $("tfOut").querySelectorAll(".tf-ovr,.tf-lucky,.tf-acts").forEach(function(el){ el.remove(); });
+          tfRevealGate();
+        }
+      }
+    }
+    if(!has("installSheet")) closeSheet("inst");
+    if(!has("omrSheet")) closeSheet("omr");
+    if(!has("resultSheet")) closeSheet("res");
+  }
+  function restoreDrill(v){
+    var d = v.drill;
+    if(!d || d.phase === "load"){ dlOpenPick(v.mode); return; }
+    Object.assign(DL, d, {mode:v.mode});
+    if(DL.phase === "grade"){ showScreen("scrDrill"); dlGradeStart(); return; }
+    DL.pick = DL.phase === "solve" && DL.ans[DL.i] != null ? DL.ans[DL.i] : null;
+    dlRender(); showScreen("scrDrill");
+  }
+  function restoreView(index){
+    var old = navFrames[navIndex], v = navFrames[index];
+    navRestoring = true;
+    try{
+      if(old.screen === "scrDrill"){
+        clearTimeout(DL.t1); clearTimeout(DL.t2);
+        if(v.base !== old.base) DL.phase = "pick";
+      }
+      navIndex = index;
+      restoreDialogs(v);
+      penOn = v.layers.includes("pen");
+      var retry = v.layers.includes("retry");
+      if(v.base !== old.base){
+        gridMode = v.grid; subjFilter = v.subject; noteTab = v.note; noteFilter = v.filter;
+        tab = v.tab;
+        retrying = false;
+        if(v.screen === "scrSolve") openQ(v.r, v.q);
+        else if(v.screen === "scrDrill") restoreDrill(v);
+        else { syncNoteSeg(); goTab(v.tab); }
+      }
+      if(v.screen === "scrSolve"){
+        if(retrying !== retry){ retrying = retry; renderSolve(); }
+        else if(old.layers.includes("pen") !== penOn){ updatePenUI(); mountCanvas(); }
+        if(v.layers.includes("omrSheet") && !navOn("omrSheet")) openOmr();
+        if(v.layers.includes("resultSheet") && !navOn("resultSheet")) showResult();
+      }
+      v.scroller.scrollTop = v.top;
+    }finally{ navRestoring = false; }
+  }
+  function goBackOne(){
+    if(navClosing !== null) return;
+    if(navIndex === 0){ goTab("home"); return; }
+    if(navNative) history.back();
+    else restoreView(navIndex-1);
+  }
+  function startNavigation(){
+    navFrames.push(navView());
+    writePosition(true);
+    if("scrollRestoration" in history) history.scrollRestoration = "manual";
+    ["click","touchstart","scroll"].forEach(function(type){
+      document.addEventListener(type, rememberPosition, {capture:true, passive:true});
+    });
+    ["modeSeg","subjChips","partGrid","noteSeg","noteChips"].forEach(function(id){
+      $(id).addEventListener("click", navigationChanged);
+    });
+    window.addEventListener("click", function(e){ if(e.target.closest("[data-doc-tab]")) navigationChanged(); });
+    // 영상·고지창은 비동기로도 열린다. 그리기/재생 중에는 화면 전환만 관찰한다.
+    var obs = new MutationObserver(navigationChanged);
+    navDialogs.concat(["penToggle","lfMemo","lfTarot","lfSaju","sjForm"]).forEach(function(id){
+      obs.observe($(id), {attributes:true, attributeFilter:[id === "sjForm" ? "hidden" : "class"]});
+    });
+    ["tfOut","mFoot"].forEach(function(id){ obs.observe($(id), {childList:true}); });
+    window.addEventListener("popstate", function(e){
+      var s = e.state, closing = navClosing;
+      navClosing = null;
+      if(!s || s.sonhae !== navSession || !navFrames[s.step]) return;
+      if(s.step === closing){
+        navIndex = s.step;
+        recordView();
+      }else restoreView(s.step);
+      restoreBoundary();
+    });
+  }
+
   /* ================= boot ================= */
   try{ OLDKEYS.forEach(function(k){ localStorage.removeItem(k); }); }catch(e){}
   for(var rr=1; rr<=ROUNDS; rr++){ if(graded(rr) && DB[rr-1]) grade(rr); }
@@ -5937,6 +6147,8 @@ var PENTS78 = [
   showScreen("scrHome");
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
+
+  startNavigation();
 
   /* splash: 1단계 파란 체크(0~1.3s) → 2단계 보라 +(1.4~2.3s) → 2.72s부터 페이드아웃(3.14s 종료) 후 DOM 제거 */
   (function(){
@@ -8546,6 +8758,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if(r===1)return window.VOD_STUDY.first(SCENES["1-"+(i+1)](),i);
     return window.VOD_BANK(r,i,window.vodQuestion(r,i));
   }
+  window.addEventListener("popstate", function(){ ++requestId; });
   async function requestVod(r,i,button) {
     var ticket=++requestId;
     if(!Number.isInteger(i)||i<0||i>=50||!Number.isInteger(r)||r<1||r>51)return;
