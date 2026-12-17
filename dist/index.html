@@ -3438,6 +3438,9 @@
     cv.addEventListener("pointerup", onPU);
     cv.addEventListener("pointercancel", onPU);
     cv.addEventListener("lostpointercapture", onPU);
+    ["touchstart","touchmove","touchend","touchcancel"].forEach(function(type){
+      cv.addEventListener(type, onInkTouch, {passive:false});
+    });
     cv.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   }
   function sizeCanvas(){
@@ -3460,13 +3463,13 @@
   // 짧은 획도 보존한다. 기존 문항별 상대좌표 형식으로 저장하되 소수점 자릿수만 줄인다.
   function inkPoint(e, rect, end){
     var pts = curStroke.p, last = pts[pts.length-1];
-    var x = Math.round((e.clientX-rect.left)/rect.width*100000)/100000;
-    var y = Math.round((e.clientY-rect.top)/rect.height*100000)/100000;
+    var x = Math.round((e.clientX-rect.left)/rect.width*1e6)/1e6;
+    var y = Math.round((e.clientY-rect.top)/rect.height*1e6)/1e6;
     if(!isFinite(x) || !isFinite(y)) return;
     if(last){
       var dx = (x-last[0])*cw, dy = (y-last[1])*ch;
-      var min = end ? 0 : (curStroke.h ? 0.35 : 0.06);
-      if(dx*dx + dy*dy <= min*min) return;
+      if(dx === 0 && dy === 0) return;
+      if(curStroke.h && !end && dx*dx + dy*dy <= 0.35*0.35) return;
     }
     pts.push([x,y]);
   }
@@ -3475,17 +3478,40 @@
     for(var i=0;i<k.length;i++) s += pointers[k[i]];
     return k.length ? s/k.length : 0;
   }
+  // 포인터 신호 없이 터치 이벤트만 전달되는 경우에도 같은 필기 경로를 사용한다.
+  // 한 제스처에서는 먼저 시작한 입력만 받아 같은 획을 두 번 그리지 않는다.
+  function onInkTouch(e){
+    if(e.currentTarget !== cv) return;
+    var first = Object.keys(pointers)[0];
+    if(first && first.charAt(0) !== "t") return;
+    if(e.cancelable) e.preventDefault();
+    var type = {touchstart:"pointerdown", touchmove:"pointermove", touchend:"pointerup", touchcancel:"pointercancel"}[e.type];
+    for(var i=0;i<e.changedTouches.length;i++){
+      var t = e.changedTouches[i];
+      if(t.target !== cv) continue;
+      var point = {type:type, currentTarget:cv, pointerType:"touch", pointerId:"t"+t.identifier,
+        clientX:t.clientX, clientY:t.clientY};
+      if(type === "pointerdown") onPD(point);
+      else if(type === "pointermove") onPM(point);
+      else onPU(point);
+    }
+  }
   function onPD(e){
     if(e.currentTarget !== cv || !cw || !ch) return;
-    if(e.pointerType==="mouse" && e.button!==0) return;
-    e.preventDefault();
+    // 전자펜 뒷부분의 접촉(버튼 비트 32)도 현재 선택한 색으로 쓴다.
+    var penContact = e.pointerType === "pen" || !!(e.buttons & 32);
+    if(!penContact && e.pointerType === "mouse" && e.button !== 0) return;
+    if(e.cancelable) e.preventDefault();
+    if(e.pointerType === "touch" && typeof e.pointerId === "number" && /^t/.test(Object.keys(pointers)[0])) return;
     // 펜촉이 닿아 있는 동안 손바닥 접촉이 필기나 스크롤로 바뀌지 않도록 한다.
     if(curStroke && stylus) return;
-    if(e.pointerType === "pen"){
+    if(penContact){
       pointers = {}; panning = false;
       if(curStroke){ curStroke = null; blit(); }
     }
-    try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    if(typeof e.pointerId === "number"){
+      try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    }
     pointers[e.pointerId] = e.clientY;
     var n = Object.keys(pointers).length;
     if(n >= 2){
@@ -3495,14 +3521,20 @@
       panTop = $("qscroll").scrollTop;
       return;
     }
-    inkId = e.pointerId; stylus = e.pointerType === "pen"; rawInk = false;
+    inkId = e.pointerId; stylus = penContact; rawInk = false;
     var hl = penColor === "hl";
     curStroke = {c:penColor, w:hl ? 16 : (stylus ? 1.2 : 1.4), h:hl ? 1 : 0, p:[]};
     inkPoint(e, cv.getBoundingClientRect(), true);
     paintPath(ctx, curStroke);
   }
   function onPM(e){
-    if(e.currentTarget !== cv || pointers[e.pointerId] === undefined || !cw || !ch) return;
+    if(e.currentTarget !== cv || !cw || !ch) return;
+    if(pointers[e.pointerId] === undefined){
+      // 접촉 시작 신호를 놓친 경우 눌림이 확인되는 첫 좌표부터만 이어받는다.
+      if(e.type === "pointermove" && !curStroke && !panning && !Object.keys(pointers).length &&
+         (e.pointerType === "pen" || e.pointerType === "touch") && (e.buttons & 33)) onPD(e);
+      return;
+    }
     if(e.cancelable) e.preventDefault();
     pointers[e.pointerId] = e.clientY;
     if(panning){
@@ -3512,11 +3544,11 @@
       return;
     }
     if(!curStroke || inkId !== e.pointerId) return;
-    // 원시 좌표와 같은 구간의 pointermove를 중복 반영하면 획이 뒤로 튄다.
-    if(e.type === "pointerrawupdate") rawInk = true;
-    else if(rawInk) return;
+    // 원시 좌표 직후의 중복 묶음만 건너뛰고, 일반 이동 신호가 이어지면 즉시 반영한다.
+    var raw = e.type === "pointerrawupdate", overlap = !raw && rawInk;
+    rawInk = raw;
     var list = null, rect = cv.getBoundingClientRect(), n = curStroke.p.length;
-    if(e.getCoalescedEvents){ try{ list = e.getCoalescedEvents(); }catch(err){} }
+    if(!overlap && e.getCoalescedEvents){ try{ list = e.getCoalescedEvents(); }catch(err){} }
     if(list) for(var i=0;i<list.length;i++) inkPoint(list[i], rect, false);
     inkPoint(e, rect, false);
     if(n !== curStroke.p.length && !inkFrame){
