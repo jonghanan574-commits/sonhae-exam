@@ -1027,7 +1027,7 @@
   .pk-tx span{font-size:11px;font-weight:700;color:#5E7482;letter-spacing:-.025em}
   .pk-tx i{font-style:normal;margin-top:3px;font-size:9.5px;font-weight:800;color:var(--c1);opacity:.85;letter-spacing:-.02em}
   .pk-n{flex:0 0 auto;font-size:9.5px;font-weight:900;color:var(--c1);background:#fff;border:1px solid var(--bd);
-    border-radius:99px;padding:5px 9px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+    border-radius:99px;padding:5px 0;text-align:center;white-space:nowrap;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
   .pk-go{flex:0 0 auto;color:#B9C6CF;font-size:20px;font-weight:700;line-height:1;margin-left:-2px}
   .pk-tip{margin:4px 2px 0;font-size:10px;font-weight:700;color:#A2B2BD;text-align:center;letter-spacing:-.02em}
 
@@ -2443,8 +2443,8 @@
 
   /* ===== 1회성 학습 기록 초기화 (2026-12-16 요청) =====
      이 에포크 키가 없는 기기에서 한 번만 실행:
-     풀이·진도·이어풀기·오답·북마크·필기·소거·암기드릴 기록을 모두 지우고
-     로그인/프로필/설치플래그/사주 입력은 유지한다. */
+     풀이·진도·이어풀기·오답·북마크·필기·소거 기록을 지우고
+     로그인/프로필/설치플래그/사주 입력과 과목별 드릴 기록은 유지한다. */
   var RESET_EPOCH_KEY = "sonhae_reset_epoch_v1";
   (function(){
     try{
@@ -2454,6 +2454,7 @@
         "sonhae_user.v1": 1,
         "sonhae_installed.v1": 1,
         "sonhae_saju.v1": 1,
+        "sonhae_drill2.v1": 1,
         "sonhae_reset_epoch_v1": 1
       };
       var del = [];
@@ -3801,7 +3802,39 @@
 
   var DLN = 20, DLSTORAGE = "sonhae_drill2.v1";
   var DLST = loadMap(DLSTORAGE), DLBANK = {}, DLMETA = null;
-  var DL = {mode:"ox", si:-1, phase:"pick", bank:null, set:[], i:0, ans:[], pick:null, right:0, t1:null, t2:null};
+  var DL = {mode:"ox", si:-1, phase:"pick", bank:null, set:[], i:0, ans:[], pick:null, right:0, review:false, t1:null, t2:null};
+
+  window.addEventListener("storage", function(e){
+    if(e.key !== DLSTORAGE) return;
+    DLST = loadMap(DLSTORAGE);
+    if(DL.phase === "pick" && $("scrDrill").classList.contains("on")) dlRender();
+  });
+  function dlSubjectState(key){
+    var st = DLST[key];
+    if(!st || typeof st !== "object" || Array.isArray(st)) st = DLST[key] = {};
+    if(!Array.isArray(st.u)) st.u = [];
+    return st;
+  }
+  function dlTotalSets(mode, si){
+    var bank = DLBANK[mode + si], counts = DLMETA && DLMETA[mode === "ox" ? "ox" : "bl"];
+    // meta.json 로딩 전이나 오프라인에서도 현재 문제은행 기준으로 표시한다.
+    var n = (bank && bank.length) || (counts && counts[si]) || (mode === "ox" ? 1000 : [123,120,126,184][si]);
+    return Math.ceil(n / DLN);
+  }
+  function dlCompletedSets(st){
+    // u는 출제 즉시 저장되는 중복 방지 목록이므로 완료 기록에 포함하지 않는다.
+    if(!st) return 0;
+    var n = st.completedSets == null ? st.doneSets : st.completedSets;
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }
+  function dlRecordSet(){
+    if(DL.review || DL.set.length !== DLN) return;
+    var st = dlSubjectState(DL.mode + DL.si), total = dlTotalSets(DL.mode, DL.si);
+    var done = dlCompletedSets(st);
+    if(done >= total) return;
+    st.completedSets = done + 1;
+    saveMap(DLSTORAGE, DLST);
+  }
 
   function dlShuffle(a){
     for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
@@ -3817,9 +3850,7 @@
         toast("문제를 불러오지 못했어요", "잠시 후 다시 시도해 주세요"); });
   }
   function dlPickSet(bank, si){
-    var key = DL.mode + si;
-    var st = DLST[key];
-    if(!st || !Array.isArray(st.u)){ st = {u:[]}; DLST[key] = st; }
+    var st = dlSubjectState(DL.mode + si);
     var used = {};
     for(var i=0;i<st.u.length;i++) used[st.u[i]] = 1;
     var fresh = [];
@@ -3851,10 +3882,13 @@
     }
   }
   function dlStart(si){
+    var mode = DL.mode;
     DL.si = si;
     DL.phase = "load";
     dlRender();
-    dlBank(DL.mode, si, function(bank){
+    dlBank(mode, si, function(bank){
+      if(DL.phase !== "load" || DL.mode !== mode || DL.si !== si) return;
+      DL.review = false;
       DL.bank = bank;
       DL.set = dlPickSet(bank, si);
       DL.ans = []; DL.i = 0; DL.pick = null; DL.right = 0;
@@ -3868,11 +3902,12 @@
       + '<span>' + (DL.mode==="ox" ? "핵심 암기 OX" : "핵심 숫자 빈칸") + ' · 고른 과목에서 20문제씩 풀어요</span></div>';
     for(var i=0;i<DLSUBJ.length;i++){
       var x = DLSUBJ[i];
-      var cnt = DLMETA ? ((DLMETA[DL.mode==="ox" ? "ox" : "bl"][i] || 0).toLocaleString()) : (DL.mode==="ox" ? "1,000" : "—");
+      var total = dlTotalSets(DL.mode, i);
+      var done = Math.min(total, dlCompletedSets(DLST[DL.mode + i]));
       h += '<button type="button" class="pk-c" data-si="' + i + '" style="--c1:' + x.c1 + ';--c2:' + x.c2 + ';--bg:' + x.bg + ';--bd:' + x.bd + '">'
         + '<span class="pk-ic">' + x.ic + '</span>'
         + '<span class="pk-tx"><b>' + esc(x.n) + '</b><span>' + esc(x.d) + '</span><i>' + esc(x.note) + '</i></span>'
-        + '<span class="pk-n">' + cnt + '문항</span><span class="pk-go">›</span></button>';
+        + '<span class="pk-n" style="width:' + (DL.mode === "ox" ? 7 : 6) + 'em">' + done + ' / ' + total + '세트</span><span class="pk-go">›</span></button>';
     }
     h += '<div class="pk-tip">20문제를 채점하면 틀린 이유와 함정 포인트까지 정리해 드려요</div>';
     return h;
@@ -4007,6 +4042,7 @@
     clearTimeout(DL.t2);
     DL.t2 = setTimeout(function(){
       if(DL.phase !== "grade") return;
+      dlRecordSet();
       DL.phase = "result"; dlRender();
       var b2 = $("drBody"); if(b2) b2.scrollTop = 0;
     }, 2850);
@@ -4014,6 +4050,7 @@
   function dlAct(a){
     if(a === "more"){ dlStart(DL.si); return; }
     if(a === "wrong"){
+      DL.review = true;
       var keep = [];
       for(var i=0;i<DL.set.length;i++){ if(DL.ans[i] !== DL.set[i].a) keep.push(DL.set[i]); }
       DL.set = keep; DL.i = 0; DL.pick = null; DL.right = 0;
