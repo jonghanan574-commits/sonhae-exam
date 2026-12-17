@@ -1,3 +1,4 @@
+import { createMap } from './part-map.js';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
 const symbols = '①②③④';
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -132,8 +133,10 @@ export function createParts(el,subjects,read,save,go,back,home) {
   css.textContent = style;
   document.head.append(css);
   const cache = [];
+  const renderMap = createMap(el,subjects,read,go);
   let state, sets, record, questions, stopMovie, loadID=0;
   function stop(){
+    renderMap.disconnect();
     loadID++;
     if(stopMovie) stopMovie();
     stopMovie=null;
@@ -141,7 +144,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
   function header(name,sub,onSets=false){
     return `<div class="pe-top"><div class="pe-head">
       ${button('back','‹','','aria-label="뒤로"')}<div><b>${name}</b><small>${sub}</small></div>
-      ${onSets?button('home','홈'):button('sets','세트 목록')}</div></div>`;
+      ${onSets?button('home','홈'):button('sets','세트 지도')}</div></div>`;
   }
   const move = (view,i=0,set=state.set) => go({s:state.s,view,set,i});
   function render(page) {
@@ -149,6 +152,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
     state=page;
     const {s,set,view}=state, subject=subjects[s];
     el.classList.toggle('pe-watch',view==='movie');
+    el.classList.toggle('pe-map',view==='sets'||view==='find');
     el.style.setProperty('--pc',subject.c);
     el.style.setProperty('--ps',subject.cs);
     if (!cache[s]) {
@@ -164,22 +168,8 @@ export function createParts(el,subjects,read,save,go,back,home) {
       return;
     }
     sets=cache[s];
+    if(view==='sets'||view==='find')return renderMap(page,sets);
     const book=read(s);
-    if(view==='sets'){
-      const done=sets.filter((_,i)=>book[i]?.done).length;
-      el.innerHTML=header('파트별 공략',subject.tag+' · '+subject.nm,true)+
-        `<div class="pe-wrap"><div class="pe-card">
-          <div class="pe-line"><span class="pe-chip">${subject.tag}</span><span class="pe-accent">${done} / 50세트</span></div>
-          <h2>${subject.nm}</h2><small>4지선다 · 세트당 20문제 · 답을 고르면 바로 해설이 열려요</small>${meter(done,50)}</div>
-          <div class="pe-cells">${sets.map((_,i)=>{
-            const r=book[i],answered=r?.answers?.filter(correctIndex).length||0;
-            const hint=answered===20?'✓ '+r.score+'점':answered?answered+' / 20':r?.done?'✓ 완료':'';
-            return button('set',`${i+1}${hint?'<small>'+hint+'</small>':''}`,answered===20?'pe-solid':answered||r?.done?'pe-mid':'',
-              `data-set="${i}" aria-label="${i+1}세트 ${hint}"`);
-          }).join('')}</div>
-          <small>20문제를 모두 풀면 자동 채점됩니다. 다시 풀어도 완료한 세트 수는 유지돼요.</small></div>`;
-      return;
-    }
     questions=sets[set];
     record=book[set]||{answers:Array(20).fill(null)};
     const {answers}=record,i=state.i;

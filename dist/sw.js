@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261217q";
+const VERSION = "sonhae-cbt-v20261217r";
 const CORE = VERSION + "-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
@@ -131,7 +131,7 @@ self.addEventListener("fetch", (event) => {
   const audio = VOD_AUDIO.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
   const partData = /^\/part-[0-3]\.json$/.test(path);
-  if (partData || path === "/part-study.js" || audio || LAZY_ASSETS.includes(path)) {
+  if (partData || path === "/part-study.js" || path === "/part-map.js" || audio || LAZY_ASSETS.includes(path)) {
     if (req.headers && req.headers.has("range")) return;
     event.respondWith((async () => {
       const cache = await caches.open(CORE);
