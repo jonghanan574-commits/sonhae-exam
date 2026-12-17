@@ -329,6 +329,8 @@
     font-size:12.5px;font-weight:800;color:#2C3855;cursor:pointer}
   .accrow:last-child{border-bottom:0}
   .accrow span{font-size:11px;font-weight:700;color:var(--sub)}
+  #accountCard .accrow[data-doc="terms"] > span:first-child,
+  #accountCard .accrow[data-doc="privacy"] > span:first-child{margin-left:auto;white-space:nowrap}
   .accrow .ar{flex:0 0 auto;color:#B4BCCD;font-size:14px;font-weight:900}
 
   .footer{padding:18px 4px calc(10px + env(safe-area-inset-bottom));text-align:center}
@@ -2007,7 +2009,6 @@
 <section class="screen" id="scrStats">
   <div class="appbar">
     <h1>합격통계</h1>
-    <span class="cnt" id="statsVer">51회</span>
   </div>
   <div class="page">
     <div class="banner pass">
