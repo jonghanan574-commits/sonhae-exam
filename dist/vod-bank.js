@@ -4,7 +4,7 @@
  */
 (function(art){
   "use strict";
-  const {P,cardBox,badge,star,car,road,building,fire,smoke,impact,icon,text,gradient}=art;
+  const {P,cardBox,badge,car,road,building,fire,smoke,impact,icon,text,gradient}=art;
   const blue=P.blueD, green=P.greenD, red=P.redD, white="#FFF";
   const clean=s=>s.replace(/\s+/g," ").trim();
   function lines(s,n){
@@ -166,7 +166,6 @@
               figures(g,t,show,flags,.8,0);
               study.pen(g,t,start+.68,"oval",.07+.43/flags.length,.848,Math.min(.235,.42/flags.length),.049);
             }
-            study.pen(g,t,start+.31,"star",.85,.51,.041,.038);
             g.cue(t,start+.06,wrong?"alert":"pop");
           }else if(j===3){
             cardBox(g,k,.06,.225,.88,.69,{grad:gradient(g,.225,.91,"#FFF6E6",white),stroke:"#FFD790"});
@@ -178,7 +177,6 @@
             cardBox(g,k,.06,.224,.88,.687,{grad:gradient(g,.22,.91,white,"#E8F1FF"),stroke:"#BCD4F7"});
             const z=g.kAt(t,start+.25);
             g.disc(answer+1,.5*W,.394*H,unit*.107,blue,white,z);
-            for(const x of [.288,.712])star(g,x*W,.392*H,unit*.038,z,P.amber);
             text(g,wrong?"정답 · 틀린 설명":"정답",.5,.574,.039,sign,z,.76);
             copy(g,z,selected,.734,21,.78,6,.034);
             study.pen(g,t,start+.64,"oval",.5,.394,unit*.14/W,unit*.14/H);

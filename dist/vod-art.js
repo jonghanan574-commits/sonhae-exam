@@ -1,7 +1,7 @@
 /* 모든 회차가 공유하는 칠판 소품과 모션. 영상 버튼에서만 로드한다. */
 (function(art){
   "use strict";
-  const {P, cardBox, badge, star, car, road, building, fire, smoke, sparks, answerBar} = art;
+  const {P, cardBox, badge, car, road, building, fire, smoke, sparks, answerBar} = art;
   const clamp = p => Math.min(1, Math.max(0, p));
   const ease = p => 1 - Math.pow(1 - clamp(p), 3);
   const colors = [P.blue, P.purple, P.greenD];
@@ -53,6 +53,83 @@
     g.move(0,(1-p)*size*.09);
     if (id!=="car" && id!=="wreck" && id!=="taxi") dot(50,96,38,"rgba(20,47,99,.10)",4);
     switch(id) {
+      case "gem":
+        poly([[5,37],[24,14],[76,14],[95,37],[50,90]],"#2393F2");
+        poly([[5,37],[95,37],[76,14],[24,14]],"#85DDFF");
+        poly([[27,37],[73,37],[50,90]],"#58C7FF");
+        poly([[26,37],[50,14],[74,37]],white);
+        line(12,37,88,37,white,2);break;
+      case "fridge":
+        rect(20,4,60,90,8,ink);rect(24,7,52,29,4,white,P.skyL);rect(24,39,52,51,4,white,"#8BB7DC");
+        line(32,22,32,30,ink,4);line(32,44,32,56,ink,4);
+        poly([[77,12],[57,49],[70,47],[62,78],[92,34],[79,36],[90,12]],P.amber);break;
+      case "closet":
+        rect(13,8,74,84,6,"#FFCD8C","#AB6034");rect(18,13,30,74,3,"#FFDC9E","#EDA054");rect(52,13,30,74,3,"#FFDC9E","#EDA054");
+        dot(41,52,3,ink);dot(59,52,3,ink);break;
+      case "painting":
+        rect(3,12,94,77,6,P.yellow,"#BE6129");rect(10,19,80,63,3,white);
+        rect(15,24,70,53,2,"#6EBEFF","#E8F6FF");dot(64,37,9,P.yellow);
+        poly([[15,70],[37,40],[66,77],[15,77]],P.greenD);poly([[31,77],[66,49],[85,65],[85,77]],P.green);break;
+      case "flame":
+        fire(g,{cx:x,baseY:py(91),w:size*.91,h:size*.84,t,amt:.85,alpha:a});break;
+      case "water":
+        for(const [u,v,r] of [[26,68,16],[65,52,25],[78,81,9]]){
+          const b=v+4*Math.sin(4*t+u);
+          poly([[u-r,b],[u,b-1.8*r],[u+r,b]],"#389BFF");dot(u,b,r,"#389BFF");dot(u+r*.43,b-r*.12,r*.22,white);
+        }break;
+      case "broken":
+        rect(35,10,11,20,4,ink);line(54,9,75,5,ink,6);
+        rect(13,25,74,65,10,P.yellow,P.orange);rect(21,34,58,47,6,"#FFE09B");
+        poly([[50,24],[37,56],[53,54],[45,90],[70,44],[51,46],[60,24]],ink);
+        dot(27,92,5,ink);dot(74,92,5,ink);break;
+      case "parcel":
+        poly([[6,25],[46,6],[94,24],[52,44]],"#FFD387");poly([[6,25],[52,44],[52,96],[6,75]],"#F4A94B");
+        poly([[52,44],[94,24],[94,74],[52,96]],"#B86028");poly([[22,17],[34,12],[78,32],[78,56],[67,62],[67,37]],"#FFF1BD");
+        rect(14,51,20,15,2,white);line(18,56,30,56,ink,2);break;
+      case "ship":
+        rect(58,13,7,22,2,ink);rect(48,29,38,28,4,white,"#BCCFE7");
+        rect(54,36,26,9,3,P.blue);rect(13,39,29,21,3,P.amber,P.orange);
+        poly([[2,53],[98,53],[81,83],[21,83]],tint);line(22,72,79,72,white,4);
+        for(let j=0;j<6;j++)dot(11+j*15,85+3*Math.sin(j+t*3),11,"#64B8FB",6);break;
+      case "gear":
+        for(let j=0;j<8;j++){const a=j*.7854+t*.38;line(50,50,50+38*Math.cos(a),50+38*Math.sin(a),ink,15);}
+        dot(50,50,35,"#647899");dot(50,50,22,"#C3D6EA");dot(50,50,13,ink);break;
+      case "phone":
+        rect(21,3,58,94,11,ink);rect(26,10,48,75,6,P.sky,"#D6F1FF");
+        rect(32,20,58,29,9,P.greenD,P.green);line(42,30,77,30,white,3);line(42,39,60,39,white,3);
+        dot(50,91,3,white);break;
+      case "mail":
+        rect(4,18,92,66,10,P.sky,tint);poly([[6,24],[50,60],[94,24]],white);
+        poly([[5,77],[35,49],[50,61],[65,49],[95,77]],P.skyL);dot(79,23,16,P.red);line(79,16,79,23,white,4);dot(79,30,2,white);break;
+      case "shop":
+        rect(10,29,80,62,5,white,"#C8DCFF");rect(16,47,37,32,4,P.sky);rect(60,45,23,46,4,ink);
+        for(let j=0;j<5;j++){let col=j%2?"#FFF4CC":"#FF6053";rect(5+18*j,12,18,22,1,col);dot(14+18*j,34,9,col);}
+        break;
+      case "leaf":
+        rect(42,42,18,51,5,"#B47041");dot(33,49,23,P.greenD);dot(64,44,27,P.green);dot(44,25,22,"#80D981");line(20,92,80,92,P.greenD,5);break;
+      case "truck":case "bus":
+        rect(4,23,92,55,9,P.sky,tint);rect(68,30,22,23,3,white);
+        if(id==="truck")rect(3,14,60,54,6,P.yellow,P.orange);
+        else for(let j=0;j<3;j++)rect(10+j*19,30,15,23,2,white);
+        for(let j of [23,78]){dot(j,77,12,ink);dot(j,77,6,white);}break;
+      case "desk":
+        rect(17,8,66,49,6,ink);rect(22,13,56,38,2,P.skyL,tint);rect(40,57,20,10,2,ink);
+        line(16,70,16,91,ink,6);line(84,70,84,91,ink,6);rect(3,65,94,12,3,"#FFB44B","#DA743E");break;
+      case "helmet":
+        portrait(50,false,P.amber);dot(50,26,27,P.yellow,22);line(50,8,50,26,P.orange,6);rect(17,26,66,8,4,P.orange);break;
+      case "pill":
+        rect(9,27,52,64,9,white,"#B8D9FD");rect(14,14,42,15,4,tint);plus(35,58,12,P.red);
+        line(81,44,66,80,ink,24);line(81,44,66,80,white,20);line(81,44,75,58,P.red,20);break;
+      case "bed":
+        rect(8,46,84,25,6,white,P.skyL);dot(28,43,12,"#F6B47F");rect(40,37,51,28,9,P.sky,tint);
+        line(8,26,8,84,ink,7);line(91,41,91,84,ink,7);line(9,71,91,71,ink,6);plus(72,17,10,P.red);break;
+      case "route":
+        poly([[7,25],[32,16],[69,28],[94,20],[94,80],[69,89],[32,78],[7,88]],"#9DE0BE");
+        line(19,41,39,62,white,7);line(39,62,77,40,white,7);dot(19,41,7,tint);
+        poly([[59,31],[91,31],[75,55]],P.red);dot(75,29,16,P.red);dot(75,29,7,white);break;
+      case "ski":
+        for(let j of [0,1]){let dx=27*j;line(47+dx,11,21+dx,86,j?P.purple:tint,13);line(36+dx,44,33+dx,56,white,8);line(70+dx*.67,27,63+dx*.65,88,ink,3);}break;
+
       case "person": case "child": case "senior": case "agent":
         portrait(50,id==="child",id==="agent"?"#556D9D":"#7DBDFF",id==="senior"); break;
       case "family": case "group":
@@ -122,7 +199,7 @@
         rect(13,40,74,52,6,P.yellow,P.orange);rect(7,33,86,17,4,"#FFDC65",P.amber);rect(43,33,14,59,2,P.red);break;
       case "medal":
         poly([[19,7],[41,7],[58,45],[37,49]],P.red);poly([[59,7],[81,7],[61,49],[39,45]],tint);
-        dot(50,61,34,gold);dot(50,61,29,P.yellow);star(g,x,py(61),unit*20,k,white); break;
+        dot(50,61,34,gold);dot(50,61,29,P.yellow);g.check(x,py(61),unit*13,white,k); break;
       case "shield": case "ban":
         if (id==="ban") { dot(50,50,44,P.red);dot(50,50,35,white);line(23,23,77,77,P.red,9); }
         else {
@@ -139,7 +216,7 @@
         line(20,45,38,45,white);line(38,45,46,30,white);line(46,30,55,60,white);line(55,60,63,45,white);line(63,45,80,45,white);break;
       case "tooth":
         g.smooth([[px(7),py(10)],[px(50),py(20)],[px(95),py(6)],[px(77),py(98)],[px(60),py(94)],[px(50),py(47)],[px(35),py(95)],[px(23),py(95)]],{fill:white,stroke:tint,sw:unit*4,alpha:a});
-        star(g,px(78),py(20),size*.12,k); break;
+        plus(78,20,10,P.sky); break;
       case "chart":
         [35,62,82].forEach((v,j)=>rect(10+j*28,90-v*p,21,v*p,4,P.sky,[P.blue,P.purple,P.greenD][j]));
         line(5,92,95,92,ink);break;
@@ -382,7 +459,7 @@
     if(hit){
       g.cue(t,k.t0+.14,"chime");
       window.VOD_STUDY?.pen(g,t,k.t0+.22,"oval",.123,y+.0775,.053,.047);
-      window.VOD_STUDY?.pen(g,t,k.t0+.67,"star",.883,y+.029,.038,.032);
+
     }
   }
 

@@ -1,7 +1,7 @@
 /* 1회 4~50번. 원본 1~3번의 Board, 색상, 효과음과 타임라인을 공유한다. */
 (function (art, scenes, scripts, align) {
   "use strict";
-  const {P,cardBox,star,answerBar,text,icon,heading,gradient,review,renderPage}=art;
+  const {P,cardBox,answerBar,text,icon,heading,gradient,review,renderPage}=art;
   const number="①②③④",white="#FFFFFF";
   // 음성 파일에서 측정한 문장 길이와 강조 지점의 밀리초 쌍.
   const times=[[],
@@ -97,7 +97,6 @@
         heading(g,t,"한 줄 정리",topic,4,k);
         cardBox(g,k,.07,.22,.86,.486,{grad:gradient(g,.22,.7,white,"#E6F2FF"),stroke:"#C2D7FF"});
         icon(g,pages[0][2][0],g.W*.5,g.H*.369,Math.min(g.W*.31,g.H*.216),k,t,P.blue);
-        for(const x of [.224,.776])star(g,g.W*x,g.H*.367,Math.min(g.W,g.H)*.033,k,P.amber);
         text(g,(wrong?"정답 · 틀린 보기 ":"정답 ")+number[answer],.5,.568,wrong ? .049:.062,P.blueD,k,.77);
         text(g,choices[answer][0],.5,.651,.032,P.ink,k,.78);
         answerBar(g,t,.768,summary,z,"chime");

@@ -3,8 +3,8 @@
  * 순서대로 붙인다. 화면 전환과 자막은 같은 음원 구간을 기준으로 삼는다. */
 (function(art){
   "use strict";
-  const {P,cardBox,badge,icon,text,gradient}=art;
-  const blue=P.blueD,green=P.greenD,red=P.redD;
+  const {P,cardBox,badge,text,gradient}=art;
+  const blue=P.blueD,green=P.greenD;
   const tips=[["absolute","항상","무조건","전부","전액","오직","일절","모든","예외 없이","반드시","관계없이","전혀","한정","만을","만으로","절대"],["limits","한도","이내","이상","미만","초과","이하"],["expense","자기부담","공제","지급보험금","본인부담"],["agency","체결권","권한","대리점","중개사","설계사","중개업자","수령권","보험회사만"],["proof","약관","청약서","서면","등기","사본","서류","증명서","증권"],["loss","손해","비용","사고","재산","발화","누수","지진","벼락"],["person","피보험자","보험계약자","보험수익자","보험자","피해자","운전자","배우자"],["hospital","입원","통원","외래","급여","치료","진료","의료비"],["dates","기산","이후","이전","체결일","발생일","보험기간","시점","종료일","개시일","당일","기준일","청약일","경과"],["period","개월","년간","일간","일 이내","일 전","기한","년 이내","년 이상","기간","해당일","영업일"],["rate","%","비율","배율","지급률","퍼센트","부담률"],["money","만원","만 원","억원","억 원","보험료","보험금","환급금"],["combination","㉠","㉡","㉢","㉣","ㄱ","ㄴ","ㄷ","ㄹ","①","②","③","④"],["parts","·",","," 및 "," + ","→"],["invalid","해지","취소","무효","해제","부활","실효"],["notice","통지","고지","신고","보고","등록","허가"],["duty","의무","강제","임의","필수"],["deny","필요가 없다","할 수 없다","가능하다","금지","불가능","제한","하지 않는다","아니다","않아도"],["result","보상","면책","배상","담보","보장","지급","인정"],["insurance","보험"]];
   const modes={right:"옳은 설명 찾기",wrong:"틀린 설명 찾기",except:"예외 찾기",number:"숫자와 단위",who:"누구의 역할일까?",time:"기간과 시점",math:"계산 순서",what:"조건 찾기"};
   const partName=n=>"/vod-s8-"+String(n).padStart(2,"0")+".mp3";
@@ -19,8 +19,8 @@
     return {add,seconds};
   }
   function recap(tr,u,options){
-    const [name,pic,words,,,quiz]=units[u], opt={name,pic,words,...options};
-    tr.add(guide.try,"challenge",{...opt,body:"방금 배운 내용을 다른 상황에 적용해 볼까요?"});
+    const [name,pic,words,,,quiz]=units[u], opt={u,name,pic,words,...options};
+    if(options.route!==1)tr.add(guide.try,"challenge",{...opt,body:"방금 배운 내용을 다른 상황에 적용해 볼까요?"});
     tr.add(quiz[0],"challenge",opt);
     tr.add(quiz[1],"explain",opt);
     tr.add(quiz[2],"memo",opt);
@@ -28,16 +28,29 @@
   function plan(r,i,q,files,parts,speech,source){
     const [u,mode,proof,answers]=rows[r-1][i], [name,pic,words,examples,traps]=units[u];
     const seq=[], tr=track(files,seq), show=(j)=>seq.push({j,part:parts[j],caption:speech[j]});
-    const plus=(id,kind,opt)=>tr.add(id,kind,{name,pic,...opt});
+    const plus=(id,kind,opt)=>tr.add(id,kind,{u,name,pic,...opt});
     const used=new Set();
     const basis=proof.map(id=>clips[id][0]);
     const close=(a,b)=>a.replace(/[^가-힣0-9]/g,"")===b.replace(/[^가-힣0-9]/g,"");
+    // 계산은 수치 사례부터, 오답 찾기는 반례부터, 나머지는 질문·근거·사례 순서를 교차한다.
+    const route=mode==="math"?0:mode==="wrong"?1:(r+i)%3;
+    const scene=()=>{if(source===u)show(1);};
+    const lesson=()=>examples.forEach((id,step)=>plus(id,"example",{step}));
+    const explain=()=>{
+      if(route!==2)plus(guide.rule,"rule",{body:basis[0]});
+      proof.forEach((id,step)=>plus(id,"rule",{step}));
+    };
+    const pitfalls=()=>{
+      if(source===u)show(3);
+      traps.forEach((id,step)=>plus(id,"trap",{step}));
+    };
     show(0);
-    plus(guide[mode],"stem",{mode,body:q.q});
-    if(source===u)show(1);
-    examples.forEach(id=>plus(id,"example"));
-    plus(guide.rule,"rule",{body:basis[0]});
-    for(let id of proof)plus(id,"rule");
+    if(route===0)scene();
+    plus(guide[mode],"stem",{mode});
+    if(route===1){scene();pitfalls();}
+    if(route===2){explain();scene();}
+    lesson();
+    if(route!==2)explain();
     plus(guide.read,"overview",{mode});
     answers.forEach(([type,id,reason],j)=>{
       const hit=q.a===j, positive=mode==="wrong"?!hit:hit;
@@ -69,11 +82,10 @@
     });
     if(!basis.some(s=>close(s,speech[2])) && source===u &&
        !answers.some(a=>a[1]>=0&&close(clips[a[1]][0],speech[2])))show(2);
-    if(source===u)show(3);
-    traps.forEach(id=>plus(id,"trap"));
-    recap(tr,u);
+    if(route!==1)pitfalls();
+    recap(tr,u,{route});
     if(tr.seconds()<82)plus(guide.finish,"recall",{words});
-    plus(guide[mode+"End"],"summary",{mode,body:q.o[q.a],why:basis[0]});
+    plus(guide[mode+"End"],"summary",{mode,why:basis[0]});
     show(4);
     // 다른 주제로 잘못 연결된 기존 예시의 음원은 요청하지 않는다.
     if(!seq.some(row=>row.part[0]===1)){
@@ -89,9 +101,14 @@
     const parts=[[0,0,frames]], chunks=al.chunks.slice(), texts=window.VOD_TEXT[base.key].slice(),segs=base.segs.slice();
     let now=frames*.024;
     const list=[],tr=track(files,list);
-    if(now<60)tr.add(guide.rule,"rule",{name,pic,body:clips[traps[0]][0]});
-    if(now<60)tr.add(traps[0],"trap",{name,pic});
-    const opts={name,pic,words,answer,label};
+    if(now<60)tr.add(guide.rule,"rule",{u,name,pic,body:clips[traps[0]][0]});
+    if(now<60)tr.add(traps[0],"trap",{u,name,pic});
+    const opts={u,name,pic,words,answer,label};
+    // 첫 회의 손그림 강의 뒤에는 같은 주제의 다른 사례를 완결된 순서로 넣는다.
+    const original=texts.join(" ").replace(/\s/g,"");
+    if(!examples.some(id=>original.includes(clips[id][0].replace(/\s/g,"")))){
+      examples.forEach((id,step)=>tr.add(id,"example",{...opts,step}));
+    }
     recap(tr,u,opts);
     if(now+tr.seconds()<78)tr.add(guide.finish1,"recall",opts);
     for(const item of list){
@@ -158,28 +175,29 @@
     return [...new Set(found)].slice(0,3);
   }
   function draw(g,t,start,dur,item,topic,q){
-    const {kind,caption,body=caption,name=topic,pic,mode,words}=item;
+    const {kind,name=topic,mode,words}=item;
     const k=g.kAt(t,item.continued?start-.4:start), z=g.kAt(t,start+.25),W=g.W,H=g.H,U=Math.min(W,H*.78);
     const heading=(title,subtitle,c=blue)=>{
       badge(g,t,.295,.037,.41,.061,title,c,k,.029);
       text(g,subtitle,.5,.176,.045,P.ink,k,.88);
     };
-    if(kind==="memo"||kind==="recall"){
-      const recall=kind==="recall";
-      heading(recall?"가리고 말해 보기":"앞글자 암기법",name,P.purple);
+    if(kind!=="memo" && kind!=="overview"){
+      return window.VOD_CASES.teach(g,t,start,dur,item,topic,q,{pen,para,keys,modes});
+    }
+    if(kind==="memo"){
+      heading("앞글자 암기법",name,P.purple);
       cardBox(g,k,.065,.214,.87,.706,{grad:gradient(g,.21,.92,"#FFFEF9","#FFF6D7"),stroke:"#F0D49B"});
-      pen(g,t,start+.12,"star",.145,.275,.054,.043);
-      text(g,recall?"첫 글자만 보고 떠올려요":"이렇게 외워 보세요",.52,.298,.034,"#834304",k,.6);
+      text(g,"이렇게 외워 보세요",.5,.298,.034,"#834304",k,.6);
       const n=words.length,d=Math.min(.178,.67/n);
       for(let j=0;j<n;j++){
-        const x=.5+d*(j-(n-1)/2),s=start+.19+(recall?.12:dur*.30/n)*j;
+        const x=.5+d*(j-(n-1)/2),s=start+.19+(dur*.30/n)*j;
         const b=g.kAt(t,s);
         g.disc(words[j][0],x*W,.423*H,Math.min(U*.059,W*d*.406),[blue,P.purple,green,"#A94311"][j%4],"#fff",b);
-        pen(g,t,recall?s+.2:start+dur*(.28+.3*j/n),"oval",x,.423,Math.min(d*.47,.073),Math.min(W*d*.47,U*.074)/H);
+        pen(g,t,start+dur*(.28+.3*j/n),"oval",x,.423,Math.min(d*.47,.073),Math.min(W*d*.47,U*.074)/H);
       }
       const step=Math.min(.106,.31/n);
       words.forEach((word,j)=>{
-        const s=start+dur*((recall?.52:.54)+.34*j/n), b=g.kAt(t,s);
+        const s=start+dur*(.54+.34*j/n), b=g.kAt(t,s);
         const y=.692+(j-(n-1)/2)*step;
         cardBox(g,k,.159,y-step*.43,.682,step*.86,{fill:"#FFFFFFBD",stroke:"#F8E7BC",shadow:false,r:9});
         text(g,word[0],.259,y+.012,.041,[blue,P.purple,green,"#A94311"][j%4],k,.11);
@@ -188,29 +206,6 @@
         g.cue(t,s,"pop");
       });
       if(item.label)text(g,"정답 "+(item.answer+1)+"번",.5,.88,.03,blue,k,.7);
-      return;
-    }
-    if(kind==="choice"){
-      const {no,hit,positive,truth,why,type,continued}=item;
-      const color=positive?green:red;
-      heading("보기별 풀이",modes[mode]);
-      const b=continued?g.kAt(t,start-.4):z;
-      cardBox(g,b,.061,.219,.878,.285,{fill:positive?"#E7FBF3":"#FFF1F1",stroke:positive?"#A4DEC7":"#FFC1C6"});
-      g.disc(no+1,W*.156,H*.315,.055*U,color,"#FFF",b);
-      text(g,truth?(positive?"맞는 설명":"틀린 설명"):(hit?"조건에 맞아요":"조건과 달라요"),.55,.329,.04,color,b,.56);
-      para(g,b,q.o[no],.427,4,.031,P.ink,.785);
-      const when=start+(continued?-1:.46);
-      if(!positive && q.o[no].length<38)pen(g,t,when,"line",.5,.481,.15,.006);
-      if(hit)pen(g,t,when,"oval",.156,.315,.075*U/W,.075*U/H);
-      cardBox(g,b,.061,.54,.878,.387,{stroke:"#C4D9F6"});
-      const tag=item.delta|| (type==="less"?"기준보다 작아요":type==="more"?"기준보다 커요":!truth?"정답과 비교":positive?"맞는 이유":type==="diff"?"이렇게 고쳐요":"판단 기준");
-      text(g,tag,.5,.617,.035,blue,b,.65);
-      pen(g,t,when+.24,"star",.82,.596,.044,.036);
-      if(!truth){
-        text(g,q.o[q.a],.5,.684,.033,green,b,.755);
-        para(g,b,why,.799,5,.028,P.ink,.778);
-      }else para(g,b,why,.76,6,.033,P.ink,.77);
-      if(!continued)g.cue(t,start+.2,hit?"chime":"paper");
       return;
     }
     if(kind==="overview"){
@@ -223,39 +218,6 @@
       });
       return;
     }
-    const [label,col]={
-      stem:["문제에서 찾을 말",blue],rule:["꼭 알아둘 근거",blue],example:["사례로 이해하기",P.purple],
-      trap:["헷갈리는 부분","#B74B09"],challenge:["잠깐, 풀어 볼까요?",P.purple],
-      explain:["사례 풀이",green],summary:["마지막 확인",blue]
-    }[kind];
-    heading(label,kind==="stem"?modes[mode]:name,col);
-    const focus=kind==="stem"||kind==="summary",nums=keys(body);
-    cardBox(g,k,.06,.219,.88,.695,{grad:gradient(g,.22,.92,"#fff",kind==="trap"?"#FFF2D9":"#EDF4FF"),stroke:kind==="trap"?"#FFD594":"#C3D9F6"});
-    if(kind==="summary"){
-      g.disc(q.a+1,W*.5,H*.367,U*.083,blue,"#FFF",z);
-      pen(g,t,start+.49,"oval",.5,.367,U*.111/W,U*.111/H);
-      text(g,mode==="wrong"?"정답 · 틀린 문장":"문제에서 찾는 답",.5,.52,.034,col,z,.7);
-      para(g,z,body,.62,4,.036,P.ink,.78);
-      para(g,z,item.why,.798,5,.027,P.ink2,.771);
-      return;
-    }
-    // 강의 전체 장면의 종류와 소품 이름이 다른 경우를 구분한다.
-    const prop=kind==="challenge"?"search":kind==="stem"?"sign":({crash:"wreck",drive:"car",burn:"house",alert:"ban"}[pic]||pic);
-    icon(g,prop,.5*W,.367*H,.217*U,k,t,col);
-    if(pic==="burn"&&prop==="house")art.fire(g,{cx:.538*W,baseY:.367*H,w:.1*U,h:.12*U,t,amt:z.p,alpha:z.a});
-    pen(g,t,start+.19,"star",.205,.306,.057,.047);
-    if(kind==="rule"||kind==="trap")g.cue(t,start+.2,kind==="trap"?"alert":"paper");
-    para(g,z,body,nums.length||focus?.619:.675,nums.length||focus?6:8,body.length>83?.03:body.length>50?.034:.039,P.ink,.775);
-    const tags=focus?[modes[mode]]:nums;
-    tags.forEach((v,j)=>{
-      const w=.78/tags.length,x=.11+(j+.5)*w;
-      const s=start+Math.min(dur*.73,Math.max(.34,dur*body.indexOf(v)/body.length-.17)),b=g.kAt(t,s);
-      const width=Math.min(.573,w-.021);
-      cardBox(g,b,x-width/2,.778,width,.091,{fill:"#fff",stroke:"#BCD5F7",shadow:false});
-      text(g,v,x,.836,.034,focus?col:blue,b,width-.032);
-      pen(g,t,s+.17,"oval",x,.824,Math.min(width*.51,.24),.052);
-      g.cue(t,s,"pop");
-    });
   }
   // [자막, 파일 번호, 시작 프레임, 길이]. 24 ms / 프레임, 144 bytes.
   const clips=[
