@@ -1,6 +1,6 @@
 let lesson,loading;
 function loadLesson(){
-  return loading??=import('./part-lesson.js?v=20261218d').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261218e').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js';
 import { createMap } from './part-map.js';
@@ -262,6 +262,11 @@ export function createParts(el,subjects,read,save,go,back,home) {
       ${button(i===19?'result':'next',i===19?'채점 결과':'다음'+nextIcon,'pe-solid',answered?'':'disabled')}</div>
       ${count===20 && i!==19?button('result','채점 결과 보기','pe-film'):''}</div>`;
   }
+  el.addEventListener('pointerdown',e=>{
+    if(!e.target.closest('[data-action="movie"]')||!lesson)return;
+    const i=state.i;
+    lesson.warmLesson(questions[i],record.answers[i]);
+  },{passive:true});
   el.addEventListener('click', e=>{
     const b=e.target.closest('[data-action]');
     if(!b || b.disabled)return;
@@ -302,7 +307,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
       case 'next':
         if(correctIndex(record.answers[i])) move('solve',i+1);
         break;
-      case 'movie':move('movie',i);break;
+      case 'movie':lesson?.prime();move('movie',i);break;
     }
   });
   return {render,stop};

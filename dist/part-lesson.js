@@ -74,7 +74,11 @@ const warning=p('M-6-29Q0-38 6-29L33 18Q37 26 27 27H-27Q-37 26-33 18Z','#ffcd35'
 const crash=car.replace('34-9L48-5Q54-4 54 14Q51 23 42 23','31-8L45-12 35-1 47 2 41 10 49 17 36 23').replace(rect(39,0,14,9,4,'#fffa8d'),arc('M29-5l-6 7 10 4-6 8',outline,3))+
   arc('M48-20l4-9M54-11l12-6M55-1l10 1','#ffe56c',5);
 const house=home+arc('M-17 7v17M-25 15h17','#fff',2)+arc('M-37-5 0-34 38-4','#ffbc90',3)+rect(-43,38,86,6,2,'#9f74ce');
-const pictures={house,car,shield,heart,scale,chart,person,ship,date,paper,cash,hospital,glass,calc,gear,safe,suitcase,envelope,padlock,gift,bank,med,pill,bed,senior,pie,parcel,store,ok,warning,crash,
+const pictures={
+  breeze:arc('M-42-20H4a13 13 0 1 0-13-13M-36-1h66a10 10 0 1 0-10-10M-46 17H5a12 12 0 1 1-12 12','#dafaff',7),
+  blast:p('M-5-47 6-21 33-38 22-9 51-4 19 10 28 39 2 25-18 44-19 17-45 21-25-2-44-26-14-17Z','#ffae3b')+circ(0,0,15,'#fff5af'),
+  crack:rect(-36,-37,72,74,10,'#f6dcad')+arc('M-3-36-12-12 6-2-4 13 6 37M6-2 20-15 36-14',outline,5),
+  house,car,shield,heart,scale,chart,person,ship,date,paper,cash,hospital,glass,calc,gear,safe,suitcase,envelope,padlock,gift,bank,med,pill,bed,senior,pie,parcel,store,ok,warning,crash,
   fire:house+g('translate(33 19) scale(.98)',g('',fire,'pl-fire')),
   factory:store+g('translate(25 10) scale(.68)',gear),
   family:g('translate(-17 0) scale(.92)',senior)+g('translate(17 4) scale(.84)',person),
@@ -134,8 +138,10 @@ const defs='<defs>'+Object.entries({coral:['#ff967c','#f63458'],ember:['#ff213f'
   `<linearGradient id="pl-${id}" x2=".25" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`).join('')+'</defs>';
 for(const id in pictures)pictures[id]=pictures[id].replace(/#[a-f0-9]{6}/g,v=>shineColors[v]?`url(#pl-${shineColors[v]})`:v);
 function scene(q,phase,index,step){
-  const id=symbol(q),road=id==='car'||id==='crash',sea=id==='ship';
-  const accent=step==='answer'?'ok':phase===2?'warning':step==='ratio'?'pie':phase===1&&q.m?'calc':index===1&&q.m?'paper':'glass';
+  const picture={risk:'house',wind:'house',burst:'house',quake:'house',exclude:'fire'};
+  const detail={wind:'breeze',burst:'blast',quake:'crack',exclude:'warning'};
+  const id=picture[step]||symbol(q),road=id==='car'||id==='crash',sea=id==='ship';
+  const accent=detail[step]||(step==='answer'?'ok':phase===2?'warning':step==='ratio'?'pie':phase===1&&q.m?'calc':index===1&&q.m?'paper':'glass');
   const focus=phase===1&&id!=='fire';
   const ground=road?rect(-130,83,620,40,0,'#24276588','none')+arc('M-60 95H0m15 0h60m15 0h60m15 0h60m15 0h60m15 0h60m15 0h60','#c9dcff',3):
     sea?p('M-110 82Q10 63 100 83T335 81T600 83V119H-110Z','#5efefe75','none')+arc('M25 92h39m188 0h66m-52 9h22','#ffffff99',3):'';
@@ -268,6 +274,22 @@ export function slides(q,choice){
     const seconds=spans.reduce((sum,span)=>sum+span[2],0)*.024;
     frames.push({phase,seconds,render,caption,keys,spans,fallback});
   }
+  // 손해보험 1세트 14번. 기본 담보, 특약, 면책을 사고 원인별로 구별한다.
+  if(q.ref===3409 && !m && a===2 && o.join('|')==='풍수재|지진|폭발·파열|전쟁'){
+    const cuts=[[155,0,324],[155,324,354],[155,678,362],[155,1040,382],[155,1422,320],[155,1742,368],[155,2110,363],[155,2473,393]];
+    const rows=(active=-1)=>'<div class="pl-risks">'+o.map((v,i)=>
+      `<div data-in="${.01+i*.026}" class="pl-risk ri${i}${i===active?' is-focus':''}"><b class="pe-num">${i+1}</b><span>${esc(v)}${i===choice?'<em>내 선택</em>':''}</span><strong>${['풍수재 특약','지진 특약','기본 보장','보상 제외'][i]}</strong></div>`).join('')+'</div>';
+    const frame=(phase,title,body,caption,kind)=>add(phase,title,body,caption,kind,[],[cuts[frames.length]]);
+    frame(0,'특약 없이 보장되는 위험은?',box(q.q,'pl-question',.02)+key('주택화재보험  ×  기본 보장'),'두 단어에 밑줄을 그어 보세요. 주택, 그리고 특약 없이.','risk');
+    frame(0,'불이 안 났는데도 보상될까요?',box('가스 폭발로 집 안 유리창이 깨졌어요.','pl-question',.01)+key('가스 누출  →  폭발  →  유리창 파손'),'창문이 깨진 원인이 무엇인지 먼저 보세요.','burst');
+    frame(1,'③ 폭발·파열은 기본 보장',rows(2),'정답은 ③입니다. 주택화재보험은 폭발과 파열도 기본으로 보장해요.','answer');
+    frame(1,'① 바람에 날아간 지붕',rows(0),'태풍이나 강풍으로 입은 피해는 풍수재 특약을 확인해요.','wind');
+    frame(1,'② 땅이 흔들려 갈라진 벽',rows(1),'지진으로 생긴 손해는 지진 특약을 확인하세요.','quake');
+    frame(1,'④ 전쟁으로 불이 났다면?',rows(3),'화재가 났어도 전쟁이 원인이라면 보상에서 제외돼요.','exclude');
+    frame(1,'같은 유리창, 다른 원인',box('강풍으로 파손  →  풍수재 특약','pl-trap',.02)+box('가스 폭발로 파손  →  기본 보장','pl-rule',.20),'유리창이 깨졌다는 결과는 같아도 원인에 따라 달라요.','burst');
+    frame(2,wrong?`내 선택 ${choice+1}번 · 정답 ③`:'맞았어요! 정답은 ③',rows(2),'폭발·파열은 기본, 풍수재·지진은 특약, 전쟁은 제외예요.','answer');
+    return frames;
+  }
   if(m){
     const lead=focus[t],data=chartBars(m.v);
     const first=fire?'불이 난 집, 얼마나 받을까?':'어떤 값을 구할까요?';
@@ -315,7 +337,8 @@ export function slides(q,choice){
     const dist=wrong?choice:(a+1)%4;
     const title=exception?'예외는 어느 쪽일까요?':negative?'어디가 틀렸을까요?':'무엇을 묻고 있을까요?';
     add(0,title,box(q.q,'pl-question',.02),criteria,exception?'outside':negative?'wrong':'right');
-    add(0,wrong?'내가 고른 보기':'다른 보기와 비교해요',option(q,dist,wrong?'내 선택':'비교할 보기',true),exception?'조건에 해당하는 보기는 제외하세요.':negative?'이 문장이 맞는 설명이라면 선택에서 제외해요.':'이 보기와 정답이 어떻게 다른지 살펴보세요.',
+    add(0,wrong?'내가 고른 보기':'다른 보기와 비교해요',option(q,dist,wrong?'내 선택':'비교할 보기',true,.01)+
+       option(q,a,exception?'정답 · 예외':negative?'정답 · 틀린 설명':'정답',false,.12),exception?'조건에 해당하는 보기는 제외하세요.':negative?'이 문장이 맞는 설명이라면 선택에서 제외해요.':'이 보기와 정답이 어떻게 다른지 살펴보세요.',
       'compare');
     // Keep the proof visible for the whole clip. The first sentence often just repeats the verdict.
     const explanation=q.ref?q.e.replace(/^정답\s*[①②③④]\s*'[^']*'[^.]*입니다\.\s*/,'')||q.e:q.e;
@@ -410,7 +433,7 @@ function loadTrack(number){
     if(recorded.size>=12)recorded.delete(recorded.keys().next().value);
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),18000);
-    const url='./'+path+'.mp3'+(number>100?'?v=20261218d':'');
+    const url='./'+path+'.mp3'+(number===155?'?v=20261218e':number>100?'?v=20261218d':'');
     const task=fetch(url,{signal:controller.signal}).then(async res=>{
       if(!res.ok)throw Error('audio');
       const data=await res.arrayBuffer();
@@ -421,69 +444,156 @@ function loadTrack(number){
   }
   return recorded.get(number);
 }
-async function assemble(list){
-  const spans=list.flatMap(f=>f.spans);
-  const bytes=await Promise.all(spans.map(([n])=>loadTrack(n)));
-  const stream=new Uint8Array(spans.reduce((s,p)=>s+p[2]*144,0));
+// The deployment build slices the original MP3 tracks on frame boundaries.
+// Keep full-track loading for older installs, offline copies and plain dist/ hosting.
+const excerpts=new Map();
+let hasClips;
+function loadExcerpt(span){
+  const [n,start,count]=span, id=span.join('-');
+  if(excerpts.has(id))return excerpts.get(id);
+  if(excerpts.size>=40)excerpts.delete(excerpts.keys().next().value);
+  const job=(async()=>{
+    if(hasClips!==false){
+      const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),6500);
+      try{
+        const res=await fetch('./speech-e/'+id+'.mp3',{signal:cancel.signal});
+        if(res.ok&&/^audio\//i.test(res.headers.get('content-type')||'')){
+          const bytes=new Uint8Array(await res.arrayBuffer());
+          if(bytes.length===count*144 && bytes[0]===255){
+            hasClips=true;
+            return bytes;
+          }
+        }else if(res.status===404||res.ok)hasClips=false;
+      }catch{/* Full tracks are also available in the offline cache. */}
+      finally{clearTimeout(timer);}
+    }
+    return new Uint8Array(await loadTrack(n),start*144,count*144);
+  })().catch(err=>{excerpts.delete(id);throw err;});
+  excerpts.set(id,job);
+  return job;
+}
+export function warmLesson(q,choice){
+  try{
+    if(localStorage.getItem('parts.voice.v1')==='off')return;
+    loadExcerpt(slides(q,choice)[0].spans[0]).catch(()=>{});
+  }catch{}
+}
+async function assemble(spans){
+  const bytes=await Promise.all(spans.map(loadExcerpt));
+  const stream=new Uint8Array(bytes.reduce((sum,b)=>sum+b.length,0));
   let offset=0;
-  spans.forEach(([,start,len],i)=>{
-    stream.set(new Uint8Array(bytes[i],144*start,144*len),offset);
-    offset+=len*144;
-  });
-  const duration=offset/6000;
+  for(const b of bytes){stream.set(b,offset);offset+=b.length;}
   const decoded=await ac.decodeAudioData(stream.buffer);
-  if(Math.abs(decoded.duration-duration)>.075)throw Error('incomplete audio');
+  if(Math.abs(decoded.duration-offset/6000)>.075)throw Error('incomplete audio');
   return decoded;
+}
+// For faster listening, overlap similar speech waveforms instead of raising
+// the speaker's pitch. Work on the first sentence separately for quick start.
+function tempo(input,rate){
+  if(rate===1)return input;
+  const x=input.getChannelData(0),sr=input.sampleRate;
+  const hop=Math.round(sr*.022), window=Math.round(sr*.012), radius=Math.round(sr*.008);
+  const out=ac.createBuffer(1,Math.round(x.length/rate),sr),y=out.getChannelData(0);
+  y.set(x.subarray(0,Math.min(y.length,hop+window)));
+  for(let dst=hop;dst<y.length;dst+=hop){
+    const center=Math.round(dst*rate),len=Math.min(hop+window,y.length-dst);
+    const end=Math.min(x.length-len,center+radius),over=Math.min(window,len);
+    let best=Math.min(end,center),score=-Infinity;
+    const step=Math.max(1,Math.round(sr/8000));
+    function search(lo,hi,by){
+      for(let pos=lo;pos<=hi;pos+=by){
+        let dot=0,power=.000001;
+        for(let j=0;j<over;j+=step){
+          const v=x[pos+j];dot+=v*y[dst+j];power+=v*v;
+        }
+        const value=dot/Math.sqrt(power);
+        if(value>score){best=pos;score=value;}
+      }
+    }
+    search(center-radius,end,step);
+    if(step>1)search(best-step+1,Math.min(end,best+step-1),1);
+    for(let j=0;j<over;j++)y[dst+j]+=(x[best+j]-y[dst+j])*(j/over);
+    y.set(x.subarray(best+over,best+len),dst+over);
+  }
+  return out;
 }
 function narration(root,list,onFailure){
   const btn=root.querySelector('.pl-voice'),indicator=root.querySelector('.pl-sound');
-  const pref='parts.voice.v1';
-  let enabled=true,token=0,source,request,buffer,anchor=0,base=0,failed=false;
-  try{enabled=localStorage.getItem(pref)!=='off';}catch{}
+  const pref='parts.voice.v1',spans=list.flatMap(f=>f.spans);
+  const intro=spans[0][2]*.024;
+  let enabled=true,token=0,anchor=0,base=0,failed=false,rate=1,running=false,limit=Infinity;
+  const sources=[],requests=[];
+  try{
+    enabled=localStorage.getItem(pref)!=='off';
+    const saved=Number(localStorage.getItem('parts.rate.v1'));
+    if([1.15,1.3,1.5].includes(saved))rate=saved;
+  }catch{}
   function label(text){
     indicator.textContent=text;
     btn.setAttribute('aria-pressed',String(enabled));
     btn.setAttribute('aria-label',failed?'음성 다시 불러오기':enabled?'해설 음성 끄기':'해설 음성 켜기');
   }
   function stop(){
-    ++token;
-    if(source){
+    ++token;running=false;
+    for(const source of sources.splice(0)){
       try{source.stop();}catch{}
-      source.disconnect();source=null;
+      source.disconnect();
     }
   }
+  function get(i){
+    return requests[i]??=assemble(i?spans.slice(1):spans.slice(0,1))
+      .catch(err=>{requests[i]=null;throw err;});
+  }
+  function start(buffer,when,offset){
+    const source=ac.createBufferSource();
+    source.buffer=buffer;
+    source.connect(ac.destination);
+    sources.push(source);
+    source.start(when,offset/rate);
+  }
   async function play(at){
-    stop();base=at;
+    stop();base=at;limit=Infinity;
     const id=token;
     if(!enabled){anchor=performance.now()/1000;label('음소거');return;}
     failed=false;
     prime();
     try{
       if(!ac)throw Error('audio unavailable');
-      if(!buffer){
-        label('준비 중');
-        request??=assemble(list).catch(err=>{request=null;throw err;});
-        buffer=await request;
-      }
+      if(ac.state!=='running')await ac.resume();
       if(id!==token)return;
-      if(ac.state!=='running')throw Error('audio suspended');
-      source=ac.createBufferSource();
-      source.buffer=buffer;
-      source.connect(ac.destination);
-      anchor=ac.currentTime;
-      source.start(anchor,at);
+      label('준비 중');
+      if(at<intro){
+        const first=await get(0);
+        if(id!==token)return;
+        const head=tempo(first,rate);
+        anchor=ac.currentTime;
+        limit=intro;
+        start(head,anchor,at);
+        running=true;label('남성 해설');
+      }
+      const rest=await get(1);
+      if(id!==token)return;
+      const tail=tempo(rest,rate);
+      const due=anchor+(intro-at)/rate;
+      if(at>=intro||ac.currentTime>due){
+        anchor=ac.currentTime;base=Math.max(at,intro);
+      }
+      start(tail,at>=intro?anchor:Math.max(ac.currentTime,due),Math.max(0,at-intro));
+      limit=Infinity;running=true;
       label('남성 해설');
     }catch{
       if(id!==token)return;
-      failed=true;
+      stop();failed=true;
       label('재시도');
       onFailure();
     }
   }
   function now(){
-    if(!enabled)return base+performance.now()/1000-anchor;
-    if(!source)return base;
-    return base+Math.max(0,ac.currentTime-anchor);
+    if(!enabled)return base+(performance.now()/1000-anchor)*rate;
+    if(!running)return base;
+    const at=base+Math.max(0,ac.currentTime-anchor)*rate;
+    if(at>=limit && indicator.textContent!=='준비 중')label('준비 중');
+    return Math.min(at,limit);
   }
   function toggle(){
     if(failed)return true;
@@ -493,8 +603,12 @@ function narration(root,list,onFailure){
     label(enabled?'남성 해설':'음소거');
     return false;
   }
+  function setRate(value){
+    rate=value;
+    try{localStorage.setItem('parts.rate.v1',String(rate));}catch{}
+  }
   label(enabled?'남성 해설':'음소거');
-  return {play,stop,toggle,now};
+  return {play,stop,toggle,now,setRate,get rate(){return rate;}};
 }
 
 
@@ -611,6 +725,36 @@ const lessonStyle=`
  #scrParts .pe-controls{padding:3px 7px;gap:9px}
  #scrParts .pe-controls .pl-voice{width:85px;flex-direction:row;gap:5px}
 }
+#scrParts .pl-risks{display:grid;gap:8px}
+#scrParts .pl-risk{--wash:#edf2ff;--accent:#254fac;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 12px;color:var(--accent);background:var(--wash);border-radius:15px;border:2px solid transparent;font-size:16px;text-align:left;font-weight:850}
+#scrParts .pl-risk.ri2{--wash:#d8fff0;--accent:#026148}
+#scrParts .pl-risk.ri3{--wash:#ffe9ee;--accent:#ab2146}
+#scrParts .pl-risk.is-focus{border-color:var(--accent);box-shadow:0 3px 7px #21215315}
+#scrParts .pl-risk strong{font-size:14px;background:#fffd;padding:3px 7px;border-radius:9px}
+#scrParts .pl-risk em{font-style:normal;display:inline-block;margin-left:5px;font-size:10px;font-weight:800}
+#scrParts .pe-controls .pl-speed{background:var(--bg);color:var(--fg);font-size:12px;letter-spacing:-.03em;width:44px;padding:0}
+#scrParts .pe-controls{gap:6px}
+#scrParts .pe-controls input{width:0}
+#scrParts .pe-controls small{white-space:nowrap;letter-spacing:-.04em}
+@media(max-width:374px){
+ #scrParts .pe-controls{gap:4px;padding:6px}
+ #scrParts .pe-controls button{width:36px;min-height:38px}
+ #scrParts .pe-controls .pl-speed{width:40px}
+ #scrParts .pe-controls .pl-voice{width:39px}
+ #scrParts .pl-voice .pl-sound{font-size:8px}
+}
+@media(max-height:829px),(max-width:365px){
+ #scrParts .pl-risk{padding:5px 7px;gap:5px;font-size:14px;grid-template-columns:26px minmax(0,1fr) auto}
+ #scrParts .pl-risk strong{font-size:12px}
+ #scrParts .pl-risk .pe-num{height:26px;width:26px}
+ #scrParts .pl-risks{gap:5px}
+}
+@media(orientation:landscape) and (max-height:550px){
+ #scrParts .pl-risks{grid-template-columns:1fr 1fr}
+ #scrParts .pl-risk{grid-template-columns:26px 1fr;gap:2px 6px;line-height:1.25}
+ #scrParts .pl-risk strong{grid-column:2;width:max-content}
+ #scrParts .pl-risk .pe-num{grid-row:span 2}
+}
 `;
 
 
@@ -628,7 +772,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     <div class="pe-stage pe-card"></div><div class="pe-caption"></div>
     <div class="pe-controls"><button type="button" class="pe-solid" aria-label="일시정지">${pauseIcon}</button>
       <input aria-label="영상 진행" type="range" min="0" max="${duration}" step="0.05" value="0">
-      <small></small><button type="button" aria-label="처음부터 재생" class="pl-reset"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4.2 10a8 8 0 1 1 1.5 7"/></svg></button>
+      <small></small><button type="button" class="pl-speed" aria-label="재생 속도"></button><button type="button" aria-label="처음부터 재생" class="pl-reset"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4.2 10a8 8 0 1 1 1.5 7"/></svg></button>
       <button type="button" class="pl-voice"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="pl-wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="pl-mute" d="M16 9l6 6m0-6-6 6"/></svg><span class="pl-sound"></span></button></div>`;
   const stage=root.querySelector('.pe-stage'), caption=root.querySelector('.pe-caption');
   const tabs=[...root.querySelectorAll('[data-phase]')];
@@ -637,7 +781,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     setPlaying(false);
     caption.textContent='음성을 재생할 수 없어요. 연결을 확인한 뒤 재시도를 눌러 주세요.';
   });
-  const [toggle,restart,audio]=root.querySelectorAll('.pe-controls button');
+  const [toggle,speed,restart,audio]=root.querySelectorAll('.pe-controls button');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false;
   function draw(){
@@ -701,6 +845,18 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     draw();
   }
   tabs.forEach((b,i)=>b.onclick=()=>seek(list.find(f=>f.phase===i).start));
+  const rates=[1,1.15,1.3,1.5];
+  function showRate(){
+    speed.textContent=voice.rate+'×';
+    speed.setAttribute('aria-label','재생 속도 '+voice.rate+'배');
+  }
+  showRate();
+  speed.onclick=()=>{
+    if(playing) t=Math.min(duration,voice.now());
+    voice.setRate(rates[(rates.indexOf(voice.rate)+1)%rates.length]);
+    showRate();
+    if(playing)setPlaying(t<duration);
+  };
   toggle.onclick=()=>setPlaying(!playing);
   restart.onclick=()=>{seek(0);if(!playing)setPlaying(true);};
   audio.onclick=()=>{

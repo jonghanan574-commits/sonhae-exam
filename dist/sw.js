@@ -1,9 +1,9 @@
 /* 손해보험 설계사 CBT — Service Worker
    - 화면(index.html): network-first → 새 배포가 바로 반영, 오프라인이면 캐시로 실행
-   - 문제 데이터(b1~b5.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
+   - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261218d";
+const VERSION = "sonhae-cbt-v20261218e";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -13,6 +13,7 @@ const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 
 // 영상 버튼을 누른 뒤에만 내려받아 같은 버전의 오프라인 캐시에 보관한다.
 const LAZY_ASSETS = ["/vod-1.js","/vod-art.js","/vod-bank.js","/vod-study.js","/vod-scenes.js"];
 const VOD_AUDIO = /^\/vod-(?:m7-(?:\d{2}|unit-\d{2}|cues)|s8-\d{2,3})\.mp3$/;
+const CLIP_AUDIO = /^\/speech-e\/\d+-\d+-\d+\.mp3$/;
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -54,21 +55,37 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-async function networkFirst(request, cacheName, fallbackUrl) {
-  const cache = await caches.open(cacheName);
+async function networkFirst(event, cacheName, fallbackUrl) {
+  const request = event.request;
+  const cache = caches.open(cacheName).catch(() => null);
+  const valid = res => res && res.status === 200 && res.type === "basic" &&
+    (cacheName !== DATA || /application\/json/i.test(res.headers.get("content-type") || ""));
+  // 첫 화면은 HTTP 캐시를 재검증한다. 느린 연결에서는 저장본을 먼저 열고
+  // 네트워크 응답이 도착하면 다음 실행에 쓸 캐시까지 갱신한다.
+  const network = fetch(request, fallbackUrl ? {cache:"no-cache"} : {}).catch(() => null);
+  event.waitUntil(network.then(res => {
+    if (!valid(res)) return;
+    const copy = res.clone();
+    return cache.then(store => store && store.put(request, copy));
+  }).catch(() => null));
+  const saved = cache.then(async store => {
+    if (!store) return null;
+    const hit = await store.match(request, {ignoreSearch:true});
+    if (valid(hit)) return hit;
+    return fallbackUrl ? store.match(fallbackUrl) : null;
+  }).catch(() => null);
+  let timer;
   try {
-    const res = await fetch(request);
-    if (res && res.status === 200 && res.type === "basic") {
-      cache.put(request, res.clone());
-    }
-    return res;
-  } catch (err) {
-    const hit = await cache.match(request, { ignoreSearch: true });
-    if (hit) return hit;
-    if (fallbackUrl) {
-      const shell = await cache.match(fallbackUrl);
-      if (shell) return shell;
-    }
+    const res = await Promise.race([
+      network,
+      new Promise(resolve => { timer = setTimeout(resolve, 1200); })
+    ]);
+    if (valid(res)) return res;
+    const fallback = await saved;
+    if (fallback) return fallback;
+    const response = await network;
+    if (response) return response;
+    if (!fallbackUrl) return new Response("", {status:504});
     return new Response(
       "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>" +
         "<div style='font-family:-apple-system,sans-serif;padding:40px 22px;text-align:center;color:#0F1A33'>" +
@@ -76,7 +93,7 @@ async function networkFirst(request, cacheName, fallbackUrl) {
         "<p style='color:#6B7691;font-size:13px;line-height:1.7'>인터넷에 연결한 뒤 다시 열어 주세요.<br>한 번 연 회차는 저장되어 있어 오프라인에서도 풀 수 있어요.</p></div>",
       { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } }
     );
-  }
+  } finally { clearTimeout(timer); }
 }
 
 async function staleWhileRevalidate(request, cacheName) {
@@ -131,7 +148,7 @@ self.addEventListener("fetch", (event) => {
   // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
   if (path.startsWith("/api/")) return;
 
-  const audio = VOD_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
+  const audio = VOD_AUDIO.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
   const partData = /^\/part-(?:[0-3]|proof)\.json$/.test(path);
   if (partData || path === "/part-study.js" || path === "/part-map.js" || path === "/part-battle.js" || path === "/part-lesson.js" || path === "/part-voice.js" || audio || LAZY_ASSETS.includes(path)) {
@@ -154,12 +171,12 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.mode === "navigate" || path === "/" || path.endsWith("/index.html")) {
-    event.respondWith(networkFirst(req, CORE, "/index.html"));
+    event.respondWith(networkFirst(event, CORE, "/"));
     return;
   }
 
   if (/^\/b[1-6]\.json$/.test(path)) {
-    event.respondWith(networkFirst(req, DATA));
+    event.respondWith(networkFirst(event, DATA));
     return;
   }
 

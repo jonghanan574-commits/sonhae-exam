@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="보험설계사 쪽집게">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preload" as="image" href="/knight.webp" fetchpriority="high">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
@@ -54,7 +55,6 @@
   /* ---------- splash · 1단계 파란 체크 → 2단계 보라 + (ㅡ→ㅣ) ---------- */
   .splash{position:fixed;inset:0;z-index:300;background:#FFFFFF;display:grid;place-items:center;overflow:hidden;
     color:var(--ink);will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
-  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
   .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
   .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
@@ -1136,8 +1136,10 @@
   #login{position:fixed;inset:0;z-index:260;display:none;flex-direction:column;
     background:#FFFFFF;
     overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
-    -webkit-overflow-scrolling:touch;
-    animation:lgIn .46s cubic-bezier(.2,.9,.25,1) both}
+    -webkit-overflow-scrolling:touch}
+  @media(prefers-reduced-motion:no-preference){
+    #login.on .lg-in{animation:lgIn .16s cubic-bezier(.2,.9,.25,1) both}
+  }
   #login.on{display:flex}
   @keyframes lgIn{from{opacity:0;transform:translateY(12px) scale(.995)}to{opacity:1;transform:none}}
   #login::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;pointer-events:none;
@@ -2747,8 +2749,14 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   function fetchBundle(bi, cb){
     if(BUNDLE[bi]){ cb(true); return; }
     if(LOADING[bi]){ LOADING[bi].then(cb);return; }
+    // 첫 방문에는 워커가 등록되기 전에 1회와 51회 묶음 요청이 시작될 수 있다.
+    var uncontrolled = "serviceWorker" in navigator && !navigator.serviceWorker.controller;
     LOADING[bi]=fetch(burl(bi), {cache:"no-store"}).then(function(res){
       if(!res.ok) throw new Error("http " + res.status);
+      if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
+        var copy = res.clone();
+        caches.open("sonhae-cbt-data").then(function(cache){ return cache.put(burl(bi), copy); }).catch(function(){});
+      }
       return res.json();
     }).then(function(list){
       BUNDLE[bi] = list;
@@ -2993,8 +3001,8 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       '<span class="cnt">'+(allWrong+bm)+'</span>';
     $("wrongCard").onclick = function(){ noteTab = "wrong"; noteFilter = "all"; syncNoteSeg(); goTab("notes"); };
 
-    if(!DB[r0-1]) fetchRound(r0, function(){ if(tab==="home") renderHome(); });
-    if(!DB[SPECIAL-1]) fetchRound(SPECIAL, function(ok){ if(ok && tab==="home") renderHome(); });
+    if(!DB[r0-1]) fetchRound(r0, function(ok){ if(ok && DB[r0-1] && tab==="home") renderHome(); });
+    if(r0!==SPECIAL && !DB[SPECIAL-1]) fetchRound(SPECIAL, function(ok){ if(ok && DB[SPECIAL-1] && tab==="home") renderHome(); });
 
     if(!navRestoring) gridMode = isExam(r0) && !graded(r0) ? "exam" : gridMode;
     var segs = document.querySelectorAll("#modeSeg button");
@@ -4044,7 +4052,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
 
   /* ================= service worker ================= */
   if("serviceWorker" in navigator){
-    window.addEventListener("load", function(){
+    document.addEventListener("DOMContentLoaded", function(){
       navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(function(){});
     });
     /* 오프라인 대비: 6개 문제 묶음을 뒤에서 조용히 받아둔다 */
@@ -5813,7 +5821,7 @@ var PENTS78 = [
     el.scrollTop = 0;
     if(partUI) return partUI.render(page);
     el.innerHTML = '<div style="padding:32px">파트별 공략을 불러오고 있어요…</div>';
-    import("./part-study.js?v=20261218d").then(function(mod){
+    import("./part-study.js?v=20261218e").then(function(mod){
       if(!partUI) partUI = mod.createParts(el, PART, partRecord, savePart, openPart, goBackOne, function(){goTab("home");});
       if(partPage === page && el.classList.contains("on")) partUI.render(page);
     }).catch(function(){
@@ -6432,41 +6440,15 @@ var PENTS78 = [
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
 
+  // 로그인과 홈이 준비되면 인트로가 끝나기를 기다리지 않는다.
+  var splash = $("splash");
+  if(splash) splash.remove();
   startNavigation();
-
-  /* splash: 1단계 파란 체크(0~1.3s) → 2단계 보라 +(1.4~2.3s) → 2.72s부터 페이드아웃(3.14s 종료) 후 DOM 제거 */
-  (function(){
-    var sp = $("splash"); if(!sp) return;
-    var closed = false, gone = false;
-    function removeSplash(){
-      if(gone) return; gone = true;
-      if(sp.parentNode) sp.parentNode.removeChild(sp);
-    }
-    function closeSplash(fast){
-      if(closed) return; closed = true;
-      if(fast){ sp.classList.add("skip"); setTimeout(removeSplash, 200); }
-    }
-    sp.addEventListener("click", function(){ closeSplash(true); });
-    sp.addEventListener("touchstart", function(){ closeSplash(true); }, {passive:true});
-    sp.addEventListener("animationend", function(e){
-      if(e.animationName === "splashOut") removeSplash();
-    });
-    var still = false;
-    try{ still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; }catch(e){}
-    if(still){ setTimeout(removeSplash, 350); return; }
-    /* 페이드아웃 애니메이션이 끝나면 바로 제거, 안전장치로 3.1초 뒤에도 제거 */
-    try{
-      var anims = sp.getAnimations ? sp.getAnimations() : [], out = null;
-      for(var i=0;i<anims.length;i++){ if(anims[i].animationName === "splashOut") out = anims[i]; }
-      if(out && out.finished) out.finished.then(function(){ if(!closed) removeSplash(); }, function(){});
-    }catch(e){}
-    setTimeout(removeSplash, 3300);
-  })();
 
   setTimeout(function(){
     for(var r=1;r<=ROUNDS;r++){
       if(graded(r) && !DB[r-1] && typeof rs(r).sPts !== "number"){
-        fetchRound(r, function(){ if(tab==="home") renderHome(); });
+        fetchRound(r, function(ok){ if(ok && tab==="home") renderHome(); });
         break;
       }
     }
