@@ -44,6 +44,9 @@ async function main(){
           return draw.call(this,el,...args);
         };
       });
+      if(mode==='rapid'||mode==='back')await page.route('**/vod-1.js*',async r=>{
+        await slow;await r.continue().catch(()=>{});
+      });
       if(mode==='scripts')await page.route('**/vod-study.js*',r=>bad?r.abort():r.continue());
       if(mode==='audio')await page.route('**/*.mp3',r=>bad?r.abort():r.continue());
       if(mode==='delay')await page.route('**/*.mp3',async r=>{await slow;return r.continue().catch(()=>{});});
@@ -67,6 +70,35 @@ async function main(){
         await tap('#lgGuest');
         await tap('#qVod');
         if(mode==='cache')await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+        if(mode==='rapid'||mode==='back'){
+          // Only 1–3 are inline. Hold the file for 4 while Close's history.go
+          // completes. An actual Back must still cancel a pending video.
+          await open(1,3);await start();
+          const firstExtension=page.waitForRequest('**/vod-1.js*');
+          await page.evaluate(()=>{
+            window.addEventListener('popstate',()=>{window.closedStep=true;},{once:true});
+            document.querySelector('#vodClose').click();
+            document.querySelector('#vodList [data-r="1"][data-vod="3"]').click();
+          });
+          await Promise.all([firstExtension,page.waitForFunction(()=>window.closedStep)]);
+          if(mode==='back'){
+            await page.goBack();
+            await page.waitForSelector('#modal.on',{state:'detached'});
+          }
+          release();
+          if(mode==='rapid'){
+            await page.waitForSelector('#vod.on');await start();
+            assert.equal(await page.textContent('#vodTitle'),'1회 4번');
+            await page.goBack();await page.waitForSelector('#vod.on',{state:'detached'});
+            assert(await page.isVisible('#vodList'));
+          }else{
+            await page.waitForFunction(()=>!!window.VOD_SCENES['1-4']);
+            assert(!await page.isVisible('#vod'));
+          }
+          assert(await page.evaluate(()=>tracks.every(a=>a.paused)));
+          assert.deepEqual(errors,[]);
+          console.log('PASS',mode,width,height);return;
+        }
         await open(2,1);
         if(['audio','delay','scripts'].includes(mode)){
           await page.waitForFunction(()=>Number(document.querySelector('#vodProg').ariaValueNow)>0);
@@ -112,7 +144,7 @@ async function main(){
         console.log('PASS',mode,width,height);
       }finally{release();await ctx.close();}
     }
-    for(const modes of [['fonts','audio','scripts'],['missing','images','delay'],['normal','cache']]){
+    for(const modes of [['fonts','audio','scripts'],['missing','images','delay'],['normal','cache'],['rapid','back']]){
       const results=await Promise.allSettled(modes.map((mode,i)=>check(mode,[360,786,320][i],[780,900,590][i])));
       for(const result of results)if(result.status==='rejected')throw result.reason;
     }

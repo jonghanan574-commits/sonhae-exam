@@ -6510,6 +6510,8 @@ var PENTS78 = [
       navClosing = null;
       if(!s || s.sonhae !== navSession || !navFrames[s.step]) return;
       if(s.step === closing){
+        // 닫기 버튼으로 이미 처리한 history.go의 응답은 새 뒤로가기가 아니다.
+        e.sonhaeClosedLayer = true;
         navIndex = s.step;
         recordView();
       }else restoreView(s.step);
@@ -8631,9 +8633,12 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     BW = w; BH = h;
     // 이동 중에는 기존 캔버스와 배경을 재사용한다.
     if(!sliding){
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+      var pxW=Math.round(w*dpr), pxH=Math.round(h*dpr);
+      if(cv.width!==pxW)cv.width=pxW;
+      if(cv.height!==pxH)cv.height=pxH;
       bctx = cv.getContext("2d");
-      bg = paintBg();
+      // 같은 화면 크기에서 다음 문항을 열 때 그라데이션 캔버스를 재사용한다.
+      if(!bg || bg.width!==pxW || bg.height!==pxH)bg=paintBg();
     }
     // 긴 가로 화면에서도 배경과 터치 영역은 유지하고 판서만 가운데 모은다.
     // 양쪽 여백은 각각 최대 1/6, 작은 화면은 조작부 너비를 확보한다.
@@ -9303,7 +9308,10 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if(r===1)return window.VOD_STUDY.first(SCENES["1-"+(i+1)](),i);
     return window.VOD_BANK(r,i,window.vodQuestion(r,i));
   }
-  window.addEventListener("popstate", function(){ ++requestId; });
+  window.addEventListener("popstate", function(e){
+    // 이전 창을 닫고 곧바로 다른 문제를 열었을 때 새 강의까지 취소하지 않는다.
+    if(!e.sonhaeClosedLayer)++requestId;
+  });
   // The question bundle can still teach the exact selected item when a JS
   // module is unavailable offline. Never substitute a different recording.
   function localLesson(r,i,q){
