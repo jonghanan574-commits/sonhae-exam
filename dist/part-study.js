@@ -1,6 +1,6 @@
 let lesson,loading;
 function loadLesson(){
-  return loading??=import('./part-lesson.js?v=20261218e').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261219a').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js';
 import { createMap } from './part-map.js';

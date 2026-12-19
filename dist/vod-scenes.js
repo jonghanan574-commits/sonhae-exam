@@ -514,6 +514,9 @@
         lbl("같은 주제, 다른 상황",.5,.606,.7,z,indigo,.038);
         para(g,z,body,.8,3,.036);return;
       }
+      if(!reveal && g.caseFrame && g.caseFrame(g,t,start,caption,3,"직접 생각해 보기",caption)){
+        cue(.22,"pop");return;
+      }
       header(reveal?"사례 풀이":"직접 생각해 보기",name,reveal?green:indigo);
       if(!reveal){
         box(.061,.213,.878,.353,k,"#F0F5FF","#C2D8FB");
@@ -635,6 +638,9 @@
       });return;
     }
     if(kind==="example"){
+      // Keep calculations, comparisons and multi-stage diagrams intact.
+      if(g.caseFrame && !illustrations[u+":"+step] && !examples[u+":"+step] && step===0 && !keys(body).length &&
+          g.caseFrame(g,t,start,body,2,"사례 "+(step+1),body))return;
       header("사례 "+(step+1),name,col);film();note(body,.596,.333,col);return;
     }
     if(kind==="rule"&&item.body){

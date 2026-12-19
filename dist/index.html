@@ -591,6 +591,38 @@
     font-size:13px;font-weight:800;color:#3A4767;cursor:pointer}
   .mbox .mf button.pri{background:var(--brand);border-color:var(--brand);color:#fff;box-shadow:0 8px 18px rgba(47,91,224,.24)}
   .mbox .mf button.kakao-pri{background:#FEE500;border-color:#FEE500;color:#191600;box-shadow:0 8px 18px rgba(254,229,0,.4)}
+  /* 홈 영상 목록은 플레이어 아래에 그대로 두어 검색어와 스크롤을 보존한다. */
+  .modal.vod-choice{padding:12px}
+  .vod-choice .mbox{max-width:580px;height:min(86vh,780px);max-height:90dvh}
+  .vod-choice .mh{border:0;padding:13px 16px 7px}
+  .vod-choice .mh b{font-size:19px;color:#172443}
+  .vod-choice .mh .x{width:38px;height:38px;border-radius:50%}
+  .vod-choice .mb{display:flex;min-height:0;padding:0;overflow:hidden}
+  .vod-choice .mf{display:none}
+  #vodPicker{display:flex;flex:1;min-width:0;flex-direction:column}
+  #vodPicker .vp-tools{display:flex;gap:8px;padding:6px 16px 0}
+  #vodPicker select,#vodPicker input{min-width:0;height:44px;border:1px solid #dce2f0;border-radius:12px;
+    padding:0 11px;font:inherit;font-size:16px;line-height:normal;color:#182747;background:#f7f9fd}
+  #vodPicker select{flex:0 0 88px;background:#f2efff;color:#5431bc;border-color:#d9cdfd;font-weight:800;cursor:pointer}
+  #vodPicker input{flex:1}
+  #vodPicker input::placeholder{font-size:14px;color:#5f6c84}
+  #vodPicker :focus-visible{outline:2px solid #7451df;outline-offset:-2px}
+  #vodResults{padding:10px 17px 8px;color:#5f6c84;font-weight:700;font-size:13px}
+  #vodList{overflow-y:auto;overscroll-behavior:contain;min-height:0;border-top:1px solid #e8ebf3;scroll-padding:8px}
+  #vodList button{display:flex;align-items:center;gap:12px;cursor:pointer;background:#fff;text-align:left;
+    width:100%;border:0;border-bottom:1px solid #eef0f6;color:#182747;padding:14px 16px}
+  #vodList button:is(:hover,:active,[aria-busy]){background:#f7f5ff}
+  #vodList .vp-copy{flex:1;min-width:0;font-weight:650;font-size:15px;line-height:1.48;overflow-wrap:anywhere}
+  #vodList .vp-meta{display:flex;align-items:center;gap:8px;color:#62708c;font-size:12px;font-weight:650;margin-bottom:4px}
+  #vodList .vp-meta b{color:#5832be;font-size:13px;font-weight:850}
+  #vodList .vp-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;
+    background:linear-gradient(145deg,#8558f2,#5d36ce);color:#fff;box-shadow:0 3px 7px #5231bf24}
+  #vodList [aria-busy] .vp-icon svg{display:none}
+  #vodList [aria-busy] .vp-icon::before{content:"";width:15px;height:15px;border-radius:50%;
+    border:2px solid #ffffff66;border-right-color:#fff;animation:vp-spin .7s linear infinite}
+  @keyframes vp-spin{to{transform:rotate(360deg)}}
+  #vodList .vp-retry{justify-content:center;color:#5832be;font-size:15px;font-weight:750}
+
   .agree{display:flex;align-items:center;gap:10px;background:#F7F9FD;border:1px solid var(--line);border-radius:14px;
     padding:12px;margin-bottom:10px;cursor:pointer}
   .agree .bx{flex:0 0 auto;width:22px;height:22px;border-radius:7px;border:1.6px solid #C8D1E2;background:#fff;
@@ -725,6 +757,8 @@
   .vodWide .vodTop .vt{margin-right:auto}
   .vodWide .vodTop .vnew,.vodWide .vodTop .vodTalk{margin-left:0}
   .vodWide .vodCtl #vodSpeed{width:auto}
+  #vodStatus{pointer-events:auto;cursor:pointer}
+  #vodStatus[aria-pressed="false"]{background:#E3EDFF;color:#2046AE}
   .vodWide .vodPanel{--lesson-width:100%;max-width:none;padding:var(--vt) var(--vr)
     var(--vb) var(--vl);background:#F4F7FD}
   .vodWide .vodBoardWrap{flex:1 1 0;width:100%}
@@ -2629,7 +2663,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   <div class="vodPanel">
     <div class="vodTop">
       <div class="vt"><b id="vodTitle">1회 1번</b><span id="vodSub">청구권대위 · 잔존물대위</span></div>
-      <span class="vnew">🎬 남성 AI 음성</span>
+      <button type="button" class="vnew" id="vodStatus" aria-live="polite">남성 AI 음성</button>
       <div class="vodTalk" id="vodTalk"><i></i><i></i><i></i><i></i></div>
       <button type="button" class="vodRotate" id="vodRotate" aria-label="가로 보기">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="16" rx="1.6" transform="rotate(-45 12 12)"/><path d="M14 2a9 9 0 0 1 8 8m-3-2 3 2 1-3M10 22a9 9 0 0 1-8-8m3 2-3-2-1 3"/></svg>
@@ -2964,10 +2998,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       openQ(r0, q<0?0:q);
     };
     $("qExam").onclick = function(){ openQ(50, 0); };
-    $("qVod").onclick = function(){
-      var p = document.getElementById("vodProxy");
-      if(p) p.click(); else toast("1~51회 전 문항 영상 해설 공개 중!");
-    };
+    $("qVod").onclick = openVodPicker;
 
     /* 51회 최신 기출 */
     var sN = rs(SPECIAL), aN = answered(SPECIAL), gN = graded(SPECIAL);
@@ -3562,7 +3593,66 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     $("modal").classList.add("on");
     $("modal").querySelector(".mb").scrollTop = 0;
   }
-  function closeModal(){ $("modal").classList.remove("on"); }
+  function closeModal(){
+    $("modal").classList.remove("on");
+    if($("modal").classList.contains("vod-choice")){
+      $("modal").classList.remove("vod-choice");
+      $("mBody").replaceChildren();
+      $("qVod").focus({preventScroll:true});
+    }
+  }
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape" && $("modal").classList.contains("vod-choice") && !navOn("vod")) closeModal();
+  });
+  // 홈에서 재생해도 풀이 중인 회차와 제출 상태는 바꾸지 않는다.
+  function openVodPicker(){
+    $("toast").classList.remove("show");
+    var options = "";
+    for(var r=1; r<=ROUNDS; r++) options += '<option value="'+r+'">'+r+'회</option>';
+    openModal("영상 해설",
+      '<div id="vodPicker" role="region" aria-labelledby="mTitle"><div class="vp-tools">'+
+      '<select id="vodRound" aria-label="영상 회차">'+options+'</select>'+
+      '<input id="vodSearch" type="search" placeholder="문항 번호 또는 검색어" aria-label="이 회차에서 문항 번호 또는 검색어 찾기" autocomplete="off"></div>'+
+      '<div id="vodResults" role="status"></div><div id="vodList"></div></div>');
+    $("modal").classList.add("vod-choice");
+    var round=$("vodRound"), search=$("vodSearch"), list=$("vodList"), status=$("vodResults");
+    var ticket=0;
+    round.value=String(state.last || 1);
+    function normalize(value){return value.replace(/\s+/g,"").toLowerCase();}
+    function render(){
+      var r=+round.value, data=DB[r-1];
+      if(!data)return;
+      var term=normalize(search.value), number=term.match(/^(\d{1,2})번?$/);
+      var count=0, html="";
+      data.questions.forEach(function(q,i){
+        if(number ? q.n!==+number[1] : !normalize(q.q).includes(term))return;
+        count++;
+        html+='<button type="button" data-r="'+r+'" data-vod="'+i+'">'+
+          '<span class="vp-copy"><span class="vp-meta"><b>'+q.n+'번</b>'+esc(SUBJ[q.s])+'</span>'+esc(q.q)+'</span>'+
+          '<span class="vp-icon" role="img" aria-label="해설 재생"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">'+
+          '<path fill="currentColor" d="M5 3.7Q5 2 6.6 2.9L17 9.2Q18.3 10 17 10.8L6.6 17.1Q5 18 5 16.3Z"/></svg></span></button>';
+      });
+      status.textContent=count ? r+"회 · "+(term?"검색 결과 "+count+"건":count+"문항") : "일치하는 문항이 없어요.";
+      list.innerHTML=html;
+      list.scrollTop=0;
+    }
+    function load(){
+      var r=+round.value, request=++ticket;
+      status.textContent=r+"회 문항을 불러오는 중…";
+      list.replaceChildren();
+      fetchRound(r,function(ok){
+        if(request!==ticket || !list.isConnected)return;
+        if(ok && DB[r-1]){render();return;}
+        status.textContent="문항을 불러오지 못했어요.";
+        list.innerHTML='<button type="button" class="vp-retry">다시 시도</button>';
+        list.firstChild.onclick=load;
+      });
+    }
+    round.onchange=function(){search.value="";load();};
+    search.oninput=render;
+    load();
+    round.focus({preventScroll:true});
+  }
   document.addEventListener("click", function(e){
     if(e.target.closest("[data-mclose]")){ closeModal(); }
   });
@@ -5821,7 +5911,7 @@ var PENTS78 = [
     el.scrollTop = 0;
     if(partUI) return partUI.render(page);
     el.innerHTML = '<div style="padding:32px">파트별 공략을 불러오고 있어요…</div>';
-    import("./part-study.js?v=20261218e").then(function(mod){
+    import("./part-study.js?v=20261219a").then(function(mod){
       if(!partUI) partUI = mod.createParts(el, PART, partRecord, savePart, openPart, goBackOne, function(){goTab("home");});
       if(partPage === page && el.classList.contains("on")) partUI.render(page);
     }).catch(function(){
@@ -8598,6 +8688,37 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
+  // A short establishing shot, followed by the original question, worked
+  // calculations and pen annotations. Keep text out of the photographic crop.
+  function caseFrame(g,t,start,text,step,label,matchText){
+    if(!media || !window.VOD_ART.cell)return false;
+    var W=g.W,H=g.H, wide=g.wide;
+    var x=wide?.035:.054, y=wide?.159:.045;
+    var rows=wide?[text]:window.VOD_ART.wrap(text,22,7);
+    var available=1-.37-(rows.length*1.40*Math.min(W*.044,18)+26)/H;
+    var w=wide?.475:.892, h=wide?.782:Math.max(.234, Math.min(.458,.892*W/H*.625,available));
+    var painted=false;
+    g.clipCard(x*W,y*H,w*W,h*H,Math.min(19,W*.041),function(){
+      try{
+        painted=media.draw(g.ctx,x*W,y*H,w*W,h*H,{
+          time:t-start,playing:st.playing,rate:st.rate,text:matchText||"",step:step
+        });
+      }catch(err){media.destroy();media=null;}
+    });
+    if(!painted)return false;
+    g.usedFilm=true;
+    var art=window.VOD_ART, mid=wide?.757:.5, width=wide?.401:.85;
+    var top=wide?.154:y+h+.038;
+    var tagW=wide?.29:.37, tagH=wide?.094:.054;
+    var k={a:1,p:1,t0:start};
+    art.badge(g,t,mid-tagW/2,top,tagW,tagH,label,"#253E8D",k,wide?.036:.029);
+    art.cell(g,st.scene.sub,mid,top+(wide?.21:.126),wide?.043:.052,"#132645",k,width,wide?.165:.091);
+    var begin=top+(wide?.323:.196), lower=.952;
+    art.cardBox(g,k,mid-width/2,begin,width,lower-begin,{fill:"#FFFFFF",stroke:"#CFDCF6",r:15});
+    art.cell(g,rows,mid,(begin+lower)/2,wide?.033:.036,"#263A5C",k,width-.052,lower-begin-.042);
+    return true;
+  }
+
   function drawAt(t) {
     if (!bctx || !board || !st.ops.length) return;
     bctx.setTransform(dpr, 0, 0, bctx.canvas.height / BH, 0, 0);
@@ -8612,7 +8733,14 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       if (st.playing && st.sfx) sPop();
       st.lastPg = curPg;
     }
-    for (i = 0; i < st.ops.length; i++) {
+    board.caseFrame=caseFrame;
+    board.usedFilm=false;
+    var intro=false;
+    if(!st.scene.local && st.key.startsWith("1-") && t<Math.min(st.caps[0].t1,5.9)){
+      var q=window.vodQuestion(1,Number(st.key.slice(2))-1);
+      intro=caseFrame(board,t,0,q?q.q:st.caps[0].cap,0,"문제 살펴보기");
+    }
+    for (i = 0; !intro && i < st.ops.length; i++) {
       var op = st.ops[i];
       if (op.pg !== curPg || t < op.t0) continue;
       board._lookup = op.lookup; board._t0 = op.t0; board._t1 = op.t1; board._mk = 0; board._cues = [];
@@ -8634,6 +8762,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       }
     }
     bctx.restore();
+    if(media&&!board.usedFilm)media.pause();
     var wk = (t - pageT) / 0.42;
     if (curPg > 1 && wk >= 0 && wk < 1) pageFade(bctx, BW, BH, wk);
 
@@ -8656,7 +8785,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       if (span && span.nodeType === 1) { if (span.textContent !== cap) span.textContent = cap; }
       else { capEl.innerHTML = ""; var sp = document.createElement("span"); sp.textContent = cap; capEl.appendChild(sp); }
     }
-    if (t > 0.15) { var h = $("vodHint"); if (h && h.style.display !== "none") h.style.display = "none"; }
+    if (st.playing && t > 0.15) { var h = $("vodHint"); if (h && h.style.display !== "none") h.style.display = "none"; }
   }
 
   /* ============ 클럭 ============ */
@@ -8674,10 +8803,12 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
 
   function frame() {
-    if (!st.open) return;
+    if (!st.open || !st.playing) return;
     var t;
     if (st.mode === "audio" && audio) {
       t = audio.currentTime || 0;
+      if(t!==lastAudioTime){lastAudioTime=t; lastMoved=performance.now();}
+      else if(performance.now()-lastMoved>3500){captions();return;}
       if (st.playing && audio.ended) { drawAt(st.dur); finish(); return; }
     } else t = curTime();
     if (st.playing && t >= st.dur - 0.05) { setT(st.dur); drawAt(st.dur); finish(); return; }
@@ -8709,7 +8840,9 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     $("vodHint").firstElementChild.textContent = text;
   }
   function resetPlayer() {
+    ++playSequence; autoStart=false; clearTimeout(voiceTimer);
     st.playing=false; vc.running=false;
+    if(media)media.pause();
     showControls();
     cancelAnimationFrame(rafId);
     if(audio)audio.pause();
@@ -8717,22 +8850,10 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     $("vodPlay").innerHTML=playerGlyphs.play;
     $("vodPlay").setAttribute("aria-label","재생");
   }
-  function captions() {
-    var resume=st.playing || st.mode==="pending";
-    if (st.mode==="audio") st.t=audio.currentTime||0;
-    resetPlayer();
-    st.mode="virtual"; vc.base=st.t;
-    $("vodVoice").textContent="자막";
-    $("vodVoice").setAttribute("aria-pressed","false");
-    $("vodVoice").title="음성을 불러오지 못했어요. 자막만 보기";
-    $("vodVoice").setAttribute("aria-label",$("vodVoice").title);
-    if(resume&&!st.voice)play();
-    else showHint("음성 연결 실패 · 재생으로 다시 시도");
-  }
   function play() {
-    if (!st.open || !st.scene || st.mode==="pending") return;
+    if (!st.open || !st.scene) return;
     if (st.playing) { pause(); return; }
-    if(st.mode==="virtual"&&st.voice){loadVoice(st.scene);return;}
+    autoStart=false;clearTimeout(voiceTimer);
     if (st.t >= st.dur - .1) setT(0);
     if (st.sfx) sac();
     st.playing=true; st.lastSfx=st.t-1;
@@ -8743,12 +8864,16 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     vc.base=st.t; vc.start=performance.now(); vc.running=true;
     setTalk(true);
     if (st.mode==="audio") {
-      var player=audio;
+      var player=audio, sequence=++playSequence;
+      lastAudioTime=st.t; lastMoved=performance.now();
       player.playbackRate=st.rate;
-      if(Math.abs(player.currentTime-st.t)>.08) player.currentTime=st.t;
-      var pr=player.play();
+      var pr;
+      try{
+        if(Math.abs(player.currentTime-st.t)>.08)player.currentTime=st.t;
+        pr=player.play();
+      }catch(e){captions();return;}
       if(pr && pr.catch)pr.catch(function(e){
-        if(audio!==player || !st.open || !st.playing || st.mode!=="audio" || e.name==="AbortError")return;
+        if(sequence!==playSequence || audio!==player || !st.open || !st.playing || st.mode!=="audio")return;
         if(e.name==="NotAllowedError"){
           resetPlayer();
           showHint("▶ 재생을 눌러 남성 음성으로 듣기");
@@ -8760,6 +8885,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function pause() {
     st.t=curTime(); vc.base=st.t;
+    $("vodHint").style.display="none";
     resetPlayer();
   }
   function finish() {
@@ -8783,13 +8909,13 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function tapPlay(){
     clearTaps();
-    if(!st.open || st.mode==="pending")return;
+    if(!st.open)return;
     play();
     feedback("center",st.playing?"재생":"일시정지");
   }
   function jump(seconds){
     clearTaps();
-    if(!st.open || st.mode==="pending")return;
+    if(!st.open)return;
     var from=st.playing?curTime():st.t;
     var target=clamp(from+seconds,0,st.dur);
     if(target<from)st.heard={};
@@ -8807,7 +8933,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     function tap(e){
       var x=e.clientX,y=e.clientY,now=performance.now(), press=down;
       down=null;
-      if(!st.open || st.mode==="pending" || e.button!==0 || (press && press.moved))return;
+      if(!st.open || e.button!==0 || (press && press.moved))return;
       var rect=wrap.getBoundingClientRect();
       var f=turn===1 ? (y-rect.top)/rect.height : turn===-1 ? (rect.bottom-y)/rect.height : (x-rect.left)/rect.width;
       // 회전 후에도 화면 너비의 가운데 1/3은 즉시 재생·정지, 양끝은 두 번 터치한다.
@@ -8945,73 +9071,153 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
 
 
-  var blobUrl, audioRequest;
+  var blobUrl, audioRequest, media;
   var playerGlyphs={play:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg>',pause:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14" stroke-width="4.5"/></svg>',repeat:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4 10a8.2 8.2 0 1 1 1.7 7.4"/></svg>',voice:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="offmark" d="M16 9l6 6m0-6-6 6"/></svg>'};
+  // A lesson can keep its clock even when an audio request or a decoder fails.
+  var voiceTimer, autoStart=false, lastAudioTime=0, lastMoved=0, playSequence=0;
   function voiceIcon(){
-    var button=$("vodVoice");
-    button.classList.toggle("off",!st.voice);
+    var button=$("vodVoice"), status=$("vodStatus");
+    var loading=!!audioRequest && st.mode!=="audio";
+    var retry=st.scene.local || (!audio && !loading && st.voice);
+    button.classList.toggle("off",!st.voice || retry);
     button.innerHTML=playerGlyphs.voice;
-    button.setAttribute("aria-pressed",String(st.voice));
-    button.setAttribute("aria-label",st.voice?"남성 해설 끄기":"남성 해설 켜기");
+    button.setAttribute("aria-pressed",String(st.voice&&!retry));
+    button.title=st.scene.local?"전체 강의 다시 불러오기":retry?"남성 해설 다시 연결":st.voice?"남성 해설 끄기":"남성 해설 켜기";
+    button.setAttribute("aria-label",button.title);
+    status.setAttribute("aria-pressed",button.getAttribute("aria-pressed"));
+    status.title=button.title;
+    status.textContent=st.scene.local?"강의 재연결":!st.voice?"자막":retry?"음성 재시도":loading?"음성 연결 중":"남성 AI 음성";
   }
   function releaseAudio(){
+    clearTimeout(voiceTimer);
     if(audioRequest)audioRequest.abort();
     audioRequest=null;
     var old=audio; audio=null;
     if(old){ old.pause(); old.removeAttribute("src"); old.load(); }
     if(blobUrl){ URL.revokeObjectURL(blobUrl); blobUrl=null; }
   }
-  async function loadVoice(sc) {
-    releaseAudio();
-    st.mode="pending";
-    $("vodPlay").disabled=true;
-    showHint("남성 강의 음성 불러오는 중…");
-    var job=audioRequest=new AbortController();
-    var timeout=setTimeout(function(){job.abort();},18000);
-    try{
-      var bytes=await Promise.all(sc.files.map(async function(file){
-        var res=await fetch(file,{signal:job.signal});
-        if(!res.ok) throw Error("audio "+res.status);
-        var data=await res.arrayBuffer();
-        if(new Uint8Array(data)[0]!==255)throw Error("invalid audio");
+  function captions(){
+    var running=st.playing || autoStart;
+    st.t=clamp(curTime(),0,st.dur);
+    resetPlayer(); releaseAudio();
+    st.mode="virtual"; vc.base=st.t; voiceIcon();
+    if(running && !document.hidden)play();
+    if(st.voice)feedback("center","자막 재생 · 음성 재시도 가능");
+  }
+  // Each excerpt is a complete run of independent 24 ms MPEG frames. An old
+  // deployment, an incomplete cache or a missing clip can use the full track.
+  async function lessonBlob(sc,job,refresh){
+    var originals=new Map(), clips=new Map(), tasks=[], output=[];
+    async function bytes(url,reload,expected){
+      var abort=new AbortController(), cancel=function(){abort.abort();};
+      if(job.signal.aborted)throw Error("closed");
+      job.signal.addEventListener("abort",cancel,{once:true});
+      var timer=setTimeout(cancel,expected && expected<200000 ? 6000 : 14000);
+      try{
+        var res=await fetch(url,{signal:abort.signal,cache:reload?"reload":"default"});
+        if(res.status!==200)throw Error("audio "+res.status);
+        var data=new Uint8Array(await res.arrayBuffer());
+        if(!data.length || data.length%144 || (expected && data.length!==expected))throw Error("invalid MP3 length");
+        for(var j=0;j<data.length;j+=144){
+          if(data[j]!==255 || (data[j+1]&254)!==242 || (data[j+2]&254)!==100)throw Error("invalid MP3 frame");
+        }
         return data;
+      }finally{clearTimeout(timer);job.signal.removeEventListener("abort",cancel);}
+    }
+    function original(file){
+      if(!originals.has(file)) originals.set(file,bytes(file,refresh).catch(function(err){
+        if(refresh || job.signal.aborted)throw err;
+        return bytes(file,true);
       }));
-      if(!st.open || st.scene!==sc || audioRequest!==job)return;
-      var parts=sc.parts ? sc.parts.map(function(p){
-        return new Uint8Array(bytes[p[0]],p[1]*144,p[2]*144);
-      }) : bytes;
-      var blob=new Blob(parts,{type:"audio/mpeg"});
-      if(Math.abs(blob.size/6000-st.dur)>.05)throw Error("timeline mismatch");
-      blobUrl=URL.createObjectURL(blob);
-      var player=audio=new Audio();
-      st.mode="audio";
-      player.muted=!st.voice;
-      player.preload="auto";
-      player.preservesPitch=true;
-      player.addEventListener("ended",function(){ if(st.open && player===audio && st.mode==="audio")finish(); });
-      player.addEventListener("error",function(){ if(st.open && player===audio && st.mode==="audio")captions(); });
-      player.src=blobUrl;
-      $("vodPlay").disabled=false;
-      voiceIcon();
-      $("vodVoice").title="남성 AI 음성";
-
-      if(!document.hidden)play();
-      else showHint("▶ 재생을 누르면 설명이 시작됩니다");
-    } catch(e) {
-      if(audioRequest===job && st.open && st.scene===sc){
-        $("vodPlay").disabled=false;
-        captions();
+      return originals.get(file);
+    }
+    async function excerpt(file,start,count){
+      if(!/^\/vod-m7-\d\d\.mp3$/.test(file) && !originals.has(file)){
+        var url="/speech-v1/"+file.slice(1,-4)+"-"+start+"-"+count+".mp3";
+        try{return await bytes(url,refresh,count*144);}
+        catch(err){if(job.signal.aborted)throw err;}
       }
+      var track=await original(file);
+      if(track.length<(start+count)*144)throw Error("short recording");
+      return track.subarray(start*144,(start+count)*144);
+    }
+    sc.parts.forEach(function(p,index){
+      var key=p.join("-");
+      if(!clips.has(key)){
+        clips.set(key,null);
+        tasks.push(async function(){clips.set(key,await excerpt(sc.files[p[0]],p[1],p[2]));});
+      }
+      output[index]=key;
+    });
+    async function worker(){
+      while(tasks.length && !job.signal.aborted)await tasks.shift()();
+    }
+    await Promise.all(Array.from({length:Math.min(8,tasks.length)},worker));
+    if(job.signal.aborted)throw Error("closed");
+    var blob=new Blob(output.map(function(key){return clips.get(key);}),{type:"audio/mpeg"});
+    if(Math.abs(blob.size/6000-sc.alignment.dur)>.05)throw Error("timeline mismatch");
+    return blob;
+  }
+  async function loadVoice(sc,refresh){
+    releaseAudio();
+    var job=audioRequest=new AbortController();
+    var timeout=setTimeout(function(){job.abort();},23000);
+    voiceIcon();
+    try{
+      var blob=await lessonBlob(sc,job,refresh);
+      if(!st.open || st.scene!==sc || audioRequest!==job)return;
+      var player=audio=new Audio();
+      blobUrl=URL.createObjectURL(blob);
+      player.preload="auto"; player.preservesPitch=true; player.muted=!st.voice;
+      player.addEventListener("ended",function(){
+        if(st.open && player===audio && st.playing){drawAt(st.dur);finish();}
+      });
+      player.addEventListener("error",function(){if(st.open && player===audio)captions();});
+      player.src=blobUrl;
+      var resume=autoStart || st.playing;
+      if(st.playing)pause();
+      audioRequest=null;
+      st.mode="audio"; autoStart=false;
+      clearTimeout(voiceTimer); voiceIcon();
+      if(resume && !document.hidden)play();
+      else if(st.t>0)player.currentTime=st.t;
+    } catch(e) {
+      if(audioRequest===job && st.open && st.scene===sc)captions();
     } finally {clearTimeout(timeout);}
+  }
+  function toggleVoice(){
+    if(st.scene.local){
+      var old=st.scene;
+      feedback("center","전체 강의 연결 중");
+      loadLessons(old.r,old.i).then(function(scene){
+        if(!st.open || old!==st.scene)return;
+        st.voice=true;
+        openVod(old.r,old.i,scene);
+      }).catch(function(){if(st.open && old===st.scene)feedback("center","연결 확인 후 다시 시도해 주세요");});
+      return;
+    }
+    if(!audio && !audioRequest){
+      st.voice=true;
+      loadVoice(st.scene,true);
+      return;
+    }
+    st.voice=!st.voice;
+    if(audio)audio.muted=!st.voice;
+    else if(!st.voice){releaseAudio();if(autoStart)play();}
+    voiceIcon(); setTalk(st.playing);
   }
   function openVod(r,i,scene) {
     if(st.open)closeVod();
     var key=r+"-"+(i+1);
     var sc=scene || SCENES[key]();
-    if(!sc.files)sc.files=[sc.audio];
+    if(!sc.files && sc.audio)sc.files=[sc.audio];
     st.heard={}; snd.last={};
     st.open=true; st.key=key; st.scene=sc;
-    st.t=0; st.playing=false; st.mode="pending"; st.lastPg=1; st.lastSfx=-9;
+    st.t=0; st.playing=false; st.mode="virtual"; st.lastPg=1; st.lastSfx=-9;
+    $("vodPlay").disabled=false;
+    $("vodPlay").setAttribute("aria-label","재생");
+    $("vodHint").style.display="none";
+    showControls();
     vc.base=0; vc.running=false;
     $("vodTitle").textContent=r+"회 "+(i+1)+"번";
     $("vodSub").textContent=sc.sub;
@@ -9022,12 +9228,28 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     $("vod").setAttribute("aria-hidden","false");
     document.body.style.overflow="hidden";
     allowRotation();
-    rebuild(); board=null; resize(); loadVoice(sc);
+    rebuild(); board=null; resize();
+    autoStart=!document.hidden;
+    if(st.voice && !sc.local){
+      showHint("강의를 준비하고 있어요");
+      loadVoice(sc,false);
+      voiceTimer=setTimeout(function(){
+        if(st.scene===sc && autoStart && !document.hidden)play();
+      },1400);
+    } else {voiceIcon();if(autoStart)play();}
+    import("/case-media.js?v=20261219a").then(function(){
+      if(st.open && st.scene===sc){
+        var q=window.vodQuestion(r,i);
+        media=window.CaseMedia.create(sc.local?"":window.VOD_STUDY.topicName(r,i),q&&q.q||sc.sub);
+        if(!st.playing)drawAt(st.t);
+      }
+    }).catch(function(){ /* 판서와 음성만으로도 강의를 끝까지 재생 */ });
     requestAnimationFrame(function(){if(st.open && st.scene===sc)resize();});
   }
   function closeVod() {
     ++requestId;
     st.open=false; resetPlayer(); releaseAudio();
+    if(media){media.destroy();media=null;}
     clearTaps(); releaseRotation(); clearTimeout(feedbackTimer);
     $("vodFeedback").classList.remove("on");
     $("vod").classList.remove("on");
@@ -9035,34 +9257,82 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     document.body.style.overflow="";
   }
   var modules={},requestId=0;
-  function loadScript(src) {
-    if(!modules[src]) modules[src]=new Promise(function(resolve,reject){
-      var tag=document.createElement("script");
-      tag.src=src; tag.onload=resolve;
-      tag.onerror=function(){tag.remove();reject(Error(src));};
-      document.head.appendChild(tag);
-    }).catch(function(err){delete modules[src];throw err;});
-    return modules[src];
+  function ready(name,i){
+    switch(name){
+      case "art":return !!window.VOD_ART.cell;
+      case "study":return !!window.VOD_STUDY;
+      case "scenes":return !!window.VOD_CASES;
+      case "bank":return !!window.VOD_BANK;
+      case "1":return !!SCENES["1-"+(i+1)];
+    }
+  }
+  var version="?v=20261219a";
+  function lessonURL(name){return "/vod-"+name+".js"+version;}
+  function loadScript(name,i){
+    if(ready(name,i))return Promise.resolve();
+    if(!modules[name]){
+      function attempt(retry){
+        return new Promise(function(resolve,reject){
+          var tag=document.createElement("script");
+          var timer=setTimeout(fail,11000);
+          function fail(){
+            clearTimeout(timer);tag.remove();reject(Error(name));
+          }
+          tag.src=lessonURL(name)+(retry?"&retry=1":"");
+          tag.onload=function(){clearTimeout(timer);if(ready(name,i))resolve();else fail();};
+          tag.onerror=fail;
+          document.head.appendChild(tag);
+        });
+      }
+      modules[name]=attempt(false).catch(function(){return attempt(true);})
+        .catch(function(e){delete modules[name];throw e;});
+    }
+    return modules[name];
   }
   async function loadLessons(r,i) {
-    // The modules depend on the art API. Fetch in parallel, execute after the API exists.
-    var urls=["/vod-study.js?v=20261218d","/vod-scenes.js",r===1?"/vod-1.js":"/vod-bank.js?v=20261218d"];
-    urls.forEach(function(url){
-      if(modules[url]||(url==="/vod-1.js"&&SCENES["1-"+(i+1)]))return;
+    var names=["study","scenes",r===1?"1":"bank"];
+    names.forEach(function(name){
+      if(modules[name]||ready(name,i))return;
       var link=document.createElement("link");
-      link.rel="preload";link.as="script";link.href=url;
+      link.rel="preload";link.as="script";link.href=lessonURL(name);
       link.onload=link.onerror=function(){link.remove();};
       document.head.appendChild(link);
     });
-    await loadScript("/vod-art.js");
-    var tasks=[loadScript("/vod-study.js?v=20261218d"),loadScript("/vod-scenes.js")];
-    if(r!==1)tasks.push(loadScript("/vod-bank.js?v=20261218d"));
-    else if(!SCENES["1-"+(i+1)])tasks.push(loadScript("/vod-1.js"));
-    await Promise.all(tasks);
+    await loadScript("art",i);
+    await Promise.all(names.map(function(name){return loadScript(name,i);}));
     if(r===1)return window.VOD_STUDY.first(SCENES["1-"+(i+1)](),i);
     return window.VOD_BANK(r,i,window.vodQuestion(r,i));
   }
   window.addEventListener("popstate", function(){ ++requestId; });
+  // The question bundle can still teach the exact selected item when a JS
+  // module is unavailable offline. Never substitute a different recording.
+  function localLesson(r,i,q){
+    var texts=[],chunks=[],segs=[],dur=0;
+    var stages=[["문제",q.q],["정답","①②③④"[q.a]+" "+q.o[q.a]],["판단 근거",q.e],["실전 예시",q.x],["함정 포인트",q.c]];
+    stages.forEach(function(row,index){
+      if(!row[1])return;
+      var lines=[],line="";
+      for(var word of row[1].split(/ +/)){
+        if(line && line.length+word.length>20){lines.push(line);line="";}
+        line+=(line?" ":"")+word;
+      }
+      if(line)lines.push(line);
+      while(lines.length){
+        let group=lines.splice(0,5),text=group.join(" "),n=texts.length;
+        let start=dur;
+        dur+=Math.max(5,text.length*.206);
+        texts.push(text);chunks.push({s:start,e:dur});
+        segs.push({s:n,np:true,cap:row[0]+" · 저장된 문제로 학습 중",d:[function(g,t){
+          if((index===0 || index===3) && caseFrame(g,t,start,text,index,row[0],text))return;
+          var k=g.kAt(t,start);
+          g.text(row[0],.5,.185,.047,"#204AAF",k,{align:"center",w:900});
+          g.card(g.W*.06,g.H*.26,g.W*.88,g.H*.59,{fill:"#FFFFFF",r:18,alpha:k.a});
+          g.text(group,.5,.55,.039,"#172B54",k,{align:"center",middle:true,maxW:.77,maxH:.48});
+        }]});
+      }
+    });
+    return {key:r+"-"+(i+1),r:r,i:i,local:true,sub:"자막 해설",texts:texts,segs:segs,alignment:{dur:dur,chunks:chunks}};
+  }
   async function requestVod(r,i,button) {
     var ticket=++requestId;
     if(!Number.isInteger(i)||i<0||i>=50||!Number.isInteger(r)||r<1||r>51)return;
@@ -9074,12 +9344,19 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       return ticket===requestId && button.isConnected && (button.id==="vodProxy" || button.getClientRects().length>0);
     }
     try {
-      var sc=await loadLessons(r,i);
+      var sc;
+      try{sc=await loadLessons(r,i);}
+      catch(e){
+        var q=window.vodQuestion(r,i);
+        if(!q || e.message==="Question data changed")throw e;
+        sc=localLesson(r,i,q);
+      }
       if(current())openVod(r,i,sc);
     } catch(e) {
       if(!current())return;
+      if(st.open)closeVod();
       var toast=$("toast");
-      toast.textContent="영상을 불러오지 못했어요. 인터넷 연결 후 다시 눌러 주세요.";
+      toast.textContent=e.message==="Question data changed"?"문제와 강의 버전이 달라요. 새로고침해 주세요.":"강의 자료를 불러오지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.";
       toast.classList.add("show");
       clearTimeout(window.__vodToastT);
       window.__vodToastT=setTimeout(function(){toast.classList.remove("show");},3500);
@@ -9099,11 +9376,11 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     requestVod(r, i, b);
   }, true);
 
-  window.addEventListener("load", function () {
+  // Register as soon as the player markup exists, even if web fonts are still pending.
+  (function bindPlayer(){
     var playBtn = $("vodPlay"); if (!playBtn) return;
     playBtn.addEventListener("click", function () { play(); });
     $("vodReplay").addEventListener("click", function () {
-      if(st.mode==="pending")return;
       if(st.playing)pause();
       setT(0); st.lastPg = 1;
       $("vodHint").style.display = "";
@@ -9117,21 +9394,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       this.textContent = st.rate.toFixed(1) + "x";
       if (audio) audio.playbackRate = st.rate;
     });
-    $("vodVoice").addEventListener("click", function () {
-      if(st.mode==="virtual"){
-        pause();
-        if(!st.voice){st.voice=true;loadVoice(st.scene);return;}
-        st.voice=false;
-        this.title="남성 음성 다시 불러오기";
-        this.setAttribute("aria-label",this.title);
-        play();return;
-      }
-      st.voice = !st.voice;
-      setTalk(st.playing);
-      if (audio) audio.muted = !st.voice;
-      voiceIcon();
-      this.classList.toggle("off", !st.voice);
-    });
+    $("vodVoice").addEventListener("click",toggleVoice);
+    $("vodStatus").addEventListener("click",toggleVoice);
     var sfxBtn = $("vodSfx");
     if (sfxBtn) sfxBtn.addEventListener("click", function () {
       st.sfx = !st.sfx; snd.on = st.sfx;
@@ -9143,7 +9407,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     installTaps();
     var seekBar=$("vodProg");
     function scrub(e){
-      if(!st.open||st.mode==="pending")return;
+      if(!st.open)return;
       var r=seekBar.getBoundingClientRect();
       var f=turn===1?(e.clientY-r.top)/r.height:turn===-1?(r.bottom-e.clientY)/r.height:(e.clientX-r.left)/r.width;
       setT(clamp(f,0,1)*st.dur);drawAt(st.t);showControls();
@@ -9175,8 +9439,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
       if (e.key === "Escape") closeVod();
       else if (e.key === "Tab") showControls();
     });
-    document.addEventListener("visibilitychange", function () { if(document.hidden){cancelTurn();clearTaps();if(st.open && st.playing)pause();}else if(st.open)resize(); });
-  });
+    document.addEventListener("visibilitychange", function () { if(document.hidden){cancelTurn();clearTaps();if(st.open && (st.playing||autoStart))pause();}else if(st.open)resize(); });
+  })();
 
   /* ---- 검수용(화면에는 없음) ---- */
   window.__vodSeek = async function (key,t) {

@@ -414,7 +414,7 @@ export function slides(q,choice){
 }
 
 // All tracks are mono MPEG-2 Layer III, 24 kHz / 48 kbps, no bit reservoir.
-// Assemble and decode once. One audio clock drives animation, seeking and resuming.
+// Every excerpt can be decoded independently and scheduled against one audio clock.
 let ac;
 const recorded=new Map();
 export function prime(){
@@ -427,6 +427,13 @@ export function prime(){
     if(ac.state!=='running')ac.resume().catch(()=>{});
   }catch{}
 }
+function validFrames(bytes){
+  if(!bytes.length||bytes.length%144)return false;
+  for(let i=0;i<bytes.length;i+=144){
+    if(bytes[i]!==255||(bytes[i+1]&254)!==242)return false;
+  }
+  return true;
+}
 function loadTrack(number){
   if(!recorded.has(number)){
     const path=number>100?'part-male-'+(number-100):'vod-s8-'+String(number).padStart(2,'0');
@@ -437,7 +444,7 @@ function loadTrack(number){
     const task=fetch(url,{signal:controller.signal}).then(async res=>{
       if(!res.ok)throw Error('audio');
       const data=await res.arrayBuffer();
-      if(new Uint8Array(data)[0]!==255||data.byteLength%144)throw Error('invalid audio');
+      if(!validFrames(new Uint8Array(data)))throw Error('invalid audio');
       return data;
     }).catch(e=>{if(recorded.get(number)===task)recorded.delete(number);throw e;}).finally(()=>clearTimeout(timeout));
     recorded.set(number,task);
@@ -459,7 +466,7 @@ function loadExcerpt(span){
         const res=await fetch('./speech-e/'+id+'.mp3',{signal:cancel.signal});
         if(res.ok&&/^audio\//i.test(res.headers.get('content-type')||'')){
           const bytes=new Uint8Array(await res.arrayBuffer());
-          if(bytes.length===count*144 && bytes[0]===255){
+          if(bytes.length===count*144&&validFrames(bytes)){
             hasClips=true;
             return bytes;
           }
@@ -478,14 +485,18 @@ export function warmLesson(q,choice){
     loadExcerpt(slides(q,choice)[0].spans[0]).catch(()=>{});
   }catch{}
 }
-async function assemble(spans){
-  const bytes=await Promise.all(spans.map(loadExcerpt));
-  const stream=new Uint8Array(bytes.reduce((sum,b)=>sum+b.length,0));
-  let offset=0;
-  for(const b of bytes){stream.set(b,offset);offset+=b.length;}
-  const decoded=await ac.decodeAudioData(stream.buffer);
-  if(Math.abs(decoded.duration-offset/6000)>.075)throw Error('incomplete audio');
-  return decoded;
+async function decodeClip(span){
+  const bytes=await loadExcerpt(span);
+  // decodeAudioData detaches the input. Keep the shared excerpt/track intact.
+  try{
+    const decoded=await ac.decodeAudioData(bytes.slice().buffer);
+    if(Math.abs(decoded.duration-span[2]*.024)>.075)throw Error('incomplete audio');
+    return decoded;
+  }catch(error){
+    excerpts.delete(span.join('-'));
+    recorded.delete(span[0]);
+    throw error;
+  }
 }
 // For faster listening, overlap similar speech waveforms instead of raising
 // the speaker's pitch. Work on the first sentence separately for quick start.
@@ -517,86 +528,114 @@ function tempo(input,rate){
   }
   return out;
 }
-function narration(root,list,onFailure){
+function narration(root,list){
   const btn=root.querySelector('.pl-voice'),indicator=root.querySelector('.pl-sound');
-  const pref='parts.voice.v1',spans=list.flatMap(f=>f.spans);
-  const intro=spans[0][2]*.024;
-  let enabled=true,token=0,anchor=0,base=0,failed=false,rate=1,running=false,limit=Infinity;
-  const sources=[],requests=[];
+  const pref='parts.voice.v1';
+  let frames=0,enabled=true,token=0,anchor=0,base=0,rate=1;
+  let clockMode='waiting',retry=false,lastSample=0,lastChange=0;
+  const clips=list.flatMap(f=>f.spans).map(span=>{
+    const start=frames*.024;
+    frames+=span[2];
+    return {span,start,end:frames*.024};
+  });
+  const sources=[];
   try{
     enabled=localStorage.getItem(pref)!=='off';
     const saved=Number(localStorage.getItem('parts.rate.v1'));
     if([1.15,1.3,1.5].includes(saved))rate=saved;
   }catch{}
-  function label(text){
+  function label(text,failed=false){
+    if(indicator.textContent===text&&retry===failed)return;
+    retry=failed;
     indicator.textContent=text;
-    btn.setAttribute('aria-pressed',String(enabled));
-    btn.setAttribute('aria-label',failed?'음성 다시 불러오기':enabled?'해설 음성 끄기':'해설 음성 켜기');
+    btn.setAttribute('aria-pressed',String(enabled&&!retry));
+    btn.setAttribute('aria-label',retry?'자막 재생 중, 음성 다시 불러오기':enabled?'해설 음성 끄기':'해설 음성 켜기');
   }
   function stop(){
-    ++token;running=false;
+    ++token;clockMode='waiting';
     for(const source of sources.splice(0)){
       try{source.stop();}catch{}
       source.disconnect();
     }
   }
-  function get(i){
-    return requests[i]??=assemble(i?spans.slice(1):spans.slice(0,1))
-      .catch(err=>{requests[i]=null;throw err;});
+  const wall=()=>performance.now()/1000;
+  function captions(at){
+    stop();base=at;anchor=wall();clockMode='wall';
+    label(enabled?'음성 재시도':'음소거',enabled);
   }
-  function start(buffer,when,offset){
-    const source=ac.createBufferSource();
-    source.buffer=buffer;
-    source.connect(ac.destination);
-    sources.push(source);
-    source.start(when,offset/rate);
+  // A browser may leave resume() pending without rejecting it. Give sound a
+  // brief head start, then let the board advance even if a clip is still loading.
+  async function headStart(task,deadline){
+    let timer;
+    try{
+      await Promise.race([task,new Promise(resolve=>{timer=setTimeout(resolve,Math.max(0,(deadline-wall())*1000));})]);
+    }finally{clearTimeout(timer);}
+  }
+  function get(clip){
+    return clip.request??=decodeClip(clip.span).catch(()=>{
+      clip.request=null;
+      return null;
+    });
   }
   async function play(at){
-    stop();base=at;limit=Infinity;
-    const id=token;
-    if(!enabled){anchor=performance.now()/1000;label('음소거');return;}
-    failed=false;
+    stop();base=at;
+    if(!enabled){captions(at);return;}
+    const id=token,deadline=wall()+1.6;
+    label('준비 중');
     prime();
     try{
       if(!ac)throw Error('audio unavailable');
-      if(ac.state!=='running')await ac.resume();
+      if(ac.state!=='running')await headStart(ac.resume(),deadline);
       if(id!==token)return;
-      label('준비 중');
-      if(at<intro){
-        const first=await get(0);
-        if(id!==token)return;
-        const head=tempo(first,rate);
-        anchor=ac.currentTime;
-        limit=intro;
-        start(head,anchor,at);
-        running=true;label('남성 해설');
-      }
-      const rest=await get(1);
+      if(ac.state!=='running')throw Error('audio suspended');
+      const remaining=clips.filter(c=>c.end>at);
+      if(!remaining.length){captions(at);return;}
+      const jobs=remaining.map(get);
+      await headStart(jobs[0],deadline);
       if(id!==token)return;
-      const tail=tempo(rest,rate);
-      const due=anchor+(intro-at)/rate;
-      if(at>=intro||ac.currentTime>due){
-        anchor=ac.currentTime;base=Math.max(at,intro);
-      }
-      start(tail,at>=intro?anchor:Math.max(ac.currentTime,due),Math.max(0,at-intro));
-      limit=Infinity;running=true;
-      label('남성 해설');
+      anchor=lastSample=ac.currentTime;lastChange=wall();clockMode='audio';
+      // Each excerpt has its own fixed time slot. A late or missing excerpt
+      // cannot cancel already playing audio or move later speech off the board.
+      remaining.forEach((clip,i)=>{
+        jobs[i].then(buffer=>{
+          if(!buffer||id!==token)return;
+          const elapsed=base+(ac.currentTime-anchor)*rate;
+          if(elapsed>=clip.end)return;
+          if(clip.rate!==rate){
+            clip.audio=tempo(buffer,rate);
+            clip.rate=rate;
+          }
+          const source=ac.createBufferSource();
+          source.buffer=clip.audio;
+          source.connect(ac.destination);
+          sources.push(source);
+          const due=anchor+(clip.start-base)/rate,now=ac.currentTime;
+          const offset=Math.max(0,now-due);
+          if(offset>=source.buffer.duration)return;
+          source.start(Math.max(now,due),offset);
+          clip.scheduled=id;
+        }).catch(()=>{ /* Keep captions for this clip. */ });
+      });
     }catch{
-      if(id!==token)return;
-      stop();failed=true;
-      label('재시도');
-      onFailure();
+      if(id===token)captions(at);
     }
   }
   function now(){
-    if(!enabled)return base+(performance.now()/1000-anchor)*rate;
-    if(!running)return base;
-    const at=base+Math.max(0,ac.currentTime-anchor)*rate;
-    if(at>=limit && indicator.textContent!=='준비 중')label('준비 중');
-    return Math.min(at,limit);
+    if(clockMode==='wall')return base+(wall()-anchor)*rate;
+    if(clockMode!=='audio')return base;
+    const sample=ac.currentTime,at=base+Math.max(0,sample-anchor)*rate;
+    if(sample!==lastSample){lastSample=sample;lastChange=wall();}
+    if(ac.state!=='running'||wall()-lastChange>1.2){
+      captions(at);
+      return at;
+    }
+    const clip=clips.find(c=>c.end>at);
+    if(clip?.scheduled===token)label('남성 해설');
+    else if(clip)label('음성 재시도',true);
+    return at;
   }
   function toggle(){
-    if(failed)return true;
+    if(retry)return true;
     enabled=!enabled;
     try{localStorage.setItem(pref,enabled?'on':'off');}catch{}
     stop();
@@ -608,7 +647,7 @@ function narration(root,list,onFailure){
     try{localStorage.setItem('parts.rate.v1',String(rate));}catch{}
   }
   label(enabled?'남성 해설':'음소거');
-  return {play,stop,toggle,now,setRate,get rate(){return rate;}};
+  return {play,stop,toggle,now,setRate,get rate(){return rate;},get ready(){return clockMode!=='waiting';}};
 }
 
 
@@ -623,6 +662,10 @@ const lessonStyle=`
 #scrParts .pe-tabs .pe-now,#scrParts .pe-controls .pe-solid{background:linear-gradient(120deg,var(--pl),var(--pl2));box-shadow:0 4px 12px #3634a233;color:white}
 #scrParts .pe-stage{padding:0;border:0;border-radius:24px;gap:0;background:white;overflow:hidden;justify-content:flex-start;min-height:clamp(350px,54dvh,496px);box-shadow:0 9px 22px #423f9f20}
 #scrParts .pl-art{position:relative;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,#94f9ff54,transparent 60%),linear-gradient(135deg,var(--pl),var(--pl2));overflow:hidden;flex:none}
+#scrParts .pl-art>canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#scrParts .pl-art.pl-photo::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 46%,#07152b99 78%,#061125dc)}
+#scrParts .pl-art.pl-photo>span{z-index:1;text-shadow:0 1px 4px #09152c}
+#scrParts .pl-art.pl-photo .pl-pic *{animation-play-state:paused}
 #scrParts .pl-art>span{display:block;position:relative;color:white;font-size:clamp(15px,4.2vw,21px);font-weight:900;line-height:1.25;padding:0 9px 13px;text-shadow:0 1px 4px #14175da1}
 #scrParts .pl-pic{overflow:visible;display:block;min-width:0;width:100%;height:clamp(94px,15.6dvh,151px)}
 #scrParts .pl-board{flex:1;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:12px;padding:17px 15px;min-width:0;line-height:1.5}
@@ -777,13 +820,47 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const stage=root.querySelector('.pe-stage'), caption=root.querySelector('.pe-caption');
   const tabs=[...root.querySelectorAll('[data-phase]')];
   const bar=root.querySelector('input'),time=root.querySelector('.pe-controls small');
-  const voice=narration(root,list,()=>{
-    setPlaying(false);
-    caption.textContent='음성을 재생할 수 없어요. 연결을 확인한 뒤 재시도를 눌러 주세요.';
-  });
+  const voice=narration(root,list);
   const [toggle,speed,restart,audio]=root.querySelectorAll('.pe-controls button');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false;
+  let media,canvas,ctx,disposed=false;
+  // Optional photographic examples never block the original graphics or audio.
+  import('/case-media.js?v=20261219a').then(()=>{
+    if(disposed)return;
+    media=window.CaseMedia.create(q.t||q.k||'',q.q);
+    draw();
+  }).catch(()=>{});
+  function releaseMedia(){
+    const activeMedia=media;
+    media=null;
+    try{activeMedia?.destroy();}catch{}
+  }
+  function pauseMedia(){
+    try{media?.pause();}catch{releaseMedia();}
+  }
+  function paintCase(f,k){
+    if(!media||!canvas)return;
+    try{
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
+      const scale=Math.min(devicePixelRatio||1,2);
+      if(canvas.width!==Math.round(w*scale))canvas.width=Math.round(w*scale);
+      if(canvas.height!==Math.round(h*scale))canvas.height=Math.round(h*scale);
+      const running=playing&&!dragging&&voice.ready&&!reduce;
+      const painted=media.draw(ctx,0,0,canvas.width,canvas.height,{
+        time:t-f.start,playing:running,rate:voice.rate,text:k===0&&q.m?q.q:f.caption,step:k
+      });
+      if(!painted)ctx.clearRect(0,0,canvas.width,canvas.height);
+      canvas.parentElement.classList.toggle('pl-photo',!!painted);
+    }catch{
+      canvas.remove();canvas=null;
+      stage.querySelector('.pl-art').classList.remove('pl-photo');
+      releaseMedia();
+    }
+  }
+  const resize=()=>{if(!disposed&&!playing)draw();};
+  window.addEventListener('resize',resize);
   function draw(){
     let k=0;
     while(k+1<list.length && list[k+1].start<=t) k++;
@@ -793,6 +870,14 @@ export function movie(root,q,choice,playIcon,pauseIcon){
       root.dataset.page=f.phase;
       active=k;
       stage.innerHTML=f.render();
+      canvas=null;
+      // Hazard contrasts rely on the specific pictogram (e.g. a cracked wall).
+      if((f.phase===0&&f.fallback!=='burst')||['case','ask','solution'].includes(f.fallback)){
+        canvas=document.createElement('canvas');
+        canvas.setAttribute('aria-hidden','true');
+        ctx=canvas.getContext('2d');
+        stage.querySelector('.pl-art').append(canvas);
+      }else pauseMedia();
       stage.scrollTop=0;
       items=[...stage.querySelectorAll('[data-in]')];
       bars=[...stage.querySelectorAll('[data-scale]')];
@@ -802,9 +887,11 @@ export function movie(root,q,choice,playIcon,pauseIcon){
         b.setAttribute('aria-pressed',String(i===f.phase));
       });
     }
+    paintCase(f,k);
     const showAll=reduce||!playing;
     for(const node of items){
-      const p=showAll?1:1-(1-clamp((fraction-Number(node.dataset.in))*7))**3;
+      // Keep the opening question readable while the audio context wakes up.
+      const p=showAll||(k===0&&node.classList.contains('pl-question'))?1:1-(1-clamp((fraction-Number(node.dataset.in))*7))**3;
       if(node._visible===p)continue;
       node._visible=p;
       node.style.opacity=String(p);
@@ -834,8 +921,8 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     if(next && t>=duration)t=0;
     toggle.innerHTML=next?pauseIcon:playIcon;
     toggle.setAttribute('aria-label',next?'일시정지':'재생');
-    if(next&&!dragging)voice.play(t);else voice.stop();
-    if(playing||!next)draw();
+    if(next&&!dragging)voice.play(t);else {voice.stop();pauseMedia();}
+    draw();
     if(playing)raf=requestAnimationFrame(frame);
   }
   function seek(value){
@@ -887,5 +974,10 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const onHide=()=>{if(document.hidden)setPlaying(false);};
   document.addEventListener('visibilitychange',onHide);
   setPlaying(true);
-  return ()=>{playing=false;voice.stop();cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',onHide);};
+  return ()=>{
+    disposed=true;playing=false;voice.stop();cancelAnimationFrame(raf);
+    document.removeEventListener('visibilitychange',onHide);
+    window.removeEventListener('resize',resize);
+    releaseMedia();
+  };
 }

@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.ilhajob.sonhae",
+        "sha256_cert_fingerprints": ["A2:BB:5F:7A:3A:4F:D9:9E:89:B3:DF:97:84:AA:79:3D:ED:0E:0B:32:96:89:2C:B8:95:05:2B:A8:80:A1:05:56"]
+      }
+    }]

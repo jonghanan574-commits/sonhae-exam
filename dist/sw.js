@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261218e";
+const VERSION = "sonhae-cbt-v20261219a";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -11,9 +11,11 @@ const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유�
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
 // 영상 버튼을 누른 뒤에만 내려받아 같은 버전의 오프라인 캐시에 보관한다.
-const LAZY_ASSETS = ["/vod-1.js","/vod-art.js","/vod-bank.js","/vod-study.js","/vod-scenes.js"];
+const LAZY_ASSETS = ["/case-media.js","/vod-1.js","/vod-art.js","/vod-bank.js","/vod-study.js","/vod-scenes.js"];
 const VOD_AUDIO = /^\/vod-(?:m7-(?:\d{2}|unit-\d{2}|cues)|s8-\d{2,3})\.mp3$/;
 const CLIP_AUDIO = /^\/speech-e\/\d+-\d+-\d+\.mp3$/;
+const EXAM_CLIP = /^\/speech-v1\/vod-(?:m7-unit|s8)-\d+-\d+-\d+\.mp3$/;
+const CASE_ASSET = /^\/cases\/[a-z]+\.(?:mp4|webp)$/;
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -148,20 +150,37 @@ self.addEventListener("fetch", (event) => {
   // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
   if (path.startsWith("/api/")) return;
 
-  const audio = VOD_AUDIO.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
+  const audio = VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
   const partData = /^\/part-(?:[0-3]|proof)\.json$/.test(path);
-  if (partData || path === "/part-study.js" || path === "/part-map.js" || path === "/part-battle.js" || path === "/part-lesson.js" || path === "/part-voice.js" || audio || LAZY_ASSETS.includes(path)) {
-    if (req.headers && req.headers.has("range")) return;
+  if (partData || /^\/part-(study|map|battle|lesson|voice)\.js$/.test(path) ||
+      audio || CASE_ASSET.test(path) || LAZY_ASSETS.includes(path)) {
+    if (req.headers.has("range")) return;
+    const type = partData ? /application\/json/i : audio ? /^audio\//i :
+      path.endsWith(".mp4") ? /^video\/mp4/i : path.endsWith(".webp") ? /^image\/webp/i : /javascript|ecmascript/i;
+    const valid = res => res && res.status === 200 && type.test(res.headers.get("content-type") || "");
     let written;
     const response=(async () => {
-      const cache = await caches.open(VOD_AUDIO.test(path) ? SPEECH : CORE);
-      const cached = await cache.match(req);
-      if (cached) return cached;
-      const res = await fetch(req, {cache: "reload"});
-      const mime=res.headers.get("content-type") || "";
-      if (res.status===200 && (partData ? /application\/json/i : audio ? /^audio\//i : /javascript|ecmascript/i).test(mime)) {
-        written=cache.put(req, res.clone()).catch(() => null);
+      // A disabled CacheStorage or full quota must never disable the online player.
+      const cache=await caches.open(VOD_AUDIO.test(path) || EXAM_CLIP.test(path) ? SPEECH : CORE).catch(()=>null);
+      const fresh=req.cache==="reload" || url.searchParams.has("retry");
+      if(cache && !fresh){
+        const hit=await cache.match(req).catch(()=>null);
+        if(valid(hit))return hit;
+      }
+      let res;
+      try{res=await fetch(req,{cache:"reload"});}
+      catch(err){
+        // Reload requests can be made by a browser with its HTTP cache
+        // disabled. Retain the offline copy if new bytes are unavailable.
+        if(cache && fresh){
+          const saved=await cache.match(req).catch(()=>null);
+          if(valid(saved))return saved;
+        }
+        throw err;
+      }
+      if(cache && valid(res)){
+        written=cache.put(req,res.clone()).catch(()=>null);
       }
       return res;
     })();

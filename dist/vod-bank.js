@@ -121,6 +121,8 @@
           const k=g.kAt(t,start), show=g.kAt(t,start+.22);
           const W=g.W,H=g.H, unit=Math.min(W,H*.76);
           const stage=["문제 읽기","사례로 이해","정답 근거","함정 확인","한 줄 정리"];
+          if(g.caseFrame && (j===0 || j===1) &&
+              g.caseFrame(g,t,start,j===0?head:caseText,j,j===0?"문제 살펴보기":"사례로 이해",j===1?caseText:""))return;
           title(g,t,k,stage[j],topic,j);
           if(j===0){
             cardBox(g,k,.061,.225,.878,.47,{stroke:"#CFDFF5"});
