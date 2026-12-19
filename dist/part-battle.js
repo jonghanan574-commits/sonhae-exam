@@ -6,10 +6,11 @@
 // 17–19 dave.des (127197), deleted_user_6479820 (393811), CVLTIV8R (810485),
 // 40 Breviceps (447910) via freesound.org. 20–24, 41–42 Kenney Impact, Sci-Fi
 // and Interface Sounds via github.com/Barty-Bart/motion-graphics/tree/main/skills/sound-effects/sfx
+import {createVoices} from './part-audio.js?v=20261219c';
 const prefs='partBattle.sfx.v1';
 let sound=true, context, output, sprite, loading;
 try{sound=localStorage.getItem(prefs)!=='off';}catch{}
-const voices=new Set();
+const voices=createVoices();
 const random=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(random(0,a.length))];
 function warm(){
@@ -43,17 +44,10 @@ function unlock(){
 }
 let decoding=false;
 function play(source,start,vol,duration,fade=.036){
-  const volume=context.createGain();
-  volume.gain.setValueAtTime(vol,start);
-  volume.gain.setValueAtTime(vol,start+duration-fade);
-  volume.gain.linearRampToValueAtTime(0,start+duration);
-  source.connect(volume).connect(output);
-  voices.add(source);
-  source.onended=()=>{voices.delete(source);source.disconnect();volume.disconnect();};
+  voices.connect(source,output,start,duration,vol,.0015,fade);
 }
 function cancelAudio(){
-  for(const source of voices){try{source.stop();}catch{}}
-  voices.clear();
+  voices.stop();
 }
 function sample(id,when,vol,rate=1,len=.535){
   if(!sprite)return;

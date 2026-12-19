@@ -1,9 +1,9 @@
 let lesson,loading;
 function loadLesson(){
-  return loading??=import('./part-lesson.js?v=20261219a').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261219c').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
-import { createBattle } from './part-battle.js';
-import { createMap } from './part-map.js';
+import { createBattle } from './part-battle.js?v=20261219c';
+import { createMap } from './part-map.js?v=20261219c';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
 const symbols = '①②③④';
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));

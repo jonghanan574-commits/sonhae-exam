@@ -3,10 +3,13 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261219b";
+const VERSION = "sonhae-cbt-v20261219c";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
+// A newly opened lesson can finish downloading through the previous worker
+// while this one is installing. Only reuse exact lesson asset URLs from it.
+const PREVIOUS_LESSONS = "sonhae-cbt-v20261219b-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
@@ -15,6 +18,10 @@ const LAZY_ASSETS = ["/case-media.js","/vod-1.js","/vod-art.js","/vod-bank.js","
 const VOD_AUDIO = /^\/vod-(?:m7-(?:\d{2}|unit-\d{2}|cues)|s8-\d{2,3})\.mp3$/;
 const CLIP_AUDIO = /^\/speech-e\/\d+-\d+-\d+\.mp3$/;
 const EXAM_CLIP = /^\/speech-v1\/vod-(?:m7-unit|s8)-\d+-\d+-\d+\.mp3$/;
+// Keep the previous narration cache for offline fallback. New mastered
+// excerpts use a distinct URL and cannot collide with 48 kbps originals.
+const CLEAN_EXAM = /^\/speech-v2\/vod-(?:m7-\d{2}|(?:m7-unit|s8)-\d+-\d+-\d+)\.mp3$/;
+const CLEAN_PART = /^\/speech-p2\/\d+-\d+-\d+\.mp3$/;
 const CASE_ASSET = /^\/cases\/[a-z]+\.(?:mp4|webp)$/;
 const CORE_ASSETS = [
   "/",
@@ -50,7 +57,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((k) => k !== CORE && k !== SPEECH && k !== DATA && k !== FONTS)
+          .filter((k) => k !== CORE && k !== PREVIOUS_LESSONS && k !== SPEECH && k !== DATA && k !== FONTS)
           .map((k) => caches.delete(k))
       )
     ).then(() => self.clients.claim())
@@ -150,10 +157,10 @@ self.addEventListener("fetch", (event) => {
   // 소셜 로그인 API(/api/auth/*)는 서비스 워커가 가로채거나 캐시하지 않는다.
   if (path.startsWith("/api/")) return;
 
-  const audio = VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
+  const audio = CLEAN_EXAM.test(path) || CLEAN_PART.test(path) || VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
   const partData = /^\/part-(?:[0-3]|proof)\.json$/.test(path);
-  if (partData || /^\/part-(study|map|battle|lesson|voice)\.js$/.test(path) ||
+  if (partData || /^\/part-(study|map|battle|lesson|voice|audio)\.js$/.test(path) ||
       audio || CASE_ASSET.test(path) || LAZY_ASSETS.includes(path)) {
     if (req.headers.has("range")) return;
     const type = partData ? /application\/json/i : audio ? /^audio\//i :
@@ -162,10 +169,20 @@ self.addEventListener("fetch", (event) => {
     let written;
     const response=(async () => {
       // A disabled CacheStorage or full quota must never disable the online player.
-      const cache=await caches.open(VOD_AUDIO.test(path) || EXAM_CLIP.test(path) ? SPEECH : CORE).catch(()=>null);
+      const cache=await caches.open(VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLEAN_EXAM.test(path) || CLEAN_PART.test(path) ? SPEECH : CORE).catch(()=>null);
+      async function lookup(){
+        const hit=await cache.match(req).catch(()=>null);
+        if(valid(hit))return hit;
+        // B and C share the question sets. Never reuse old navigation pages
+        // or unversioned scripts.
+        if(partData || audio || CASE_ASSET.test(path) || (path.endsWith(".js") && url.searchParams.has("v"))){
+          return caches.match(req,{cacheName:PREVIOUS_LESSONS}).catch(()=>null);
+        }
+        return null;
+      }
       const fresh=req.cache==="reload" || url.searchParams.has("retry");
       if(cache && !fresh){
-        const hit=await cache.match(req).catch(()=>null);
+        const hit=await lookup();
         if(valid(hit))return hit;
       }
       let res;
@@ -174,7 +191,7 @@ self.addEventListener("fetch", (event) => {
         // Reload requests can be made by a browser with its HTTP cache
         // disabled. Retain the offline copy if new bytes are unavailable.
         if(cache && fresh){
-          const saved=await cache.match(req).catch(()=>null);
+          const saved=await lookup();
           if(valid(saved))return saved;
         }
         throw err;

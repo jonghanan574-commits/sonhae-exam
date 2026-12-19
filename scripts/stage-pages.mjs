@@ -14,3 +14,7 @@ copyFileSync(join(root,'oauth','_worker.js'),join(dest,'_worker.js'));
 for(const script of ['build-speech.mjs','build-vod.cjs']){
   execFileSync(process.execPath,[join(root,'scripts',script),dest],{stdio:'inherit'});
 }
+// Keep the older audio routes for installed clients and cached originals.
+execFileSync('python3',[join(root,'scripts','master-speech.py'),dest],{
+  stdio:'inherit',env:{...process.env,OPENBLAS_NUM_THREADS:'1'}
+});

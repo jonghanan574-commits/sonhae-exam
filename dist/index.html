@@ -2684,7 +2684,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       <span class="vodTime" id="vodTime">0:00</span>
       <button type="button" class="vcb" id="vodSpeed" aria-label="배속">1.0x</button>
       <button type="button" class="vcb" id="vodVoice" aria-label="음성"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3Z" fill="currentColor"/><path class="wave" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="offmark" d="M16 9l6 6m0-6-6 6"/></svg></button>
-      <button type="button" class="vcb" id="vodSfx" aria-label="효과음" aria-pressed="true"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0l2 7H3Zm5 10q2 3 4 0"/><path class="offmark" d="M3 3l18 18"/></svg></button>
+      <button type="button" class="vcb off" id="vodSfx" aria-label="효과음" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 1 1 14 0l2 7H3Zm5 10q2 3 4 0"/><path class="offmark" d="M3 3l18 18"/></svg></button>
     </div>
   </div>
 </div>
@@ -5911,7 +5911,7 @@ var PENTS78 = [
     el.scrollTop = 0;
     if(partUI) return partUI.render(page);
     el.innerHTML = '<div style="padding:32px">파트별 공략을 불러오고 있어요…</div>';
-    import("./part-study.js?v=20261219a").then(function(mod){
+    import("./part-study.js?v=20261219c").then(function(mod){
       if(!partUI) partUI = mod.createParts(el, PART, partRecord, savePart, openPart, goBackOne, function(){goTab("home");});
       if(partPage === page && el.classList.contains("on")) partUI.render(page);
     }).catch(function(){
@@ -8447,36 +8447,56 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
 
   /* ============ 판서 신스와 상황별 효과음 ============ */
-  var snd = { ctx: null, master: null, on: true, last: {} };
-  function sac() {
-    if (snd.ctx) {
-      if (snd.ctx.state==="suspended") snd.ctx.resume().catch(function(){});
+  // Narration has its own player. No synth or noise source runs unless
+  // the listener explicitly enables sound effects on this device.
+  var cuePref="sonhae.vod.effects.v2";
+  var snd = { ctx:null, master:null, on:false, last:{}, quietUntil:0 };
+  try{snd.on=localStorage.getItem(cuePref)==="on";}catch(e){}
+  function sac(){
+    if(!snd.on)return null;
+    try{
+      if(!snd.ctx || snd.ctx.state==="closed"){
+        var AC=window.AudioContext||window.webkitAudioContext;
+        if(!AC)return null;
+        snd.ctx=new AC();snd.master=null;
+      }
+      if(!snd.master){
+        snd.master=snd.ctx.createGain();
+        snd.master.gain.value=.22;
+        snd.master.connect(snd.ctx.destination);
+      }
+      if(snd.ctx.state==="suspended")snd.ctx.resume().catch(function(){});
       return snd.ctx;
-    }
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    try { snd.ctx = new AC(); } catch (e) { return null; }
-    snd.master = snd.ctx.createGain();
-    snd.master.gain.value = 0.9;
-    snd.master.connect(snd.ctx.destination);
-    return snd.ctx;
+    }catch(e){return null;}
+  }
+  function silenceCues(){
+    // Disconnect the previous group so that scheduled notes cannot leak
+    // into the next question, even after a quick pause and resume.
+    var old=snd.master;
+    snd.master=null;
+    if(!old)return;
+    var now=snd.ctx.currentTime;
+    old.gain.setValueAtTime(old.gain.value,now);
+    old.gain.linearRampToValueAtTime(0,now+.009);
+    setTimeout(function(){old.disconnect();},32);
   }
   function gate(name, gap) {
     var now = (window.performance && performance.now ? performance.now() : Date.now()) / 1000;
-    if (snd.last[name] && now - snd.last[name] < gap) return false;
+    if (now<snd.quietUntil || (snd.last[name] && now - snd.last[name] < gap)) return false;
     snd.last[name] = now;
     return true;
   }
   function osc(c, now, o) {
     var os = c.createOscillator(), g = c.createGain();
+    now+=o.delay||0;
     os.type = o.type || "sine";
     os.frequency.setValueAtTime(o.f0, now);
     if (o.f1 && o.f1 !== o.f0) {
       if (o.lin) os.frequency.linearRampToValueAtTime(o.f1, now + o.dur);
       else os.frequency.exponentialRampToValueAtTime(Math.max(20, o.f1), now + o.dur);
     }
-    g.gain.setValueAtTime(0.0001, now + (o.delay || 0));
-    var t0 = now + (o.delay || 0), atk = o.atk == null ? 0.012 : o.atk;
+    g.gain.setValueAtTime(0.0001, now);
+    var t0 = now, atk = o.atk == null ? 0.012 : Math.max(.005,o.atk);
     g.gain.linearRampToValueAtTime(o.gain, t0 + atk);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + o.dur);
     var node = os;
@@ -8491,7 +8511,6 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function sSwipe() {
     if (!snd.on || !gate("swipe", 0.34)) return;
     var c = sac(); if (!c) return;
-    if (c.state === "suspended") { try { c.resume(); } catch (e) { } }
     var now = c.currentTime;
     osc(c, now, { type: "triangle", f0: 1180, f1: 430, dur: 0.18, gain: 0.075, atk: 0.018, lp: 3400 });
     osc(c, now, { type: "sine", f0: 2360, f1: 880, dur: 0.16, gain: 0.022, atk: 0.016 });
@@ -8499,7 +8518,6 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function sHit() {
     if (!snd.on || !gate("hit", 0.5)) return;
     var c = sac(); if (!c) return;
-    if (c.state === "suspended") { try { c.resume(); } catch (e) { } }
     var now = c.currentTime;
     osc(c, now, { type: "sine", f0: 150, f1: 44, dur: 0.20, gain: 0.14, atk: 0.004, lp: 900 });
     osc(c, now, { type: "sine", f0: 74, f1: 38, dur: 0.26, gain: 0.06, atk: 0.006 });
@@ -8507,7 +8525,6 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function sChime() {
     if (!snd.on || !gate("chime", 0.9)) return;
     var c = sac(); if (!c) return;
-    if (c.state === "suspended") { try { c.resume(); } catch (e) { } }
     var now = c.currentTime, notes = [1046.5, 1318.5, 1568.0];
     for (var i = 0; i < notes.length; i++) {
       osc(c, now, { type: "sine", f0: notes[i], dur: 0.42 + i * 0.06, gain: 0.038, atk: 0.008, delay: i * 0.075 });
@@ -8517,7 +8534,6 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function sPop() {
     if (!snd.on || !gate("pop", 0.30)) return;
     var c = sac(); if (!c) return;
-    if (c.state === "suspended") { try { c.resume(); } catch (e) { } }
     var now = c.currentTime;
     osc(c, now, { type: "sine", f0: 400, f1: 720, dur: 0.07, gain: 0.055, atk: 0.006 });
   }
@@ -8526,50 +8542,33 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   function effect(name) {
     var c = sac();
     if (!c || !snd.on || !gate(name, .34)) return;
-    if (c.state === "suspended") c.resume().catch(function(){});
     var now = c.currentTime;
     function tone(f, to, d, amp, delay, wave) {
       osc(c,now,{type:wave || "sine", f0:f, f1:to, dur:d, gain:amp, atk:.003, delay:delay||0});
     }
-    function burst(hz, q, d, amp, offset) {
-      var len = Math.ceil(c.sampleRate*d), buffer=c.createBuffer(1,len,c.sampleRate);
-      var samples=buffer.getChannelData(0), seed=931;
-      for(var i=0;i<len;i++){
-        seed=(seed*16807)%2147483647;
-        var p=i/len;
-        samples[i]=(seed/1073741824-1)*Math.min(1,p*55)*Math.pow(1-p,3);
-      }
-      var source=c.createBufferSource(), filter=c.createBiquadFilter(), gain=c.createGain();
-      source.buffer=buffer;
-      filter.type="bandpass"; filter.frequency.value=hz; filter.Q.value=q;
-      gain.gain.value=amp;
-      source.connect(filter); filter.connect(gain); gain.connect(snd.master);
-      source.start(now+(offset||0));
-    }
     if (name==="crash") {
       tone(188,47,.47,.29); tone(85,36,.65,.17,.035);
-      burst(830,.52,.31,.67); burst(295,.63,.56,.73,.042);
+      tone(355,108,.26,.105,.018); tone(145,72,.31,.15,.06);
       tone(465,157,.19,.085,.027,"triangle"); tone(243,96,.24,.08,.079);
-      burst(2180,.96,.18,.26,.12);
+      tone(1520,1030,.10,.022,.12);
       [2410,1430,2920,1910].forEach(function(f,i){
         tone(f,f*.78,.13,.023-i*.003,.095+.055*i);
       });
     } else if (name==="brake") {
-      burst(1180,1.4,.35,.13);
+      tone(815,520,.27,.036);
       tone(1040,660,.38,.021,.035,"triangle");
     } else if (name==="slam") {
-      burst(385,.65,.24,.44); tone(164,54,.28,.19); tone(527,300,.11,.04,.08);
+      tone(164,54,.28,.19); tone(527,300,.11,.04,.08);
     } else if (name==="fire") {
-      burst(445,.62,.91,.28); burst(990,.6,.66,.16,.16);
-      [0,.135,.29,.52].forEach(function(d){burst(1805,1,.055,.19,d);});
+      tone(318,161,.24,.065); tone(223,148,.24,.04,.135);
     } else if (name==="coin") {
       tone(1260,1210,.2,.043); tone(1890,1840,.32,.036,.064);
     } else if (name==="paper") {
-      burst(1580,.72,.16,.11); burst(900,.87,.23,.13,.066);
+      tone(635,402,.105,.042); tone(395,275,.11,.031,.075);
     } else if (name==="clock") {
       tone(782,539,.071,.048); tone(650,420,.069,.04,.25);
     } else if (name==="drive") {
-      burst(285,1,.68,.16); tone(94,220,.65,.054,.02,"triangle");
+      tone(94,220,.52,.071,.02,"triangle");
     } else if (name==="alert") {
       tone(460,340,.16,.047); tone(370,285,.2,.04,.105);
     }
@@ -8585,7 +8584,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   /* ============ 상태 ============ */
   var st = {
     open: false, key: null, scene: null, ops: [], caps: [], pages: [], dur: 140, playing: false,
-    rate: 1, voice: true, sfx: true, mode: "audio", lastPg: 1, lastSfx: -9, t: 0
+    rate: 1, voice: true, sfx: snd.on, mode: "audio", lastPg: 1, lastSfx: -9, t: 0
   };
   var audio = null, board = null, bctx = null, BW = 0, BH = 0, dpr = 1;
   var bg = null, rafId = 0;
@@ -8800,6 +8799,8 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     return vnow();
   }
   function setT(t) {
+    silenceCues();
+    snd.quietUntil=performance.now()/1000+.24;
     if (t < st.t || t===0) st.heard = {};
     st.t = clamp(t, 0, st.dur);
     if (st.mode === "audio" && audio) { try { audio.currentTime = st.t; } catch (e) { } }
@@ -8846,6 +8847,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
   }
   function resetPlayer() {
     ++playSequence; autoStart=false; clearTimeout(voiceTimer);
+    silenceCues();
     st.playing=false; vc.running=false;
     if(media)media.pause();
     showControls();
@@ -9109,59 +9111,73 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if(running && !document.hidden)play();
     if(st.voice)feedback("center","자막 재생 · 음성 재시도 가능");
   }
-  // Each excerpt is a complete run of independent 24 ms MPEG frames. An old
-  // deployment, an incomplete cache or a missing clip can use the full track.
+  // The two streams have the same 24 ms frame clock. Never concatenate
+  // different bitrates: some mobile decoders would miscalculate the seek bar.
   async function lessonBlob(sc,job,refresh){
-    var originals=new Map(), clips=new Map(), tasks=[], output=[];
-    async function bytes(url,reload,expected){
-      var abort=new AbortController(), cancel=function(){abort.abort();};
-      if(job.signal.aborted)throw Error("closed");
-      job.signal.addEventListener("abort",cancel,{once:true});
-      var timer=setTimeout(cancel,expected && expected<200000 ? 6000 : 14000);
-      try{
-        var res=await fetch(url,{signal:abort.signal,cache:reload?"reload":"default"});
-        if(res.status!==200)throw Error("audio "+res.status);
-        var data=new Uint8Array(await res.arrayBuffer());
-        if(!data.length || data.length%144 || (expected && data.length!==expected))throw Error("invalid MP3 length");
-        for(var j=0;j<data.length;j+=144){
-          if(data[j]!==255 || (data[j+1]&254)!==242 || (data[j+2]&254)!==100)throw Error("invalid MP3 frame");
+    async function assemble(mastered){
+      var stride=mastered?288:144, header=mastered?0xa4:0x64;
+      var originals=new Map(), clips=new Map(), tasks=[], output=[];
+      var batch=new AbortController(), stop=function(){batch.abort();};
+      job.signal.addEventListener("abort",stop,{once:true});
+      async function bytes(url,expected,reload){
+        var abort=new AbortController(), cancel=function(){abort.abort();};
+        if(batch.signal.aborted||job.signal.aborted)throw Error("closed");
+        batch.signal.addEventListener("abort",cancel,{once:true});
+        var timer=setTimeout(cancel,expected&&expected<=400000?6500:14000);
+        try{
+          var res=await fetch(url,{signal:abort.signal,cache:reload?"reload":"default"});
+          if(res.status!==200)throw Error("audio "+res.status);
+          var data=new Uint8Array(await res.arrayBuffer());
+          if(!data.length || data.length%stride || (expected && data.length!==expected))throw Error("invalid MP3 length");
+          for(var j=0;j<data.length;j+=stride){
+            if(data[j]!==255 || (data[j+1]&254)!==242 || (data[j+2]&254)!==header || (mastered && data[j+4]!==0))throw Error("invalid MP3 frame");
+          }
+          return data;
+        }finally{clearTimeout(timer);batch.signal.removeEventListener("abort",cancel);}
+      }
+      function original(file){
+        if(!originals.has(file)) originals.set(file,bytes(file,0,refresh).catch(function(err){
+          if(refresh || job.signal.aborted || batch.signal.aborted)throw err;
+          return bytes(file,0,true);
+        }));
+        return originals.get(file);
+      }
+      async function excerpt(file,start,count){
+        var full=/^\/vod-m7-\d\d\.mp3$/.test(file);
+        var name=full?file.slice(1):file.slice(1,-4)+"-"+start+"-"+count+".mp3";
+        if(mastered)return bytes("/speech-v2/"+name,count*stride,refresh);
+        if(!full && !originals.has(file)){
+          try{return await bytes("/speech-v1/"+name,count*stride,refresh);}
+          catch(err){if(job.signal.aborted || batch.signal.aborted)throw err;}
         }
-        return data;
-      }finally{clearTimeout(timer);job.signal.removeEventListener("abort",cancel);}
-    }
-    function original(file){
-      if(!originals.has(file)) originals.set(file,bytes(file,refresh).catch(function(err){
-        if(refresh || job.signal.aborted)throw err;
-        return bytes(file,true);
-      }));
-      return originals.get(file);
-    }
-    async function excerpt(file,start,count){
-      if(!/^\/vod-m7-\d\d\.mp3$/.test(file) && !originals.has(file)){
-        var url="/speech-v1/"+file.slice(1,-4)+"-"+start+"-"+count+".mp3";
-        try{return await bytes(url,refresh,count*144);}
-        catch(err){if(job.signal.aborted)throw err;}
+        var track=await original(file);
+        if(track.length<(start+count)*stride)throw Error("short recording");
+        return track.subarray(start*stride,(start+count)*stride);
       }
-      var track=await original(file);
-      if(track.length<(start+count)*144)throw Error("short recording");
-      return track.subarray(start*144,(start+count)*144);
-    }
-    sc.parts.forEach(function(p,index){
-      var key=p.join("-");
-      if(!clips.has(key)){
-        clips.set(key,null);
-        tasks.push(async function(){clips.set(key,await excerpt(sc.files[p[0]],p[1],p[2]));});
+      sc.parts.forEach(function(p,index){
+        var key=p.join("-");
+        if(!clips.has(key)){
+          clips.set(key,null);
+          tasks.push(async function(){clips.set(key,await excerpt(sc.files[p[0]],p[1],p[2]));});
+        }
+        output[index]=key;
+      });
+      async function worker(){
+        while(tasks.length && !job.signal.aborted && !batch.signal.aborted)await tasks.shift()();
       }
-      output[index]=key;
-    });
-    async function worker(){
-      while(tasks.length && !job.signal.aborted)await tasks.shift()();
+      try{
+        await Promise.all(Array.from({length:Math.min(8,tasks.length)},worker));
+        if(job.signal.aborted)throw Error("closed");
+        var blob=new Blob(output.map(function(key){return clips.get(key);}),{type:"audio/mpeg"});
+        if(Math.abs(blob.size/stride*.024-sc.alignment.dur)>.05)throw Error("timeline mismatch");
+        return blob;
+      }finally{job.signal.removeEventListener("abort",stop);stop();}
     }
-    await Promise.all(Array.from({length:Math.min(8,tasks.length)},worker));
-    if(job.signal.aborted)throw Error("closed");
-    var blob=new Blob(output.map(function(key){return clips.get(key);}),{type:"audio/mpeg"});
-    if(Math.abs(blob.size/6000-sc.alignment.dur)>.05)throw Error("timeline mismatch");
-    return blob;
+    try{return await assemble(true);}
+    catch(error){
+      if(job.signal.aborted)throw error;
+      return assemble(false);
+    }
   }
   async function loadVoice(sc,refresh){
     releaseAudio();
@@ -9405,13 +9421,21 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     $("vodVoice").addEventListener("click",toggleVoice);
     $("vodStatus").addEventListener("click",toggleVoice);
     var sfxBtn = $("vodSfx");
-    if (sfxBtn) sfxBtn.addEventListener("click", function () {
-      st.sfx = !st.sfx; snd.on = st.sfx;
-      if (snd.master) snd.master.gain.setTargetAtTime(st.sfx ? .9 : 0, snd.ctx.currentTime, .009);
-      if (st.sfx) sac();
-      this.classList.toggle("off", !st.sfx);
-      this.setAttribute("aria-pressed",String(st.sfx));
-    });
+    if(sfxBtn){
+      function syncSfx(){
+        sfxBtn.classList.toggle("off",!st.sfx);
+        sfxBtn.setAttribute("aria-pressed",String(st.sfx));
+        sfxBtn.title=st.sfx?"효과음 끄기":"효과음 켜기";
+      }
+      syncSfx();
+      sfxBtn.addEventListener("click",function(){
+        snd.on=st.sfx=!st.sfx;
+        if(st.sfx)sac();else silenceCues();
+        try{localStorage.setItem(cuePref,st.sfx?"on":"off");}catch(e){}
+        syncSfx();
+        feedback("center",st.sfx?"효과음 켜짐":"효과음 꺼짐");
+      });
+    }
     installTaps();
     var seekBar=$("vodProg");
     function scrub(e){

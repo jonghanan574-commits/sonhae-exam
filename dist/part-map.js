@@ -1,4 +1,4 @@
-import { islandBeast } from './part-battle.js';
+import { islandBeast } from './part-battle.js?v=20261219c';
 // 파트별 공략 지도. 세트 인덱스와 기존 답안은 읽기만 한다.
 const routes = ['바람개비 섬','산호빛 해안','소나무 만','유리빛 항구','등대 언덕',
   '귤나무 섬','구름다리 만','노을진 항구','별빛 해안','황금 등대'];

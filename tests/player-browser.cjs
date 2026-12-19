@@ -50,6 +50,7 @@ async function main(){
       if(mode==='scripts')await page.route('**/vod-study.js*',r=>bad?r.abort():r.continue());
       if(mode==='audio')await page.route('**/*.mp3',r=>bad?r.abort():r.continue());
       if(mode==='delay')await page.route('**/*.mp3',async r=>{await slow;return r.continue().catch(()=>{});});
+      if(mode==='missing'||mode==='legacy')await page.route('**/speech-v2/**',r=>r.fulfill({status:200,body:'<html>not an MP3</html>'}));
       if(mode==='missing')await page.route('**/speech-v1/**',r=>r.fulfill({status:200,body:'<html>not an MP3</html>'}));
       if(mode==='images')await page.route('**/cases/**',r=>r.abort());
       const tap=sel=>page.locator(sel).first().tap();
@@ -58,7 +59,7 @@ async function main(){
         await tap('#vodList [data-r="'+r+'"][data-vod="'+(i-1)+'"]');
         await page.waitForSelector('#vod.on');
       };
-      const start=async()=>page.waitForFunction(()=>tracks.at(-1)?.currentTime>.32 && !tracks.at(-1).paused);
+      const start=async()=>page.waitForFunction(()=>tracks.at(-1)?.currentTime>.32 && tracks.at(-1).duration>=60 && !tracks.at(-1).paused);
       const close=async()=>{
         await tap('#vodClose');
         await page.waitForSelector('#vod.on',{state:'detached'});
@@ -107,6 +108,12 @@ async function main(){
           if(mode!=='delay')await tap('#vodStatus');
         }
         await start();
+        const bitrate=await page.evaluate(async()=>{
+          const el=tracks.at(-1);
+          const data=await (await fetch(el.src)).arrayBuffer();
+          return Math.round(data.byteLength*8/el.duration/1000);
+        });
+        assert.equal(bitrate,['legacy','missing'].includes(mode)?48:96);
         if(mode==='cache'){
           await close();
           await ctx.setOffline(true);
@@ -116,6 +123,11 @@ async function main(){
         if(mode!=='images')await page.waitForFunction(()=>hits>1);
         if(mode==='fonts')assert.equal(await page.evaluate(()=>document.readyState),'interactive');
         if(mode==='normal'){
+          assert.equal(await page.getAttribute('#vodSfx','aria-pressed'),'false');
+          await tap('#vodSfx');
+          assert.equal(await page.evaluate(()=>localStorage.getItem('sonhae.vod.effects.v2')),'on');
+          await tap('#vodSfx');
+          assert.equal(await page.getAttribute('#vodSfx','aria-pressed'),'false');
           await tap('#vodBoardWrap');
           const at=await page.evaluate(()=>tracks.at(-1).currentTime);
           await page.waitForTimeout(240);
@@ -144,7 +156,7 @@ async function main(){
         console.log('PASS',mode,width,height);
       }finally{release();await ctx.close();}
     }
-    for(const modes of [['fonts','audio','scripts'],['missing','images','delay'],['normal','cache'],['rapid','back']]){
+    for(const modes of [['fonts','audio','scripts'],['missing','images','delay'],['normal','cache','legacy'],['rapid','back']]){
       const results=await Promise.allSettled(modes.map((mode,i)=>check(mode,[360,786,320][i],[780,900,590][i])));
       for(const result of results)if(result.status==='rejected')throw result.reason;
     }

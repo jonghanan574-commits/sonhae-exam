@@ -1,4 +1,5 @@
 import {guide,examples,cases,practice,topic,check,proof} from './part-voice.js?v=20261218d';
+import {createVoices} from './part-audio.js?v=20261219c';
 // 파트별 공략 해석 영상. 같은 장면 목록에서 도표, 한국어 해설, 탐색 시간을 만든다.
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const clamp=v=>Math.min(1,Math.max(0,v));
@@ -413,8 +414,8 @@ export function slides(q,choice){
   return frames;
 }
 
-// All tracks are mono MPEG-2 Layer III, 24 kHz / 48 kbps, no bit reservoir.
-// Every excerpt can be decoded independently and scheduled against one audio clock.
+// Both encodings use a 24 ms MPEG-2 Layer III frame. Byte offsets in
+// part-voice refer to the original 48 kbps tracks, never the 96 kbps masters.
 let ac;
 const recorded=new Map();
 export function prime(){
@@ -427,10 +428,11 @@ export function prime(){
     if(ac.state!=='running')ac.resume().catch(()=>{});
   }catch{}
 }
-function validFrames(bytes){
-  if(!bytes.length||bytes.length%144)return false;
-  for(let i=0;i<bytes.length;i+=144){
-    if(bytes[i]!==255||(bytes[i+1]&254)!==242)return false;
+function validFrames(bytes,stride=144){
+  if(!bytes.length||bytes.length%stride||bytes[4]!==0)return false;
+  const header=stride===288?0xa4:0x64;
+  for(let i=0;i<bytes.length;i+=stride){
+    if(bytes[i]!==255||bytes[i+1]!==0xf3||(bytes[i+2]&0xfe)!==header)return false;
   }
   return true;
 }
@@ -451,31 +453,29 @@ function loadTrack(number){
   }
   return recorded.get(number);
 }
-// The deployment build slices the original MP3 tracks on frame boundaries.
-// Keep full-track loading for older installs, offline copies and plain dist/ hosting.
+// A missing master affects this fragment only. Reuse previously cached originals
+// or extract the exact frames from the full track on a plain dist/ installation.
 const excerpts=new Map();
-let hasClips;
-function loadExcerpt(span){
+const encodings=[['speech-p2',288],['speech-e',144]];
+function loadExcerpt(span,first=0){
   const [n,start,count]=span, id=span.join('-');
-  if(excerpts.has(id))return excerpts.get(id);
+  if(!first&&excerpts.has(id))return excerpts.get(id);
   if(excerpts.size>=40)excerpts.delete(excerpts.keys().next().value);
   const job=(async()=>{
-    if(hasClips!==false){
+    for(let index=first;index<encodings.length;index++){
+      const [folder,stride]=encodings[index];
       const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),6500);
       try{
-        const res=await fetch('./speech-e/'+id+'.mp3',{signal:cancel.signal});
-        if(res.ok&&/^audio\//i.test(res.headers.get('content-type')||'')){
+        const res=await fetch('./'+folder+'/'+id+'.mp3',{signal:cancel.signal});
+        if(res.status===200&&/^audio\//i.test(res.headers.get('content-type')||'')){
           const bytes=new Uint8Array(await res.arrayBuffer());
-          if(bytes.length===count*144&&validFrames(bytes)){
-            hasClips=true;
-            return bytes;
-          }
-        }else if(res.status===404||res.ok)hasClips=false;
+          if(bytes.length===count*stride&&validFrames(bytes,stride))return {bytes,index};
+        }
       }catch{/* Full tracks are also available in the offline cache. */}
       finally{clearTimeout(timer);}
     }
-    return new Uint8Array(await loadTrack(n),start*144,count*144);
-  })().catch(err=>{excerpts.delete(id);throw err;});
+    return {bytes:new Uint8Array(await loadTrack(n),start*144,count*144),index:encodings.length};
+  })().catch(err=>{if(excerpts.get(id)===job)excerpts.delete(id);throw err;});
   excerpts.set(id,job);
   return job;
 }
@@ -485,15 +485,18 @@ export function warmLesson(q,choice){
     loadExcerpt(slides(q,choice)[0].spans[0]).catch(()=>{});
   }catch{}
 }
-async function decodeClip(span){
-  const bytes=await loadExcerpt(span);
+async function decodeClip(span,first=0){
+  const job=loadExcerpt(span,first);
+  const {bytes,index}=await job;
   // decodeAudioData detaches the input. Keep the shared excerpt/track intact.
   try{
     const decoded=await ac.decodeAudioData(bytes.slice().buffer);
     if(Math.abs(decoded.duration-span[2]*.024)>.075)throw Error('incomplete audio');
     return decoded;
   }catch(error){
-    excerpts.delete(span.join('-'));
+    const key=span.join('-');
+    if(excerpts.get(key)===job)excerpts.delete(key);
+    if(index<encodings.length)return decodeClip(span,index+1);
     recorded.delete(span[0]);
     throw error;
   }
@@ -504,6 +507,8 @@ function tempo(input,rate){
   if(rate===1)return input;
   const x=input.getChannelData(0),sr=input.sampleRate;
   const hop=Math.round(sr*.022), window=Math.round(sr*.012), radius=Math.round(sr*.008);
+  // A raised-cosine blend avoids slope changes at both edges of each join.
+  const blend=Float32Array.from({length:window},(_,i)=>.5-.5*Math.cos(Math.PI*i/(window-1)));
   const out=ac.createBuffer(1,Math.round(x.length/rate),sr),y=out.getChannelData(0);
   y.set(x.subarray(0,Math.min(y.length,hop+window)));
   for(let dst=hop;dst<y.length;dst+=hop){
@@ -523,7 +528,7 @@ function tempo(input,rate){
     }
     search(center-radius,end,step);
     if(step>1)search(best-step+1,Math.min(end,best+step-1),1);
-    for(let j=0;j<over;j++)y[dst+j]+=(x[best+j]-y[dst+j])*(j/over);
+    for(let j=0;j<over;j++)y[dst+j]+=(x[best+j]-y[dst+j])*blend[j];
     y.set(x.subarray(best+over,best+len),dst+over);
   }
   return out;
@@ -538,7 +543,7 @@ function narration(root,list){
     frames+=span[2];
     return {span,start,end:frames*.024};
   });
-  const sources=[];
+  const voices=createVoices();
   try{
     enabled=localStorage.getItem(pref)!=='off';
     const saved=Number(localStorage.getItem('parts.rate.v1'));
@@ -553,10 +558,7 @@ function narration(root,list){
   }
   function stop(){
     ++token;clockMode='waiting';
-    for(const source of sources.splice(0)){
-      try{source.stop();}catch{}
-      source.disconnect();
-    }
+    voices.stop();
   }
   const wall=()=>performance.now()/1000;
   function captions(at){
@@ -577,6 +579,13 @@ function narration(root,list){
       return null;
     });
   }
+  function prepare(clip,buffer){
+    if(clip.rate!==rate){
+      clip.audio=tempo(buffer,rate);
+      clip.rate=rate;
+    }
+    return clip.audio;
+  }
   async function play(at){
     stop();base=at;
     if(!enabled){captions(at);return;}
@@ -591,9 +600,13 @@ function narration(root,list){
       const remaining=clips.filter(c=>c.end>at);
       if(!remaining.length){captions(at);return;}
       const jobs=remaining.map(get);
-      await headStart(jobs[0],deadline);
+      await headStart(jobs[0].then(buffer=>{
+        if(buffer&&id===token)prepare(remaining[0],buffer);
+      }),deadline);
       if(id!==token)return;
-      anchor=lastSample=ac.currentTime;lastChange=wall();clockMode='audio';
+      // Leave two render quanta for scheduling and the previous sound to fade.
+      // The first clip's time stretch must not consume any of its own onset.
+      lastSample=ac.currentTime;anchor=lastSample+.016;lastChange=wall();clockMode='audio';
       // Each excerpt has its own fixed time slot. A late or missing excerpt
       // cannot cancel already playing audio or move later speech off the board.
       remaining.forEach((clip,i)=>{
@@ -601,18 +614,16 @@ function narration(root,list){
           if(!buffer||id!==token)return;
           const elapsed=base+(ac.currentTime-anchor)*rate;
           if(elapsed>=clip.end)return;
-          if(clip.rate!==rate){
-            clip.audio=tempo(buffer,rate);
-            clip.rate=rate;
-          }
+          const data=prepare(clip,buffer);
+          const due=anchor+(clip.start-base)/rate;
+          const when=Math.max(anchor,ac.currentTime,due);
+          const offset=Math.max(0,when-due);
+          const length=Math.min(data.duration-offset,anchor+(clip.end-base)/rate-when);
+          if(length<=0)return;
           const source=ac.createBufferSource();
-          source.buffer=clip.audio;
-          source.connect(ac.destination);
-          sources.push(source);
-          const due=anchor+(clip.start-base)/rate,now=ac.currentTime;
-          const offset=Math.max(0,now-due);
-          if(offset>=source.buffer.duration)return;
-          source.start(Math.max(now,due),offset);
+          source.buffer=data;
+          voices.connect(source,ac.destination,when,length);
+          source.start(when,offset,length);
           clip.scheduled=id;
         }).catch(()=>{ /* Keep captions for this clip. */ });
       });
@@ -916,6 +927,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   }
   function setPlaying(next){
     cancelAnimationFrame(raf);
+    if(!next&&playing&&!dragging&&t<duration)t=Math.min(duration,voice.now());
     playing=next;
     root.toggleAttribute('data-paused',!next);
     if(next && t>=duration)t=0;
@@ -947,6 +959,7 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   toggle.onclick=()=>setPlaying(!playing);
   restart.onclick=()=>{seek(0);if(!playing)setPlaying(true);};
   audio.onclick=()=>{
+    if(playing&&!dragging)t=Math.min(duration,voice.now());
     const retry=voice.toggle();
     if(retry||playing)setPlaying(true);
   };
