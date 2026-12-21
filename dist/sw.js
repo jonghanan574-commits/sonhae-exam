@@ -3,13 +3,13 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261221b";
+const VERSION = "sonhae-cbt-v20261221c";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
 // A newly opened lesson can finish downloading through the previous worker
 // while this one is installing. Only reuse exact lesson asset URLs from it.
-const PREVIOUS_LESSONS = "sonhae-cbt-v20261221a-core";
+const PREVIOUS_LESSONS = "sonhae-cbt-v20261221b-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
@@ -52,10 +52,8 @@ self.addEventListener("install", (event) => {
   );
 });
 
-// These indexes kept their original import URLs. Retire only the old
-// narration mappings and the four excerpts unique to ref 937. Other
-// questions still need the shared recordings and choice prompts.
-const VOICE_INDEXES = ["/part-2.json", "/vod-study.js", "/vod-bank.js", "/part-voice.js", "/part-proof.json"];
+// The previous release already contains the corrected indexes. Retire only
+// obsolete ref 937 clips in case the device skipped that release.
 async function retireOldNarration(keys) {
   const oldExam = ["vod-s8-31-1748-166", "vod-s8-31-1914-221", "vod-m7-unit-14-595-87"];
   const retired = [
@@ -64,8 +62,7 @@ async function retireOldNarration(keys) {
   ];
   await Promise.all(keys.filter(k => k === SPEECH || k === PREVIOUS_LESSONS).map(async k => {
     const cache = await caches.open(k);
-    const paths = k === SPEECH ? retired : [...VOICE_INDEXES, ...retired];
-    await Promise.all(paths.map(path => cache.delete(path, {ignoreSearch:true})));
+    await Promise.all(retired.map(path => cache.delete(path, {ignoreSearch:true})));
   }));
 }
 
@@ -191,8 +188,6 @@ self.addEventListener("fetch", (event) => {
       async function lookup(){
         const hit=await cache.match(req).catch(()=>null);
         if(valid(hit))return hit;
-        // Do not resurrect stale narration metadata from the previous worker.
-        if(VOICE_INDEXES.includes(path))return null;
         if(partData || audio || CASE_ASSET.test(path) || (path.endsWith(".js") && url.searchParams.has("v"))){
           return caches.match(req,{cacheName:PREVIOUS_LESSONS}).catch(()=>null);
         }

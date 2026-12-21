@@ -55,6 +55,7 @@
   /* ---------- splash · 1단계 파란 체크 → 2단계 보라 + (ㅡ→ㅣ) ---------- */
   .splash{position:fixed;inset:0;z-index:300;background:#FFFFFF;display:grid;place-items:center;overflow:hidden;
     color:var(--ink);will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
+  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
   .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
   .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
@@ -2829,7 +2830,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221b-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221c-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -6687,9 +6688,31 @@ var PENTS78 = [
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
 
-  // 로그인과 홈이 준비되면 인트로가 끝나기를 기다리지 않는다.
-  var splash = $("splash");
-  if(splash) splash.remove();
+  // 홈과 로그인을 미리 준비한 채 체크 표시와 쪽집게 로고를 재생한다.
+  (function(){
+    var sp = $("splash");
+    if(!sp) return;
+    var fallback = setTimeout(finish, 3300);
+    function finish(){
+      clearTimeout(fallback);
+      sp.remove();
+    }
+    function skip(){
+      if(sp.classList.contains("skip")) return;
+      sp.classList.add("skip");
+      clearTimeout(fallback);
+      fallback = setTimeout(finish, 200);
+    }
+    if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches){
+      finish();
+      return;
+    }
+    sp.addEventListener("touchstart", skip, {passive:true});
+    sp.addEventListener("click", skip);
+    sp.addEventListener("animationend", function(e){
+      if(e.target===sp && e.animationName==="splashOut") finish();
+    });
+  })();
   startNavigation();
 })();
 </script>
