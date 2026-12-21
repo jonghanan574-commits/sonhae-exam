@@ -1491,6 +1491,7 @@
 
   .tf-stage{position:relative;flex:0 0 auto;margin:8px -20px 0;padding:6px 0 2px;overflow-x:auto;overflow-y:hidden;
     -webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x}
+  .tf-stage.drag-ready{touch-action:none;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
   .tf-stage::-webkit-scrollbar{display:none}
   .tf-stage::before{content:"";position:absolute;left:50%;top:52%;width:280px;height:130px;
     transform:translate(-50%,-50%);pointer-events:none;
@@ -1734,6 +1735,9 @@
   .tf-ovr .osc{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
   .tf-ovr .osc span{font-size:8.5px;font-weight:900;border-radius:99px;padding:3px 8px;background:rgba(255,255,255,.12);color:#E7D6A8}
   .tf-ovr p{margin:9px 0 0;font-size:12px;line-height:1.78;font-weight:600;color:#DED5F4;word-break:keep-all}
+  #tfOut .tf-read p,#tfOut .tf-ovr p,#sjOut .sj-hero p,#sjOut .sj-sec p{
+    font-size:clamp(13px,3.65vw,15px);line-height:1.78;overflow-wrap:anywhere}
+  #tfOut p.fortune-extra,#sjOut p.fortune-extra{margin-top:.85em}
   .tf-ovr .olist{margin-top:10px;display:flex;flex-direction:column;gap:6px}
   .tf-ovr .olist div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:8px 10px;font-size:10.5px;font-weight:700;color:#EFE8FF;line-height:1.55;word-break:keep-all}
   .tf-ovr .olist b{color:#FFF6DF;font-weight:900}
@@ -2028,6 +2032,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
 @media(min-width:600px){#scrExams .rgrid{grid-template-columns:repeat(5,minmax(0,1fr))}#scrExams .rc{min-height:72px}}
 @media(max-width:359px){.exam-cards{gap:8px}.exam-cards button{padding-inline:11px}#scrExams .page{padding-inline:10px}}
 </style>
+<script defer src="./fortune-readings.js"></script>
 </head>
 <body>
 
@@ -2830,7 +2835,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221c-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221d-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -5404,6 +5409,51 @@ var PENTS78 = [
 
   /* ---- 타로 3장 뽑기 (78장 풀덱 · 정방향/역방향 · 2026-12-16) ---- */
   var FAN_N = 22, FAN_STEP = 48, CARD_W = 80, TAROTKEY = "sonhae_tarot.v1";
+  // Only gestures that start on the fan belong to the deck. The reading
+  // below it keeps the normal vertical scroll of the fortune sheet.
+  var fanGesture = 0;
+  function wireFan(stage) {
+    var drag = null, moved = false;
+    if(window.PointerEvent){
+      stage.classList.add("drag-ready");
+      stage.addEventListener("pointerdown", function(e){
+        if(!e.isPrimary || e.button!==0) return;
+        fanGesture++;
+        moved = false;
+        drag = {id:e.pointerId, x:e.clientX, y:e.clientY, left:stage.scrollLeft};
+      });
+      function move(e){
+        if(!drag || drag.id!==e.pointerId) return;
+        var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+        if(!moved){
+          if(dx*dx+dy*dy<36) return;
+          moved = true;
+          if(e.type==="pointermove") stage.setPointerCapture(e.pointerId);
+        }
+        stage.scrollLeft=drag.left-dx;
+      }
+      function finish(e){
+        if(!drag || drag.id!==e.pointerId) return;
+        if(e.type==="pointerup") move(e);
+        else moved=true;
+        drag=null;
+      }
+      stage.addEventListener("pointermove",move);
+      stage.addEventListener("pointerup",finish);
+      stage.addEventListener("pointercancel",finish);
+      // Touch initially belongs to a child card. Its capture loss bubbles
+      // when the stage takes over and must not end the swipe.
+      stage.addEventListener("lostpointercapture",function(e){
+        if(e.target===stage) finish(e);
+      });
+    }
+    stage.addEventListener("click", function(e){
+      // A drag can end in a compatibility click. Keep keyboard activation.
+      if(moved && e.detail!==0){e.preventDefault();return;}
+      var card=e.target.closest(".tf-card");
+      if(card) tfPick(+card.dataset.i,card);
+    });
+  }
   function tfDate() {
     var d = new Date();
     return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
@@ -5515,6 +5565,11 @@ var PENTS78 = [
     else { tfRevealGate(); }
     return true;
   }
+  function readingParagraphs(lines) {
+    return (lines || []).map(function (line) {
+      return '<p class="fortune-extra">' + esc(line) + '</p>';
+    }).join("");
+  }
   function tfReading(c, slot, rev) {
     var S = SUITS78[c.arc], meta = (c.kind === "major" ? "메이저 아르카나" : S.ko + " · 마이너 아르카나");
     var kw = rev ? c.rkw : c.kw;
@@ -5525,7 +5580,8 @@ var PENTS78 = [
       '<div class="hsub">' + esc(c.no) + ' · ' + esc(c.en) + '</div>' +
       '<div class="hsub slot">' + esc(SLOT_FULL[slot]) + ' · ' + esc(meta) + '</div>' +
       '<div class="kws"><span>#' + esc(kw[0]) + '</span><span>#' + esc(kw[1]) + '</span></div>' +
-      '<p>' + esc(txt) + '</p></div></div>';
+      '<p>' + esc(txt) + '</p>' +
+      readingParagraphs(window.FortuneReadings && window.FortuneReadings.card(c, slot, rev)) + '</div></div>';
   }
   function tfWireResult() {
     var go = $("tfGo"), ag = $("tfAgain");
@@ -5548,15 +5604,13 @@ var PENTS78 = [
     var hint = $("tfOut").querySelector(".tf-hint");
     if (hint) hint.parentNode.removeChild(hint);
     $("tfOut").insertAdjacentHTML("beforeend", tfReading(c, slot, rev));
-    var last = $("tfOut").lastElementChild;
-    setTimeout(function () {
-      try { if (last && last.scrollIntoView) last.scrollIntoView({behavior: "smooth", block: "nearest"}); } catch (e) {}
-    }, 420);
+    // Keep the fan in view until all three cards have actually been picked.
     if (LKU.drawn.length >= 3) {
       try {
         localStorage.setItem(TAROTKEY, JSON.stringify({date: tfDate(), drawn: LKU.drawn.map(function (x) { return {id: x.card.id, rev: !!x.rev}; })}));
       } catch (e) {}
-      setTimeout(tfRevealGate, 620);
+      var gesture = fanGesture;
+      setTimeout(function(){ tfRevealGate(gesture); }, 620);
     }
   }
   function tfOverall() {
@@ -5583,7 +5637,7 @@ var PENTS78 = [
       '<div class="oh">3장 종합 · 오늘의 운세</div>' +
       '<h4>' + esc(title) + '</h4>' +
       '<div class="osc"><span>정방향 ' + (3 - revN) + '</span><span>역방향 ' + revN + '</span></div>' +
-      '<p>' + body + '</p>' +
+      '<p>' + body + '</p>' + readingParagraphs(window.FortuneReadings && window.FortuneReadings.spread(d)) +
       '<div class="olist">' + list + '</div>' +
       '</div>';
   }
@@ -5609,16 +5663,18 @@ var PENTS78 = [
     out.insertAdjacentHTML("beforeend", tfResult());
     tfWireResult();
     setTimeout(function () {
-      try { var r = out.lastElementChild; if (r && r.scrollIntoView) r.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
+      try { var r = out.querySelector(".tf-ovr"); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
     }, 140);
   }
-  function tfRevealGate() {
+  function tfRevealGate(gesture) {
+    if(gesture==null) gesture=fanGesture;
     var out = $("tfOut");
     if (!out || LKU.drawn.length < 3 || out.querySelector(".rwbtn")) return;
     out.insertAdjacentHTML("beforeend", rwGateHTML("tarot"));
     var b = $("rw_tarot");
     if (b) b.onclick = function () { rwGo("tarot", b, tfShowResult); };
     setTimeout(function () {
+      if(gesture!==fanGesture || !$("lkFull").classList.contains("on") || !$("lfTarot").classList.contains("on")) return;
       try { var g = out.querySelector(".rwbtn"); if (g && g.scrollIntoView) g.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch (e) {}
     }, 140);
   }
@@ -5909,6 +5965,11 @@ var PENTS78 = [
     var wd = ["일", "월", "화", "수", "목", "금", "토"][now.getDay()];
 
     var h = "";
+    var extra = window.FortuneReadings ? window.FortuneReadings.saju({
+      stem: P.ds, day: BR_OE[P.db], hour: hb == null ? null : BR_OE[hb],
+      names: OE, counts: cnt, relation: rel, ins: sjTier(scoreIns),
+      pass: sjTier(scorePass), con: sjTier(scoreCon), lucky: lucky
+    }) : {};
     /* 1) 사주팔자 */
     h += '<div class="sj-hero">' +
       '<div class="d">' + (lunar ? "음력 " : "양력 ") + by + "." + bm + "." + bd + " · " + gTxt +
@@ -5916,7 +5977,7 @@ var PENTS78 = [
       '<h3>' + STEM[P.ds] + BR[P.db] + ' 일주<small>' + STEMH[P.ds] + BRH[P.db] + ' · ' + OE[myOE] + '(' + OEH[myOE] + ') 일간</small></h3>' +
       '<div class="sj-pillars">' + pillarHTML("년주", P.ys, P.yb) + pillarHTML("월주", P.ms, P.mb) +
       pillarHTML("일주", P.ds, P.db) + pillarHTML("시주", P.hs, P.hb) + '</div>' +
-      '<p>' + STEM_DESC[P.ds] + '</p></div>';
+      '<p>' + STEM_DESC[P.ds] + '</p>' + readingParagraphs(extra.portrait) + '</div>';
 
     /* 2) 오행 분포 */
     h += '<div class="sj-sec emr"><div class="h"><i>🌿</i>사주팔자 오행 분포<em>' + oEWord + ' · ' + gTxt + '</em></div><div class="sj-oe">';
@@ -5925,40 +5986,40 @@ var PENTS78 = [
       h += '<div class="row' + (cnt[ci] === 0 ? " zero" : (ci === oeMax ? " top" : "")) + '"><span class="lb">' + OE[ci] + '(' + OEH[ci] + ')</span>' +
         '<span class="tr"><i style="width:' + wpc + '%"></i></span><span class="ct">' + cnt[ci] + '개</span></div>';
     }
-    h += '</div><p>' + oeDesc + '</p></div>';
+    h += '</div><p>' + oeDesc + '</p>' + readingParagraphs(extra.elements) + '</div>';
 
     /* 3) 나와 보험의 인연 */
     h += '<div class="sj-sec viol"><div class="h"><i>🛡️</i>나와 보험의 인연<em>' + OE[myOE] + ' 일간 · ' + gTxt + '</em></div>' +
       sjScoreBig(scoreIns, "인연 지수") +
-      '<p>' + INS_OE[myOE] + ' ' + INS_TIER[sjTier(scoreIns)] + '</p>' +
+      '<p>' + INS_OE[myOE] + ' ' + INS_TIER[sjTier(scoreIns)] + '</p>' + readingParagraphs(extra.insurance) +
       '<div class="sj-kv"><div><div class="k">잘 맞는 고객</div><div class="v">' + INS_CUST[myOE] + '</div></div>' +
       '<div><div class="k">상담 키워드</div><div class="v">' + INS_KW[myOE] + '</div></div></div></div>';
 
     /* 4) 합격운 */
     h += '<div class="sj-sec sky"><div class="h"><i>🎯</i>나의 합격운<em>사주 기준</em></div>' +
       sjScoreBig(scorePass, "합격운 지수") +
-      '<p>' + PASS_OE[myOE] + ' ' + PASS_TIER[sjTier(scorePass)] + '</p></div>';
+      '<p>' + PASS_OE[myOE] + ' ' + PASS_TIER[sjTier(scorePass)] + '</p>' + readingParagraphs(extra.pass) + '</div>';
 
     /* 5) 영업·계약운 */
     h += '<div class="sj-sec amber"><div class="h"><i>🤝</i>영업·계약운<em>' + gTxt + ' · ' + OE[myOE] + ' 기운</em></div>' +
       sjScoreBig(scoreCon, "계약운 지수") +
-      '<p>' + CON_OE[myOE] + ' ' + CON_TIER[sjTier(scoreCon)] + '</p></div>';
+      '<p>' + CON_OE[myOE] + ' ' + CON_TIER[sjTier(scoreCon)] + '</p>' + readingParagraphs(extra.contract) + '</div>';
 
     /* 6) 오늘의 공부 운세 (기존 로직) */
     h += '<div class="sj-sec sky"><div class="h"><i>📖</i>오늘의 공부 운세<em>오늘 일진 ' + STEMH[T.ds] + BRH[T.db] + '일</em></div>' +
       '<div class="big"><div class="sc">' + score + '<small>점</small></div><div class="st">' + starHTML(stars) + '</div><div class="tag">' + REL_TXT[rel].t + '</div></div>' +
-      '<p>' + REL_TXT[rel].d + ' ' + vibe + hourTxt + '</p></div>';
+      '<p>' + REL_TXT[rel].d + ' ' + vibe + hourTxt + '</p>' + readingParagraphs(extra.daily) + '</div>';
     h += '<div class="sj-sec sky"><div class="h"><i>🕰</i>집중이 잘 되는 시간대<em>' + OE[myOE] + ' 기운</em></div>' +
       '<div class="sj-kv"><div><div class="k">가장 좋은 시간</div><div class="v">' + focus.m + '</div></div>' +
       '<div><div class="k">두 번째 시간</div><div class="v">' + focus.s + '</div></div></div>' +
-      '<p>' + focus.w + '</p></div>';
+      '<p>' + focus.w + '</p>' + readingParagraphs(extra.focus) + '</div>';
     h += '<div class="sj-sec coral"><div class="h"><i>⚠</i>피해야 할 실수</div>' +
-      '<p>· ' + mis[0] + '<br>· ' + mis[1] + '<br>· ' + mis[2] + '</p></div>';
+      '<p>· ' + mis[0] + '<br>· ' + mis[1] + '<br>· ' + mis[2] + '</p>' + readingParagraphs(extra.mistakes) + '</div>';
     h += '<div class="sj-sec amber"><div class="h"><i>🍀</i>행운의 과목 · 암기 숫자</div>' +
       '<div class="sj-kv"><div><div class="k">행운의 과목</div><div class="v">' + subject + '</div></div>' +
       '<div><div class="k">행운의 암기 숫자</div><div class="v">' + esc(lucky.num) + ' · ' + esc(lucky.t) + '</div></div></div>' +
-      '<p>' + subNote + ' ' + esc(lucky.d) + '</p></div>';
-    h += '<div class="sj-sec viol"><div class="h"><i>✨</i>오늘의 한 줄 처방</div><p><b>' + ONE_LINE[rel] + '</b></p></div>';
+      '<p>' + subNote + ' ' + esc(lucky.d) + '</p>' + readingParagraphs(extra.subject) + '</div>';
+    h += '<div class="sj-sec viol"><div class="h"><i>✨</i>오늘의 한 줄 처방</div><p><b>' + ONE_LINE[rel] + '</b></p>' + readingParagraphs(extra.prescription) + '</div>';
     h += '<div class="sj-acts"><button type="button" class="pri" id="sjGoDrill">행운 문제 풀기</button>' +
       '<button type="button" id="sjBack">다시 입력</button></div>';
     h += '<p class="sj-foot">' + (lunar ? "음력 생일은 양력으로 간이 환산(+30일)해 계산했어요. " : "") +
@@ -5989,10 +6050,7 @@ var PENTS78 = [
     $("lfRandom").onclick = function () { lfOpen(Math.random() < 0.5 ? "tarot" : "saju"); };
     $("mmAgain").onclick = mmDraw;
     $("mmBack").onclick = mmBackTo;
-    $("tfArc").addEventListener("click", function (e) {
-      var b = e.target.closest ? e.target.closest(".tf-card") : null; if (!b) return;
-      tfPick(+b.getAttribute("data-i"), b);
-    });
+    wireFan($("tfStage"));
     $("tfShuffle").onclick = function () { lfTarotStart(true); };
     $("sjCal").addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("button[data-c]") : null; if (!b) return;
