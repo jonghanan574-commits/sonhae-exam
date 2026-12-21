@@ -178,7 +178,17 @@ export function createParts(el,subjects,read,save,go,back,home) {
       ${button('back',backIcon,'','aria-label="뒤로"')}<div><b>${name}</b><small>${sub}</small></div>
       ${onSets?button('home','홈'):button('sets','세트 지도')}</div>${extra}</div>`;
   }
-  const move = (view,i=0,set=state.set) => go({s:state.s,view,set,i});
+  const moveRaw = (view,i=0,set=state.set) => go({s:state.s,view,set,i});
+  const move = (view,i=0,set=state.set) => {
+    if(view==='result' && window.SonhaeAd && typeof window.SonhaeAd.gateOnce==='function'){
+      window.SonhaeAd.gateOnce('part_result', 'part:'+state.s+':'+set, () => {
+        moveRaw(view,i,set);
+        try{ window.SonhaeAd.track && window.SonhaeAd.track('part_result',{part:state.s,set:set}); }catch(e){}
+      });
+      return;
+    }
+    moveRaw(view,i,set);
+  };
   function render(page) {
     stop();
     state=page;

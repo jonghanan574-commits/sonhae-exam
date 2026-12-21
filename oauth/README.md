@@ -1,36 +1,72 @@
-# 보험설계사 쪽집게 소셜 로그인 (Cloudflare Pages Function)
+# 보험설계사 쪽집게 — 소셜 로그인 · 기록 동기화 · 관리자 · 광고 훅 (2026-12-22)
 
-`dist/` 바깥에 있는 `oauth/_worker.js` 가 배포할 때 Cloudflare Pages Functions(advanced mode `_worker.js` → 배포 API의 `_worker.bundle`)로 올라가,
-`https://sonhae-exam.pages.dev/api/auth/*` 요청만 처리합니다. 나머지 경로는 그대로 정적 파일(`env.ASSETS`)입니다.
+`dist/` 바깥에 있는 `oauth/_worker.js` 가 배포할 때 Cloudflare Pages Functions(advanced mode `_worker.js` → 배포 API의 `_worker.bundle`)로 올라간다.
+`https://sonhae-exam.pages.dev/api/*` 와 `/admin` 요청을 처리하고, 나머지 경로는 그대로 정적 파일(`env.ASSETS`)이다.
 
-## 주소
+## Cloudflare Pages 프로젝트 (`sonhae-exam`)
+- account `3aa1808ce48fe353550932178ebaf9b4` / project `sonhae-exam` / `https://sonhae-exam.pages.dev`
+- Functions: `uses_functions: true` (advanced mode `_worker.bundle`). Direct Upload API 로 배포 (`wrangler` 미설치).
+- D1 바인딩 `DB` → **`sonhae-exam-db`** (`2387a0d7-edc2-4710-a044-fa0b6a833436`, 2026-12-22 생성)
+  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음)
+- 환경변수(secret 은 대시보드에서만 보임, vault 에도 있음):
+  - `AUTH_SECRET` (secret) — 세션·OAuth 상태·관리자 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`
+  - `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) — 일하잡과 공유
+  - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — GCP `focused-premise-466602-g0` 웹 클라이언트 — 일하잡과 공유
+  - `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET` — **없음(새 등록 필요)**. 일하잡 앱(`_XXFufBk9Q_obrJ7Zfy9`)은 콜백 1개뿐·검수 중이라 쪽집게 전용 네이버 앱을 만들어야 함. 넣으면 네이버 버튼이 바로 동작.
+  - (선택) `ADMIN_ID` / `ADMIN_PASSWORD_HASH` — 기본값은 쪽집게 숨은 관리자 `ilhajob79` / SHA-256 해시(코드 내장, 평문 없음)
+
+### 제공자 콘솔 리다이렉트 URI
+- Google: `https://sonhae-exam.pages.dev/api/auth/google/callback` (등록됨, 2026-12-16)
+- 카카오: `https://sonhae-exam.pages.dev/api/auth/kakao/callback` (등록됨, 2026-12-16)
+- 네이버: 미등록 — 쪽집게 전용 앱에 `https://sonhae-exam.pages.dev/api/auth/naver/callback` 등록 필요
+
+## API
 | 경로 | 하는 일 |
 | --- | --- |
 | `GET /api/auth/providers` | `{"kakao":true,"google":true,"naver":false}` — 키가 설정된 제공자 |
 | `GET /api/auth/{kakao,google,naver}/start?agree=1` | state·PKCE 쿠키(10분)를 심고 제공자 로그인 화면으로 302 |
-| `GET /api/auth/{kakao,google,naver}/callback` | code → 토큰 → 고유 ID 해시 → 세션 쿠키(`sonhae_sid`, 30일) → `/?oauth=ok&provider=…` |
-| `GET /api/auth/me` | 세션 쿠키를 읽어 `{ok, provider, nick, uid, agreed}` 반환 |
+| `GET /api/auth/{kakao,google,naver}/callback` | code → 토큰 → 고유 ID SHA-256 해시 → users upsert → 세션 쿠키(`sonhae_sid`, 30일) → `/?oauth=ok&provider=…` |
+| `GET /api/auth/me` | 세션 확인 → `{ok, provider, nick, uid, agreed, createdAt, lastSeenAt}`. 회원이 없으면 `{ok:false}`(탈퇴 추적이면 `withdrawn:true`) |
 | `POST /api/auth/logout` | 세션 쿠키 삭제 |
-
-실패하면 `/?oauth_error=setup|cancel|state|failed&provider=…` 로 돌아가고, 화면(app)이 한국어 토스트를 띄웁니다.
+| `POST /api/auth/withdraw` | **회원 탈퇴** — `user_state`·`events`·`users` 즉시 삭제 후 `withdrawn` 표시, 쿠키 삭제. `{ok:true, deleted:true}` |
+| `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
+| `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
+| `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot` |
+| `POST /api/admin/login` | `{id, password}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(12시간) |
+| `POST /api/admin/logout` | 관리자 쿠키 삭제 |
+| `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록·최근 기록 |
+| `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
 
 ## 기기에 남는 것
-- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명)
-- 로그인 기록(`localStorage`): `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}`
-- 제공자 고유 ID는 `SHA-256(JSON.stringify([provider, clientId, id]))` 해시로만 저장. 이메일·이름·토큰은 저장하지 않음.
-- 표시 이름은 제공자가 닉네임을 주면 그 값, 없으면 `카카오 수험생`·`구글 수험생`·`네이버 수험생`.
+- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, `/api/admin/login` 시)
+- `localStorage`: `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}` · `sonhae_sync.v1` `{uid, updatedAt}` · 학습 기록 `sonhae_*` / `partExam.v1.*` · `sonhae_review.v1`(리뷰 1회 표시)
+- 제공자 고유 ID는 `SHA-256(JSON.stringify([provider, clientId, id]))` 해시로만 저장. **이메일·이름·토큰은 저장하지 않음**(닉네임만 표시용으로 저장).
 
-## Cloudflare Pages 프로젝트 환경변수 (`sonhae-exam`)
-- `AUTH_SECRET` (secret_text) — 세션·상태 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`.
-- `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) REST API 키
-- `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — GCP `focused-premise-466602-g0` 웹 클라이언트(일하잡 웹 로그인)
-- `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET` — 아직 없음. 넣으면 네이버 버튼이 바로 동작합니다.
+## 기록 동기화 (프론트 `SonhaeSync`)
+- 소셜 로그인 후 `GET /api/user/state` → 서버 기록을 기기에 적용(회차별 답안은 더 많이 푼 쪽을 병합), 없으면 기기 기록을 서버로 업로드.
+- `localStorage.setItem/removeItem` 을 감지(`sonhae_*`·`partExam.v1.*`, 로그인·메타 제외)해 1.2초 디바운스로 `POST /api/user/state`. `pagehide`/`visibilitychange` 시 flush.
+- 부팅 시 `GET /api/auth/me` 로 30일 세션을 확인해 로그인 화면 없이 이어서 시작한다(세션이 없으면 예전처럼 첫 로그인 화면).
 
-## 제공자 콘솔에 등록된 리다이렉트 URI
-- Google: `https://sonhae-exam.pages.dev/api/auth/google/callback` (2026-12-16 추가)
-- 카카오: `https://sonhae-exam.pages.dev/api/auth/kakao/callback` (2026-12-16 추가, 플랫폼 키 > REST API 키 > 카카오 로그인 리다이렉트 URI)
-- 네이버: 미등록 — 일하잡 앱(`_XXFufBk9Q_obrJ7Zfy9`)은 콜백 URL이 1개뿐이고 검수 중이라 건드리지 않음. 쪽집게 전용 네이버 앱을 만들어 `https://sonhae-exam.pages.dev/api/auth/naver/callback` 을 등록해야 합니다.
+## AdMob 광고 훅 (웹 + 안드로이드 WebView 브릿지)
+- 설정: 루트 `ads-config.json`, `dist/index.html` 의 `<meta name="admob-*">` 와 `window.SONHAE_AD_CONFIG`.
+  - 앱 ID `ca-app-pub-8027085294061970~5869813195`
+  - 전면 `채점_사주타로_전면` — `ca-app-pub-8027085294061970/8455100583`
+  - 배너 `하단_고정_배너` — `ca-app-pub-8027085294061970/6031108065`
+- 브릿지 계약 (안드로이드 `.aab` 쪽에서 구현):
+  - `window.AndroidAd.showInterstitial(reason)` — reason `exam_result`(시험 채점 결과) · `drill_result`(OX 세트) · `part_result`(파트 세트) · `saju` · `tarot`. 광고 닫히면 `window.__sonhaeAdClosed(reason)` 호출(또는 Promise 반환). 20초 안전 타임아웃 있음.
+  - `window.AndroidAd.requestReview()` — 시험 결과 합격 기준(손해·제3 각 60점 이상, OX·파트 60% 이상) 충족 시 기기당 1회 호출. Google Play In-App Review API 연결.
+  - `window.AndroidAd.showBanner(unitId)`(선택) — 브릿지가 있으면 웹이 `body.adb-on` 으로 하단 56px(`--adb`) 배너 자리를 확보한다.
+  - 브릿지가 없는 웹에서는 모두 오류 없이 통과(즉시 결과 열림, 배너 숨김).
+- 호출 지점: `showResult()`(모의고사 채점 결과 시트 열기 직전) · `dlFinishGrade()`(OX 세트 결과) · `part-study.js move('result')`(파트 세트 결과) · `rwGo()`(사주·타로 결과 보기 — 기존 `AndroidReward.showRewarded` 보다 `AndroidAd.showInterstitial` 우선).
 
 ## 배포
-`/workspace/tmp/sonhae-oauth/deploy.py` — `dist/` 전체(+`.well-known/assetlinks.json`)를 올리고 `oauth/_worker.js` 를 `_worker.bundle` 로 묶어 같이 배포합니다.
-(Cloudflare 대시보드 Direct Upload 로는 Functions 가 올라가지 않아서 배포 API 로 직접 올립니다.)
+- 배포 스크립트: `/workspace/scratch/sonhae-auth/deploy.py` (dist 전체 해시 → `check-missing` → 변경분만 업로드 → `upsert-hashes` → manifest + `_worker.bundle` 로 deployments 생성, branch `main`).
+- Cloudflare 대시보드 Direct Upload 로는 Functions 가 올라가지 않아 배포 API 로 직접 올린다.
+
+## 변경 파일 (2026-12-22)
+- `oauth/_worker.js` — 위 API·`/admin`·D1 연동 전체
+- `dist/index.html` — AdMob 훅·배너·동기화(`SonhaeSync`)·회원 탈퇴 UI·세션 자동 복원·약관/개인정보처리방침 갱신
+- `dist/part-study.js` — 파트 세트 결과 전에 전면광고 게이트
+- `dist/sw.js` — 캐시 `sonhae-cbt-v20261222a`(이전 강의 캐시 `v20261221f-core` 재사용), `/account-delete.html` 추가
+- `dist/privacy.html` · `dist/account-delete.html` — 개인정보처리방침(AdMob·탈퇴·보관기간), 계정 삭제 안내
+- `ads-config.json`, `scripts/patch_20261222_auth_admin_ads.py` — 광고 설정·패치 기록

@@ -1,0 +1,268 @@
+/* 보험설계사 쪽집게 — oauth/_worker.js 로컬 검증 (2026-12-22)
+ * node:sqlite 로 D1 바인딩을 흉내 내 소셜 로그인 콜백 → 세션 → 기록 동기화 → 이용 기록 →
+ * 관리자 로그인/통계 → 회원 탈퇴까지 실제 요청으로 검증한다.
+ * 실행: node --experimental-sqlite --no-warnings tests/worker-auth-admin.test.mjs
+ */
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const workerPath = path.join(here, "..", "oauth", "_worker.js");
+let src = fs.readFileSync(workerPath, "utf8").replace("export default {", "const __exportDefault = {");
+const { fetch: workerFetch } = new Function(src + "\nreturn { fetch: __exportDefault.fetch };")();
+
+let pass = 0, fail = 0;
+function ok(cond, label, extra) {
+  if (cond) { pass++; console.log("  ok  " + label); }
+  else { fail++; console.log("FAIL  " + label + (extra !== undefined ? " :: " + JSON.stringify(extra).slice(0, 400) : "")); }
+}
+function eq(a, b, label) { ok(a === b, label, { got: a, want: b }); }
+
+/* ---------- D1 mock (node:sqlite) ---------- */
+const db = new DatabaseSync(":memory:");
+db.exec(`
+CREATE TABLE users (uid TEXT PRIMARY KEY, provider TEXT NOT NULL, nick TEXT NOT NULL DEFAULT '', agreed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL, visit_count INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE user_state (uid TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL);
+CREATE TABLE withdrawn (uid TEXT PRIMARY KEY, withdrawn_at TEXT NOT NULL);
+`);
+const D1 = {
+  prepare(sql) {
+    let params = [];
+    return {
+      bind(...a) { params = a; return this; },
+      async run() { db.prepare(sql).run(...params); return { success: true }; },
+      async first() { return db.prepare(sql).get(...params) || null; },
+      async all() { return { success: true, results: db.prepare(sql).all(...params) }; },
+    };
+  },
+};
+const ADMIN_PW = "test-admin-pw-123";
+const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
+const env = {
+  AUTH_SECRET: "unit-test-secret-unit-test-secret-1234567890",
+  GOOGLE_CLIENT_ID: "g-client-id", GOOGLE_CLIENT_SECRET: "g-client-secret",
+  KAKAO_REST_API_KEY: "k-rest-key", KAKAO_CLIENT_SECRET: "k-secret",
+  ADMIN_PASSWORD_HASH: sha(ADMIN_PW),
+  DB: D1,
+  ASSETS: { async fetch(req) { return new Response("ASSET:" + new URL(req.url).pathname, { status: 200, headers: { "content-type": "text/plain" } }); } },
+};
+const ORIGIN = "https://sonhae-exam.pages.dev";
+const req = (p, opts = {}) => new Request(ORIGIN + p, opts);
+const bodyText = async (res) => await res.text();
+const jsonBody = async (res) => { try { return JSON.parse(await res.text()); } catch (e) { return null; } };
+function cookiesOf(res) {
+  const out = {};
+  const list = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  for (const c of list) { const kv = c.split(";")[0]; const i = kv.indexOf("="); out[kv.slice(0, i)] = kv.slice(i + 1); }
+  return out;
+}
+function cookieHeaderOf(res, prev = "") {
+  const out = cookiesOf(res);
+  const parts = [];
+  for (const k of Object.keys(out)) parts.push(k + "=" + out[k]);
+  if (!parts.length) return prev;
+  return parts.join("; ");
+}
+
+/* ---------- 0. static / providers ---------- */
+console.log("[0] providers · static");
+{
+  const r = await workerFetch(req("/api/auth/providers"), env);
+  const d = await jsonBody(r);
+  eq(d && d.kakao, true, "kakao enabled");
+  eq(d && d.google, true, "google enabled");
+  eq(d && d.naver, false, "naver not configured");
+  const st = await workerFetch(req("/"), env);
+  eq(await bodyText(st), "ASSET:/", "static pass-through");
+  const nf = await workerFetch(req("/api/nope"), env);
+  eq(nf.status, 404, "unknown api 404");
+}
+
+/* ---------- 1. OAuth google start/callback (fetch stubbed for provider) ---------- */
+console.log("[1] google oauth");
+const realFetch = globalThis.fetch;
+let sessionCookie = "";
+let uid1 = "";
+{
+  const r1 = await workerFetch(req("/api/auth/google/start?agree=1"), env);
+  eq(r1.status, 302, "start 302");
+  const loc = new URL(r1.headers.get("location"));
+  eq(loc.hostname, "accounts.google.com", "start goes to google");
+  eq(loc.searchParams.get("client_id"), "g-client-id", "client_id");
+  eq(loc.searchParams.get("redirect_uri"), ORIGIN + "/api/auth/google/callback", "redirect_uri");
+  const state = loc.searchParams.get("state");
+  ok(!!state && state.length > 20, "state issued");
+  const oauthCookie = "sonhae_oauth=" + cookiesOf(r1).sonhae_oauth;
+  ok(cookiesOf(r1).sonhae_oauth && cookiesOf(r1).sonhae_oauth.length > 10, "oauth state cookie set");
+
+  globalThis.fetch = async (url, opts) => {
+    if (String(url).startsWith("https://oauth2.googleapis.com/token")) {
+      const b = String(opts.body);
+      ok(b.includes("code=the-code") && b.includes("code_verifier="), "token request carries code+pkce verifier");
+      return new Response(JSON.stringify({ access_token: "at-123", token_type: "Bearer" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (String(url).startsWith("https://openidconnect.googleapis.com/v1/userinfo")) {
+      ok((opts.headers.Authorization || "").includes("Bearer at-123"), "userinfo uses access token");
+      return new Response(JSON.stringify({ sub: "google-sub-001", name: "테스터" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    throw new Error("unexpected fetch " + url);
+  };
+  const r2 = await workerFetch(req("/api/auth/google/callback?code=the-code&state=" + encodeURIComponent(state), { headers: { Cookie: oauthCookie } }), env);
+  eq(r2.status, 302, "callback 302");
+  ok(r2.headers.get("location").includes("oauth=ok"), "callback redirects oauth=ok", r2.headers.get("location"));
+  const c = cookiesOf(r2);
+  ok(!!c.sonhae_sid, "session cookie set");
+  sessionCookie = cookieHeaderOf(r2);
+  const row = db.prepare("SELECT * FROM users").get();
+  eq(row && row.provider, "google", "users row created");
+  eq(row.nick, "테스터", "nick stored");
+  uid1 = row.uid;
+  ok(uid1.length === 64, "uid is sha256 hex");
+  ok(!JSON.stringify(row).includes("google-sub-001"), "raw provider id not stored");
+
+  // state mismatch is rejected
+  const r3 = await workerFetch(req("/api/auth/google/callback?code=x&state=bad", { headers: { Cookie: oauthCookie } }), env);
+  ok(r3.headers.get("location").includes("oauth_error=state"), "state mismatch rejected");
+  globalThis.fetch = realFetch;
+}
+
+/* ---------- 2. me · logout · me ---------- */
+console.log("[2] session");
+{
+  const r = await workerFetch(req("/api/auth/me", { headers: { Cookie: sessionCookie } }), env);
+  const d = await jsonBody(r);
+  eq(d.ok, true, "me ok");
+  eq(d.provider, "google", "me provider");
+  eq(d.nick, "테스터", "me nick");
+  eq(d.uid, uid1, "me uid");
+  const anon = await jsonBody(await workerFetch(req("/api/auth/me"), env));
+  eq(anon.ok, false, "me without cookie is not ok");
+}
+
+/* ---------- 3. state sync ---------- */
+console.log("[3] state sync");
+{
+  const big = JSON.stringify({ rounds: { 1: { answers: [1, 2], submitted: true } }, last: 1, lastQ: 1 });
+  const post = await workerFetch(req("/api/user/state", {
+    method: "POST", headers: { Cookie: sessionCookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ keys: { "sonhae_exam50.v20261202": big, "sonhae_saju.v1": "{\"y\":1990}", "sonhae_reward.v1": "x", "sonhae_login.v1": "no", "evil_key": "no", "partExam.v1.0": "{\"0\":{\"done\":true}}" } }),
+  }), env);
+  const pd = await jsonBody(post);
+  eq(pd.ok, true, "state post ok");
+  ok(!!pd.updatedAt, "state post returns updatedAt");
+  const get = await jsonBody(await workerFetch(req("/api/user/state", { headers: { Cookie: sessionCookie } }), env));
+  eq(get.ok, true, "state get ok");
+  const keys = get.state && get.state.keys;
+  ok(keys && keys["sonhae_exam50.v20261202"] === big, "exam state round-trip");
+  ok(keys && keys["sonhae_saju.v1"] === "{\"y\":1990}", "saju state round-trip");
+  ok(keys && keys["partExam.v1.0"] === "{\"0\":{\"done\":true}}", "partExam round-trip");
+  ok(keys && !("sonhae_reward.v1" in keys) && !("sonhae_login.v1" in keys) && !("evil_key" in keys), "excluded keys filtered");
+  const anon = await workerFetch(req("/api/user/state"), env);
+  eq(anon.status, 401, "state requires login");
+  const tooBig = await workerFetch(req("/api/user/state", { method: "POST", headers: { Cookie: sessionCookie } , body: JSON.stringify({ keys: { "sonhae_x": "a".repeat(150000), "sonhae_y": "b".repeat(100000) } }) }), env);
+  eq(tooBig.status, 413, "oversized state rejected");
+}
+
+/* ---------- 4. events ---------- */
+console.log("[4] events");
+{
+  const post = await workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ kind: "exam_result", detail: { round: 1, ok: true } }) }), env);
+  eq((await jsonBody(post)).ok, true, "event exam_result ok");
+  await workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ kind: "saju" }) }), env);
+  await workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ kind: "tarot" }) }), env);
+  const bad = await workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ kind: "hack" }) }), env);
+  eq(bad.status, 400, "unknown event kind rejected");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 3, "3 events stored");
+}
+
+/* ---------- 5. admin ---------- */
+console.log("[5] admin");
+{
+  const pageAnon = await workerFetch(req("/admin"), env);
+  const htmlAnon = await bodyText(pageAnon);
+  ok(pageAnon.status === 200 && htmlAnon.includes("관리자 로그인") && !htmlAnon.includes("가입자 목록"), "admin page shows login form when not authed");
+  const noStats = await workerFetch(req("/api/admin/stats"), env);
+  eq(noStats.status, 401, "admin stats blocked without cookie");
+  const wrong = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: "wrong" }) }), env);
+  eq(wrong.status, 401, "wrong admin password rejected");
+  const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
+  eq((await jsonBody(login)).ok, true, "admin login ok");
+  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
+  ok(!!cookiesOf(login).sonhae_admin, "admin cookie set");
+  const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
+  ok(page.includes("가입자 목록") && page.includes("최근 14일 추이"), "admin page shows dashboard when authed");
+  const stats = await jsonBody(await workerFetch(req("/api/admin/stats", { headers: { Cookie: adminCookie } }), env));
+  eq(stats.ok, true, "stats ok");
+  eq(stats.summary.users, 1, "stats users=1");
+  eq(stats.providers.google, 1, "stats provider google=1");
+  eq(stats.summary.examTotal, 1, "stats examTotal=1");
+  eq(stats.summary.examToday, 1, "stats examToday=1");
+  eq(stats.summary.sajuTotal, 1, "stats sajuTotal=1");
+  eq(stats.summary.tarotTotal, 1, "stats tarotTotal=1");
+  eq(stats.summary.stateUsers, 1, "stats stateUsers=1");
+  eq(stats.days.length, 14, "stats 14 day series");
+  eq(stats.days[13].newUsers, 1, "today newUsers=1 in series");
+  eq(stats.days[13].exams, 1, "today exams=1 in series");
+  eq(stats.users.length, 1, "users list length 1");
+  eq(stats.users[0].exam, 1, "users[0].exam=1");
+  eq(stats.users[0].saju, 1, "users[0].saju=1");
+  ok(stats.users[0].stateBytes > 0, "users[0].stateBytes>0");
+  eq(stats.events.length, 3, "events list length 3");
+  const out = await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
+  ok(cookiesOf(out).sonhae_admin === "", "admin logout clears cookie");
+}
+
+/* ---------- 6. withdraw ---------- */
+console.log("[6] withdraw");
+{
+  const r = await workerFetch(req("/api/auth/withdraw", { method: "POST", headers: { Cookie: sessionCookie } }), env);
+  const d = await jsonBody(r);
+  eq(d.ok, true, "withdraw ok");
+  ok(cookiesOf(r).sonhae_sid === "", "withdraw clears session cookie");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM users").get().n, 0, "users row deleted");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM user_state").get().n, 0, "user_state deleted");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 0, "events deleted");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM withdrawn").get().n, 1, "withdrawn tombstone only");
+  const after = await jsonBody(await workerFetch(req("/api/auth/me", { headers: { Cookie: sessionCookie } }), env));
+  eq(after.ok, false, "old session no longer valid after withdraw");
+  eq(after.withdrawn, true, "old session gets withdrawn flag");
+  const st = await workerFetch(req("/api/user/state", { headers: { Cookie: sessionCookie } }), env);
+  eq(st.status, 401, "state blocked after withdraw");
+  const again = await workerFetch(req("/api/auth/withdraw", { method: "POST", headers: { Cookie: sessionCookie } }), env);
+  eq(again.status, 401, "second withdraw unauthorized");
+}
+
+/* ---------- 7. re-signup after withdraw creates fresh account ---------- */
+console.log("[7] re-signup after withdraw");
+{
+  const r1 = await workerFetch(req("/api/auth/google/start?agree=1"), env);
+  const loc = new URL(r1.headers.get("location"));
+  const state = loc.searchParams.get("state");
+  const oauthCookie = "sonhae_oauth=" + cookiesOf(r1).sonhae_oauth;
+  globalThis.fetch = async (url) => {
+    if (String(url).includes("oauth2.googleapis.com")) return new Response(JSON.stringify({ access_token: "at-2" }), { status: 200 });
+    return new Response(JSON.stringify({ sub: "google-sub-001", name: "다시온" }), { status: 200 });
+  };
+  const r2 = await workerFetch(req("/api/auth/google/callback?code=c2&state=" + encodeURIComponent(state), { headers: { Cookie: oauthCookie } }), env);
+  globalThis.fetch = realFetch;
+  ok(r2.headers.get("location").includes("oauth=ok"), "re-signup callback ok");
+  const row = db.prepare("SELECT * FROM users").get();
+  eq(row && row.nick, "다시온", "new user row created fresh");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM withdrawn").get().n, 0, "tombstone cleared on re-signup");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM user_state").get().n, 0, "no old state resurrected");
+}
+
+/* ---------- 8. naver start fails cleanly when keys missing ---------- */
+console.log("[8] naver not configured");
+{
+  const r = await workerFetch(req("/api/auth/naver/start?agree=1"), env);
+  eq(r.status, 302, "naver start redirects back");
+  ok(r.headers.get("location").includes("oauth_error=setup"), "naver setup error code");
+}
+
+console.log("\nRESULT pass=" + pass + " fail=" + fail);
+process.exit(fail ? 1 : 0);

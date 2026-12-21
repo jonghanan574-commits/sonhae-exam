@@ -1,14 +1,19 @@
 /* 보험설계사 쪽집게 (sonhae-exam.pages.dev) — Cloudflare Pages Functions (advanced mode _worker.js)
  *
- * 소셜 로그인(카카오 · Google · 네이버)을 실제 OAuth 2.0 으로 처리하는 서버 코드.
- *  - /api/auth/*  → 아래에서 처리
- *  - 그 밖의 경로 → 기존 정적 파일을 env.ASSETS 로 그대로 넘김
+ *  - /api/auth/*      소셜 로그인(카카오 · Google · 네이버) OAuth 2.0 · 세션 · 회원 탈퇴
+ *  - /api/user/*      로그인 사용자별 학습 기록(시험 진도·오답·사주·타로) 동기화 · 이용 기록
+ *  - /api/admin/*     관리자 인증 · 가입자/이용 통계 JSON
+ *  - /admin           관리자 페이지 (관리자 쿠키 없으면 로그인 화면)
+ *  - 그 밖의 경로     기존 정적 파일을 env.ASSETS 로 그대로 넘김
  *
  * Pages 프로젝트 환경변수(설정 > 변수 및 보안 비밀):
- *   AUTH_SECRET            (필수, 세션·상태 쿠키 서명용 랜덤 키)
+ *   AUTH_SECRET            (필수, 세션·상태·관리자 쿠키 서명용 랜덤 키)
  *   KAKAO_REST_API_KEY / KAKAO_CLIENT_SECRET      (카카오 REST API 키 · 클라이언트 시크릿)
  *   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET       (Google OAuth 웹 클라이언트)
  *   NAVER_CLIENT_ID / NAVER_CLIENT_SECRET         (네이버 로그인 앱 — 준비되면 넣으면 바로 동작)
+ *   ADMIN_PASSWORD_HASH    (선택, 기본값은 쪽집게 숨은 관리자와 같은 SHA-256 해시)
+ * Pages Functions 바인딩:
+ *   DB (D1: sonhae-exam-db — users / user_state / events / withdrawn)
  *
  * 제공자 콘솔에 등록해야 하는 리다이렉트 URI:
  *   https://sonhae-exam.pages.dev/api/auth/kakao/callback
@@ -19,8 +24,17 @@
 const APP_ORIGIN = "https://sonhae-exam.pages.dev";
 const OAUTH_COOKIE = "sonhae_oauth";
 const SESSION_COOKIE = "sonhae_sid";
+const ADMIN_COOKIE = "sonhae_admin";
 const OAUTH_TTL_MS = 10 * 60 * 1000;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
+const ADMIN_SECONDS = 12 * 60 * 60;
+const MAX_STATE_BYTES = 200000;
+const MAX_EVENT_DETAIL = 2000;
+const EVENT_KINDS = ["exam_result", "drill_result", "part_result", "saju", "tarot"];
+/* 쪽집게 숨은 관리자(2026-12-07)와 같은 계정 — 비밀번호 평문은 어디에도 두지 않는다. */
+const ADMIN_ID_DEFAULT = "ilhajob79";
+const ADMIN_HASH_DEFAULT = "51711ab93caeb3f244f5614c83aa488610abf156924dc2df27db992da24b92ec";
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 const PROVIDERS = {
   kakao: {
@@ -135,12 +149,62 @@ function redirect(location, cookies) {
   for (const c of cookies || []) headers.append("Set-Cookie", c);
   return new Response(null, { status: 302, headers });
 }
-function json(obj, cookies) {
+function json(obj, cookies, status) {
   const headers = new Headers(BASE_HEADERS);
   headers.set("Content-Type", "application/json; charset=utf-8");
   for (const c of cookies || []) headers.append("Set-Cookie", c);
-  return new Response(JSON.stringify(obj), { status: 200, headers });
+  return new Response(JSON.stringify(obj), { status: status || 200, headers });
 }
+function html(body, cookies, status) {
+  const headers = new Headers(BASE_HEADERS);
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Content-Security-Policy",
+    "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'self'");
+  headers.set("X-Frame-Options", "DENY");
+  for (const c of cookies || []) headers.append("Set-Cookie", c);
+  return new Response(body, { status: status || 200, headers });
+}
+async function readJson(request) {
+  try {
+    const text = await request.text();
+    if (!text) return null;
+    if (text.length > MAX_STATE_BYTES + 20000) return { __tooLarge: true };
+    const o = JSON.parse(text);
+    return (o && typeof o === "object") ? o : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------- time helpers ---------- */
+function isoNow() { return new Date().toISOString(); }
+function kstDay(ms) {
+  return new Date((typeof ms === "number" ? ms : Date.parse(ms || 0)) + KST_OFFSET_MS).toISOString().slice(0, 10);
+}
+function kstDayStart(offsetDays) {
+  const now = Date.now() + KST_OFFSET_MS;
+  const d = new Date(now);
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (offsetDays || 0)) - KST_OFFSET_MS;
+  return new Date(start).toISOString();
+}
+
+/* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
+async function dbRun(env, sql, params) {
+  if (!env || !env.DB) return null;
+  try { return await env.DB.prepare(sql).bind(...(params || [])).run(); } catch (e) { return null; }
+}
+async function dbFirst(env, sql, params) {
+  if (!env || !env.DB) return null;
+  try { return await env.DB.prepare(sql).bind(...(params || [])).first(); } catch (e) { return null; }
+}
+async function dbAll(env, sql, params) {
+  if (!env || !env.DB) return [];
+  try {
+    const r = await env.DB.prepare(sql).bind(...(params || [])).all();
+    return (r && r.results) || [];
+  } catch (e) { return []; }
+}
+function dbReady(env) { return !!(env && env.DB); }
 
 /* ---------- provider config ---------- */
 function providerConfig(provider, env) {
@@ -173,7 +237,40 @@ function parseProfile(provider, data) {
   return null;
 }
 
-/* ---------- handlers ---------- */
+/* ---------- session helpers ---------- */
+async function sessionFromRequest(request, env) {
+  if (!env || !env.AUTH_SECRET) return null;
+  const s = await unsign(readCookie(request, SESSION_COOKIE), env.AUTH_SECRET);
+  if (!s || !s.p || !s.u || !s.e || Date.now() > s.e) return null;
+  return s;
+}
+/* 로그인 세션이 실제 회원(또는 탈퇴하지 않은 회원)인지 확인하며, 필요하면 지난 쿠키 로그인을 회원으로 승격한다. */
+async function currentUser(request, env) {
+  const s = await sessionFromRequest(request, env);
+  if (!s) return null;
+  if (!dbReady(env)) return { uid: s.u, provider: s.p, nick: s.n || DEFAULT_NICK[s.p] || "수험생", agreed: s.a === 1, created_at: null, last_seen_at: null };
+  let row = await dbFirst(env, "SELECT uid, provider, nick, agreed, created_at, last_seen_at, visit_count FROM users WHERE uid = ?", [s.u]);
+  if (!row) {
+    const tomb = await dbFirst(env, "SELECT uid FROM withdrawn WHERE uid = ?", [s.u]);
+    if (tomb) return null;
+    const now = isoNow();
+    const nick = cleanNick(s.n) || DEFAULT_NICK[s.p] || "수험생";
+    await dbRun(env,
+      "INSERT OR IGNORE INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,1)",
+      [s.u, s.p, nick, s.a === 1 ? 1 : 0, now, now]);
+    row = await dbFirst(env, "SELECT uid, provider, nick, agreed, created_at, last_seen_at, visit_count FROM users WHERE uid = ?", [s.u]);
+  }
+  if (!row) return null;
+  const now = isoNow();
+  const lastMs = Date.parse(row.last_seen_at || 0) || 0;
+  if (Date.now() - lastMs > 60000) {
+    await dbRun(env, "UPDATE users SET last_seen_at = ?, visit_count = visit_count + 1 WHERE uid = ?", [now, s.u]);
+    row.last_seen_at = now;
+  }
+  return row;
+}
+
+/* ---------- auth handlers ---------- */
 async function start(provider, url, env) {
   const p = PROVIDERS[provider];
   const clear = clearCookie(OAUTH_COOKIE, "/api/auth");
@@ -256,8 +353,21 @@ async function callback(provider, url, request, env) {
   /* 제공자 고유 ID 는 일방향 해시로만 보관한다 (이메일·이름·토큰은 저장하지 않음). */
   const uid = hex(await sha256(JSON.stringify([provider, c.id, profile.id])));
   const nick = cleanNick(profile.nick) || DEFAULT_NICK[provider] || "수험생";
+  const agreed = flow.a === 1 ? 1 : 0;
+
+  if (dbReady(env)) {
+    const now = isoNow();
+    /* 탈퇴했던 사람이 다시 로그인하면 새 가입으로 본다 (이전 데이터는 이미 삭제됨). */
+    await dbRun(env, "DELETE FROM withdrawn WHERE uid = ?", [uid]);
+    await dbRun(env,
+      "INSERT INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,1) " +
+      "ON CONFLICT(uid) DO UPDATE SET provider = excluded.provider, nick = excluded.nick, agreed = excluded.agreed, " +
+      "last_seen_at = excluded.last_seen_at, visit_count = users.visit_count + 1",
+      [uid, provider, nick, agreed, now, now]);
+  }
+
   const sid = await sign(
-    { p: provider, u: uid, n: nick, a: flow.a === 1 ? 1 : 0, e: Date.now() + SESSION_SECONDS * 1000 },
+    { p: provider, u: uid, n: nick, a: agreed, e: Date.now() + SESSION_SECONDS * 1000 },
     env.AUTH_SECRET
   );
   const q = new URLSearchParams({ oauth: "ok", provider: provider });
@@ -266,19 +376,39 @@ async function callback(provider, url, request, env) {
 
 async function me(request, env) {
   if (!env.AUTH_SECRET) return json({ ok: false });
-  const s = await unsign(readCookie(request, SESSION_COOKIE), env.AUTH_SECRET);
-  if (!s || !s.p || !s.e || Date.now() > s.e) return json({ ok: false });
+  const s = await sessionFromRequest(request, env);
+  if (!s) return json({ ok: false });
+  const row = await currentUser(request, env);
+  if (!row) return json({ ok: false, withdrawn: true }, [clearCookie(SESSION_COOKIE, "/")]);
   return json({
     ok: true,
-    provider: s.p,
-    nick: s.n || DEFAULT_NICK[s.p] || "수험생",
-    uid: s.u || "",
+    provider: row.provider || s.p,
+    nick: row.nick || s.n || DEFAULT_NICK[s.p] || "수험생",
+    uid: s.u,
     agreed: s.a === 1,
+    createdAt: row.created_at || null,
+    lastSeenAt: row.last_seen_at || null,
   });
 }
 
 function logout() {
   return json({ ok: true }, [clearCookie(SESSION_COOKIE, "/")]);
+}
+
+async function withdraw(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const s = await sessionFromRequest(request, env);
+  const uid = u.uid || (s && s.u);
+  if (dbReady(env)) {
+    const now = isoNow();
+    await dbRun(env, "DELETE FROM user_state WHERE uid = ?", [uid]);
+    await dbRun(env, "DELETE FROM events WHERE uid = ?", [uid]);
+    await dbRun(env, "DELETE FROM users WHERE uid = ?", [uid]);
+    /* 같은 쿠키로 다시 들어와도 회원이 되살아나지 않도록 탈퇴 표시만 남긴다 (개인정보 없음). */
+    await dbRun(env, "INSERT INTO withdrawn (uid, withdrawn_at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET withdrawn_at = excluded.withdrawn_at", [uid, now]);
+  }
+  return json({ ok: true, deleted: true }, [clearCookie(SESSION_COOKIE, "/")]);
 }
 
 function providersStatus(env) {
@@ -287,6 +417,287 @@ function providersStatus(env) {
   return json(out);
 }
 
+/* ---------- user data (per-user sync) ---------- */
+async function getState(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const row = dbReady(env)
+    ? await dbFirst(env, "SELECT data, updated_at FROM user_state WHERE uid = ?", [u.uid])
+    : null;
+  let state = null;
+  if (row && row.data) { try { state = JSON.parse(row.data); } catch (e) { state = null; } }
+  return json({ ok: true, uid: u.uid, state: state, updatedAt: row ? row.updated_at : null });
+}
+
+async function postState(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const body = await readJson(request);
+  if (body && body.__tooLarge) return json({ ok: false, error: "too_large" }, null, 413);
+  if (!body || !body.keys || typeof body.keys !== "object") return json({ ok: false, error: "bad_request" }, null, 400);
+  const cleaned = {};
+  let count = 0;
+  for (const k of Object.keys(body.keys)) {
+    if (typeof k !== "string" || k.length > 120) continue;
+    if (!(k.indexOf("sonhae_") === 0 || k.indexOf("partExam.v1.") === 0)) continue;
+    if (k === "sonhae_login.v1" || k === "sonhae_login.prev.v1" || k === "sonhae_sync.v1" || k === "sonhae_reward.v1") continue;
+    const v = body.keys[k];
+    if (typeof v !== "string" || v.length > 120000) continue;
+    cleaned[k] = v;
+    count++;
+    if (count > 300) break;
+  }
+  const data = JSON.stringify({ keys: cleaned, savedAt: isoNow() });
+  if (data.length > MAX_STATE_BYTES) return json({ ok: false, error: "too_large" }, null, 413);
+  const now = isoNow();
+  if (dbReady(env)) {
+    await dbRun(env,
+      "INSERT INTO user_state (uid, data, updated_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+      [u.uid, data, now]);
+    await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
+  }
+  return json({ ok: true, updatedAt: now });
+}
+
+async function postEvent(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const body = await readJson(request);
+  if (!body || EVENT_KINDS.indexOf(body.kind) < 0) return json({ ok: false, error: "bad_request" }, null, 400);
+  let detail = "";
+  if (body.detail != null) {
+    detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    if (detail.length > MAX_EVENT_DETAIL) detail = detail.slice(0, MAX_EVENT_DETAIL);
+  }
+  const now = isoNow();
+  if (dbReady(env)) {
+    await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)", [u.uid, body.kind, detail, now]);
+    await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
+  }
+  return json({ ok: true });
+}
+
+/* ---------- admin ---------- */
+const ADMIN_FAILS = new Map();
+function adminSession(request, env) {
+  if (!env || !env.AUTH_SECRET) return Promise.resolve(null);
+  return unsign(readCookie(request, ADMIN_COOKIE), env.AUTH_SECRET).then((s) => {
+    if (!s || s.a !== 1 || !s.e || Date.now() > s.e) return null;
+    return s;
+  });
+}
+async function adminLogin(request, env) {
+  if (!env.AUTH_SECRET) return json({ ok: false, error: "setup" }, null, 503);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const rec = ADMIN_FAILS.get(ip) || { n: 0, t: 0 };
+  if (Date.now() - rec.t > 10 * 60 * 1000) { rec.n = 0; rec.t = Date.now(); }
+  if (rec.n >= 10) return json({ ok: false, error: "too_many" }, null, 429);
+  const body = await readJson(request);
+  const id = body && typeof body.id === "string" ? body.id.trim() : "";
+  const pw = body && typeof body.password === "string" ? body.password : "";
+  const wantId = String(env.ADMIN_ID || ADMIN_ID_DEFAULT);
+  const wantHash = String(env.ADMIN_PASSWORD_HASH || ADMIN_HASH_DEFAULT).toLowerCase();
+  const gotHash = pw ? hex(await sha256(pw)) : "";
+  if (!id || !pw || !safeEqual(id, wantId) || !safeEqual(gotHash, wantHash)) {
+    rec.n += 1; rec.t = Date.now(); ADMIN_FAILS.set(ip, rec);
+    return json({ ok: false, error: "invalid" }, null, 401);
+  }
+  ADMIN_FAILS.delete(ip);
+  const token = await sign({ a: 1, e: Date.now() + ADMIN_SECONDS * 1000 }, env.AUTH_SECRET);
+  return json({ ok: true }, [cookieHeader(ADMIN_COOKIE, token, "/", ADMIN_SECONDS)]);
+}
+function adminLogout() {
+  return json({ ok: true }, [clearCookie(ADMIN_COOKIE, "/")]);
+}
+
+async function adminStats(request, env) {
+  const sess = await adminSession(request, env);
+  if (!sess) return json({ ok: false, error: "admin_required" }, null, 401);
+  if (!dbReady(env)) return json({ ok: false, error: "db_not_configured" }, null, 503);
+  const now = isoNow();
+  const todayStart = kstDayStart(0);
+  const start14 = kstDayStart(13);
+  const daysList = [];
+  for (let i = 13; i >= 0; i--) daysList.push(kstDay(Date.parse(kstDayStart(i)) + 1000));
+  const dayIndex = {};
+  const days = daysList.map((d, i) => { const o = { day: d, newUsers: 0, active: 0, exams: 0, saju: 0, tarot: 0 }; dayIndex[d] = i; return o; });
+
+  const totalUsers = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users")) || { n: 0 };
+  const newToday = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", [todayStart])) || { n: 0 };
+  const activeToday = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", [todayStart])) || { n: 0 };
+  const stateUsers = (await dbFirst(env, "SELECT COUNT(*) AS n FROM user_state")) || { n: 0 };
+  const provRows = await dbAll(env, "SELECT provider, COUNT(*) AS n FROM users GROUP BY provider");
+  const providers = { kakao: 0, google: 0, naver: 0, other: 0 };
+  for (const r of provRows) {
+    if (providers[r.provider] != null) providers[r.provider] = Number(r.n) || 0;
+    else providers.other += Number(r.n) || 0;
+  }
+  const kindRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events GROUP BY kind");
+  const kindTodayRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? GROUP BY kind", [todayStart]);
+  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0 };
+  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0 };
+  for (const r of kindRows) if (totals[r.kind] != null) totals[r.kind] = Number(r.n) || 0;
+  for (const r of kindTodayRows) if (todays[r.kind] != null) todays[r.kind] = Number(r.n) || 0;
+
+  /* 최근 14일 추이 — KST 날짜로 버킷 */
+  const userRows14 = await dbAll(env, "SELECT created_at, last_seen_at FROM users WHERE created_at >= ? OR last_seen_at >= ?", [start14, start14]);
+  for (const r of userRows14) {
+    if (r.created_at >= start14) { const i = dayIndex[kstDay(r.created_at)]; if (i != null) days[i].newUsers++; }
+    if (r.last_seen_at >= start14) { const i = dayIndex[kstDay(r.last_seen_at)]; if (i != null) days[i].active++; }
+  }
+  const ev14 = await dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind IN ('exam_result','saju','tarot')", [start14]);
+  for (const r of ev14) {
+    const i = dayIndex[kstDay(r.created_at)];
+    if (i == null) continue;
+    if (r.kind === "exam_result") days[i].exams++;
+    else if (r.kind === "saju") days[i].saju++;
+    else if (r.kind === "tarot") days[i].tarot++;
+  }
+
+  const userRows = await dbAll(env,
+    "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
+    "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500");
+  const perUid = {};
+  const cntRows = await dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind");
+  for (const r of cntRows) {
+    const o = perUid[r.uid] || (perUid[r.uid] = {});
+    o[r.kind] = Number(r.n) || 0;
+  }
+  const users = userRows.map((r) => {
+    const c = perUid[r.uid] || {};
+    return {
+      uid: r.uid, uid8: String(r.uid || "").slice(0, 8),
+      provider: r.provider, nick: r.nick, agreed: !!r.agreed,
+      createdAt: r.created_at, lastSeenAt: r.last_seen_at, visitCount: Number(r.visit_count) || 1,
+      exam: c.exam_result || 0, drill: c.drill_result || 0, part: c.part_result || 0,
+      saju: c.saju || 0, tarot: c.tarot || 0,
+      stateUpdatedAt: r.state_updated_at || null, stateBytes: Number(r.state_bytes) || 0,
+    };
+  });
+  const nickOf = {};
+  for (const u of users) nickOf[u.uid] = u.nick;
+  const evRows = await dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60");
+  const events = evRows.map((r) => ({ ts: r.created_at, uid8: String(r.uid || "").slice(0, 8), nick: nickOf[r.uid] || "", kind: r.kind, detail: r.detail || "" }));
+
+  return json({
+    ok: true, generatedAt: now,
+    summary: {
+      users: Number(totalUsers.n) || 0, newToday: Number(newToday.n) || 0, activeToday: Number(activeToday.n) || 0,
+      stateUsers: Number(stateUsers.n) || 0,
+      examTotal: totals.exam_result, examToday: todays.exam_result,
+      drillTotal: totals.drill_result, drillToday: todays.drill_result,
+      partTotal: totals.part_result, partToday: todays.part_result,
+      sajuTotal: totals.saju, sajuToday: todays.saju,
+      tarotTotal: totals.tarot, tarotToday: todays.tarot,
+    },
+    providers: providers,
+    days: days,
+    users: users,
+    events: events,
+  });
+}
+
+/* ---------- admin page (서버에서 인증 확인 후에만 대시보드 HTML) ---------- */
+function adminPage(authed) {
+  const head = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="robots" content="noindex,nofollow"><title>보험설계사 쪽집게 · 관리자</title>' +
+    '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">' +
+    '<style>' +
+    '*{box-sizing:border-box}body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.02em}' +
+    '.wrap{max-width:1120px;margin:0 auto;padding:22px 16px 60px}' +
+    '.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}.top img{width:34px;height:34px;border-radius:10px}' +
+    '.top b{font-size:17px;font-weight:800}.top span{font-size:11.5px;color:#64748B;font-weight:700;display:block}' +
+    '.top .sp{flex:1}.btn{border:1px solid #CBD5E1;background:#fff;border-radius:10px;padding:8px 13px;font-size:12.5px;font-weight:800;color:#334155;cursor:pointer;text-decoration:none}' +
+    '.btn.pri{background:#0F172A;color:#fff;border-color:#0F172A}' +
+    '.card{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:18px;box-shadow:0 4px 16px rgba(15,23,42,.05)}' +
+    '.login{max-width:380px;margin:9vh auto 0}.login h1{margin:0 0 4px;font-size:21px;font-weight:800}' +
+    '.login p{margin:0 0 16px;font-size:12.5px;color:#64748B;line-height:1.6}' +
+    '.fld{display:block;margin-bottom:11px}.fld span{display:block;font-size:11.5px;font-weight:800;color:#475569;margin-bottom:5px}' +
+    '.fld input{width:100%;height:46px;border:1.4px solid #CBD5E1;border-radius:12px;padding:0 13px;font-size:15px;font-weight:700}' +
+    '.err{min-height:18px;color:#DC2626;font-size:12px;font-weight:800;margin-bottom:8px}' +
+    '.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}' +
+    '.st{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:14px 15px}' +
+    '.st small{display:block;font-size:11px;font-weight:800;color:#64748B;margin-bottom:5px}' +
+    '.st b{display:block;font-size:24px;font-weight:900;line-height:1.1}.st i{display:block;font-style:normal;font-size:11px;font-weight:700;color:#0EA5E9;margin-top:4px}' +
+    '.grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:14px}' +
+    '.h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px}.h small{font-size:11px;color:#64748B;font-weight:700}' +
+    '.bars{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:6px}' +
+    '.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}' +
+    '.col .bar{width:100%;max-width:22px;background:#0EA5E9;border-radius:5px 5px 2px 2px;min-height:2px;transition:height .3s}' +
+    '.col .bar2{background:#F59E0B;border-radius:2px;min-height:0}' +
+    '.col .lb{font-size:8.5px;color:#94A3B8;font-weight:700;white-space:nowrap}' +
+    '.cols{display:flex;gap:4px}.cols .c{flex:1;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 4px;background:#F8FAFC;border-radius:8px}.cols .c b{display:block;font-size:14px;color:#0F172A}' +
+    '.tbl{width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;padding:8px 6px;font-size:10.5px;color:#64748B;border-bottom:1px solid #E2E8F0;white-space:nowrap}' +
+    '.tbl td{padding:8px 6px;border-bottom:1px solid #F1F5F9;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}' +
+    '.tbl tr:hover td{background:#F8FAFC}.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900}' +
+    '.k{background:#FEE500;color:#3C1E1E}.g{background:#E0F2FE;color:#0369A1}.n{background:#DCFCE7;color:#166534}.o{background:#E2E8F0;color:#334155}' +
+    '.num{font-variant-numeric:tabular-nums}.muted{color:#94A3B8;font-weight:700}' +
+    '.search{width:240px;height:34px;border:1px solid #CBD5E1;border-radius:10px;padding:0 10px;font-size:12px;font-weight:700;margin-left:auto}' +
+    '.scroll{max-height:420px;overflow:auto;-webkit-overflow-scrolling:touch}' +
+    '.ev{display:flex;gap:8px;padding:7px 0;border-bottom:1px solid #F1F5F9;font-size:11.5px;font-weight:700;color:#334155}.ev time{color:#94A3B8;font-weight:700;font-size:10.5px;flex:0 0 auto}' +
+    '@media(max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}.search{width:100%;margin-left:0}}' +
+    '</style></head><body>';
+  if (!authed) {
+    return head +
+      '<div class="wrap"><div class="login card"><h1>관리자 로그인</h1>' +
+      '<p>보험설계사 쪽집게 관리자 대시보드입니다.<br>쪽집게 관리자 계정으로 로그인해 주세요.</p>' +
+      '<label class="fld"><span>아이디</span><input id="aid" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="관리자 아이디"></label>' +
+      '<label class="fld"><span>비밀번호</span><input id="apw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>' +
+      '<div class="err" id="aerr"></div>' +
+      '<button class="btn pri" id="ago" style="width:100%;height:46px;font-size:14px">로그인</button>' +
+      '<p style="margin-top:12px"><a class="btn" href="/">← 앱으로 돌아가기</a></p></div></div>' +
+      '<script>(function(){' +
+      'function go(){var id=document.getElementById("aid").value.trim(),pw=document.getElementById("apw").value;' +
+      'var e=document.getElementById("aerr");e.textContent="";if(!id||!pw){e.textContent="아이디와 비밀번호를 모두 입력해 주세요.";return;}' +
+      'var b=document.getElementById("ago");b.disabled=true;b.textContent="확인 중…";' +
+      'fetch("/api/admin/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id,password:pw})})' +
+      '.then(function(r){return r.json().catch(function(){return {};});}).then(function(d){if(d&&d.ok){location.reload();return;}' +
+      'b.disabled=false;b.textContent="로그인";e.textContent=(d&&d.error==="too_many")?"시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.":"아이디 또는 비밀번호가 맞지 않습니다.";' +
+      'document.getElementById("apw").value="";}).catch(function(){b.disabled=false;b.textContent="로그인";e.textContent="네트워크 오류가 났어요. 다시 시도해 주세요.";});}' +
+      'document.getElementById("ago").onclick=go;["aid","apw"].forEach(function(id){document.getElementById(id).addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();go();}});});' +
+      '})();</script></body></html>';
+  }
+  return head +
+    '<div class="wrap">' +
+    '<div class="top"><img src="/icons/icon-192.png" alt=""><div><b>보험설계사 쪽집게 · 관리자</b><span>가입자 · 시험 · 오늘의 운세 이용 현황</span></div>' +
+    '<span class="sp"></span><a class="btn" href="/" target="_blank" rel="noopener">앱 열기</a>' +
+    '<button class="btn" id="arefresh">새로고침</button><button class="btn" id="aout">로그아웃</button></div>' +
+    '<div class="stats" id="statCards"></div>' +
+    '<div class="grid2">' +
+    '<div class="card"><h2 class="h">최근 14일 추이 <small><span style="color:#0EA5E9">■</span> 시험 채점 <span style="color:#F59E0B">■</span> 신규 가입</small></h2><div class="bars" id="chart"></div></div>' +
+    '<div class="card"><h2 class="h">가입 경로</h2><div class="cols" id="provs"></div>' +
+    '<h2 class="h" style="margin-top:14px">오늘 이용</h2><div class="cols" id="todayUse"></div></div>' +
+    '</div>' +
+    '<div class="card" style="margin-bottom:14px"><h2 class="h">가입자 목록 <small id="uCount"></small><input class="search" id="usearch" type="search" placeholder="닉네임 · 경로 검색"></h2>' +
+    '<div class="scroll"><table class="tbl"><thead><tr><th>닉네임</th><th>경로</th><th>가입일시</th><th>최근 접속</th><th>접속</th><th>시험</th><th>OX</th><th>파트</th><th>사주</th><th>타로</th><th>기록</th></tr></thead><tbody id="uBody"><tr><td colspan="11" class="muted">불러오는 중…</td></tr></tbody></table></div></div>' +
+    '<div class="card"><h2 class="h">최근 이용 기록</h2><div class="scroll" id="evList"></div></div>' +
+    '<p style="font-size:11px;color:#94A3B8;font-weight:700;margin-top:14px" id="genAt"></p>' +
+    '</div>' +
+    '<script>(function(){' +
+    'var DATA=null;var $=function(id){return document.getElementById(id);};' +
+    'function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;"}[c];});}' +
+    'function dt(s){if(!s)return "-";var d=new Date(s);if(isNaN(d))return "-";var p=function(n){return (n<10?"0":"")+n;};return d.getFullYear()+"."+p(d.getMonth()+1)+"."+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());}' +
+    'var PK={kakao:"k",google:"g",naver:"n"};var PN={kakao:"카카오",google:"구글",naver:"네이버"};var KN={exam_result:"시험 채점",drill_result:"OX 세트",part_result:"파트 세트",saju:"사주",tarot:"타로"};' +
+    'function render(d){DATA=d;var s=d.summary;' +
+    'var cards=[["총 가입자",s.users,"오늘 신규 "+s.newToday+"명"],["오늘 접속",s.activeToday,"총 가입자 중 최근 24시간"],["시험 채점",s.examTotal,"오늘 "+s.examToday+"회"],["오늘의 운세",s.sajuTotal+s.tarotTotal,"사주 "+s.sajuTotal+" · 타로 "+s.tarotTotal],["사주 조회",s.sajuTotal,"오늘 "+s.sajuToday+"회"],["타로 조회",s.tarotTotal,"오늘 "+s.tarotToday+"회"],["OX·파트 세트",s.drillTotal+s.partTotal,"오늘 "+(s.drillToday+s.partToday)+"회"],["기록 동기화",s.stateUsers,"서버에 저장된 사용자"]];' +
+    '$("statCards").innerHTML=cards.map(function(c){return "<div class=\\"st\\"><small>"+esc(c[0])+"</small><b>"+Number(c[1]).toLocaleString()+"</b><i>"+esc(c[2])+"</i></div>";}).join("");' +
+    'var maxE=1;d.days.forEach(function(x){maxE=Math.max(maxE,x.exams,x.newUsers);});' +
+    '$("chart").innerHTML=d.days.map(function(x){return "<div class=\\"col\\" title=\\""+x.day+" · 시험 "+x.exams+" · 신규 "+x.newUsers+"\\"><div class=\\"bar\\" style=\\"height:"+Math.round(x.exams/maxE*92)+"px\\"></div><div class=\\"bar bar2\\" style=\\"height:"+Math.round(x.newUsers/maxE*40)+"px\\"></div><div class=\\"lb\\">"+x.day.slice(5).replace("-","/")+"</div></div>";}).join("");' +
+    'var pv=d.providers;$("provs").innerHTML=["kakao","google","naver","other"].map(function(k){return "<div class=\\"c\\">"+(({kakao:"카카오",google:"구글",naver:"네이버",other:"기타"})[k])+"<b>"+pv[k]+"</b></div>";}).join("");' +
+    '$("todayUse").innerHTML=[["시험",s.examToday],["사주",s.sajuToday],["타로",s.tarotToday]].map(function(c){return "<div class=\\"c\\">"+c[0]+"<b>"+c[1]+"</b></div>";}).join("");' +
+    '$("uCount").textContent="총 "+d.users.length+"명";renderUsers();' +
+    '$("evList").innerHTML=d.events.length?d.events.map(function(e){return "<div class=\\"ev\\"><time>"+dt(e.ts)+"</time><span>"+esc(e.nick||e.uid8)+" · "+esc(KN[e.kind]||e.kind)+"</span><span class=\\"muted\\">"+esc(e.detail||"").slice(0,80)+"</span></div>";}).join(""):"<div class=\\"ev muted\\">아직 기록이 없습니다</div>";' +
+    '$("genAt").textContent="마지막 갱신 "+dt(d.generatedAt)+" · 30초마다 자동 갱신";}' +
+    'function renderUsers(){if(!DATA)return;var q=($("usearch").value||"").trim().toLowerCase();' +
+    'var rows=DATA.users.filter(function(u){return !q||(u.nick||"").toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||"").toLowerCase().indexOf(q)>=0||(u.uid8||"").indexOf(q)>=0;});' +
+    '$("uBody").innerHTML=rows.length?rows.map(function(u){return "<tr><td>"+esc(u.nick||"수험생")+"</td><td><span class=\\"pill "+(PK[u.provider]||"o")+"\\">"+esc(PN[u.provider]||u.provider)+"</span></td><td class=\\"num\\">"+dt(u.createdAt)+"</td><td class=\\"num\\">"+dt(u.lastSeenAt)+"</td><td class=\\"num\\">"+u.visitCount+"</td><td class=\\"num\\">"+u.exam+"</td><td class=\\"num\\">"+u.drill+"</td><td class=\\"num\\">"+u.part+"</td><td class=\\"num\\">"+u.saju+"</td><td class=\\"num\\">"+u.tarot+"</td><td class=\\"num\\">"+(u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+"KB":"-")+"</td></tr>";}).join(""):"<tr><td colspan=\\"11\\" class=\\"muted\\">표시할 가입자가 없습니다</td></tr>";}' +
+    'function load(){fetch("/api/admin/stats",{credentials:"same-origin",cache:"no-store"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error==="db_not_configured"){$("statCards").innerHTML="<div class=\\"st\\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>";}}).catch(function(){});}' +
+    '$("usearch").addEventListener("input",renderUsers);$("arefresh").onclick=load;' +
+    '$("aout").onclick=function(){fetch("/api/admin/logout",{method:"POST",credentials:"same-origin"}).then(function(){location.reload();});};' +
+    'load();setInterval(load,30000);})();</script></body></html>';
+}
+
+/* ---------- router ---------- */
 async function handleAuth(request, env, url) {
   const parts = url.pathname.split("/").filter(Boolean); /* api, auth, ... */
   const route = parts.slice(2).join("/");
@@ -294,6 +705,7 @@ async function handleAuth(request, env, url) {
   if (request.method === "GET" && route === "providers") return providersStatus(env);
   if (request.method === "GET" && route === "me") return me(request, env);
   if (request.method === "POST" && route === "logout") return logout();
+  if (request.method === "POST" && route === "withdraw") return withdraw(request, env);
 
   const m = /^(kakao|naver|google)\/(start|callback)$/.exec(route);
   if (request.method === "GET" && m) {
@@ -305,14 +717,39 @@ async function handleAuth(request, env, url) {
       return redirect(APP_ORIGIN + "/?oauth_error=failed&provider=" + provider, [clearCookie(OAUTH_COOKIE, "/api/auth")]);
     }
   }
-  return json({ ok: false, error: "not_found" });
+  return json({ ok: false, error: "not_found" }, null, 404);
+}
+
+async function handleApi(request, env, url) {
+  const path = url.pathname;
+  if (path === "/api/auth" || path.startsWith("/api/auth/")) return handleAuth(request, env, url);
+
+  if (path === "/api/user/state") {
+    if (request.method === "GET") return getState(request, env);
+    if (request.method === "POST") return postState(request, env);
+    return json({ ok: false, error: "method_not_allowed" }, null, 405);
+  }
+  if (path === "/api/user/event") {
+    if (request.method === "POST") return postEvent(request, env);
+    return json({ ok: false, error: "method_not_allowed" }, null, 405);
+  }
+  if (path === "/api/admin/login" && request.method === "POST") return adminLogin(request, env);
+  if (path === "/api/admin/logout" && request.method === "POST") return adminLogout();
+  if (path === "/api/admin/stats" && request.method === "GET") return adminStats(request, env);
+  if (path === "/api/admin/me" && request.method === "GET") {
+    const s = await adminSession(request, env);
+    return json({ ok: !!s });
+  }
+  return json({ ok: false, error: "not_found" }, null, 404);
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/auth" || url.pathname.startsWith("/api/auth/")) {
-      return handleAuth(request, env, url);
+    if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
+    if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html") {
+      const sess = await adminSession(request, env);
+      return html(adminPage(!!sess));
     }
     return env.ASSETS.fetch(request);
   },
