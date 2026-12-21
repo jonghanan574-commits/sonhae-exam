@@ -1,9 +1,17 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="launch">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#F6F6FF">
+<meta name="theme-color" content="#3833B2">
+<style>
+  /* Match the installed app even before the rest of the page arrives. */
+  html.launch body{background:transparent}
+  html.launch{height:100%}
+  html.launch,.splash{
+    background:#3833B2 radial-gradient(ellipse at 46% 38%,#5967ec,#3833b2 50%,#1e215c);
+  }
+</style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,6 +26,102 @@
 <title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 4,000문항)</title>
 <meta name="description" content="2026 손해보험·생명보험 설계사 모의고사 각 51회, 회당 손해보험 50문항·생명보험 40문항, 볼펜 필기와 보기 소거, 즉시 해설과 실전 채점, 나와 보험 사주팔자와 오늘의 타로 3장.">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e.error))});addEventListener("unhandledrejection",function(e){window.__errs.push("promise:"+String(e.reason))});</script>
+<style>
+  /* ---------- splash · 1단계 금빛 체크 → 2단계 흰색 + (ㅡ→ㅣ) ---------- */
+  .splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;
+    line-height:1.5;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Arial,sans-serif;
+    will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
+  .splash.waiting{opacity:1!important;visibility:visible!important}
+  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
+  .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
+  .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
+  .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
+  .splash .sp-ck path{fill:none;stroke:#fff0ad;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:1;stroke-dashoffset:1}
+  .splash .sp-ck .k1{animation:spDraw .30s cubic-bezier(.42,.02,.32,1) .16s forwards}
+  .splash .sp-ck .k2{animation:spDraw .46s cubic-bezier(.42,.02,.32,1) .46s forwards}
+  .splash .sp-pl{opacity:0;transform:scale(.92);
+    animation:spPlIn .46s cubic-bezier(.2,.7,.3,1) 1.28s forwards, spPlOut .50s cubic-bezier(.4,0,.55,1) 2.30s forwards}
+  .splash .sp-pl svg{width:94px;height:94px;overflow:visible;display:block;margin:0 auto}
+  .splash .sp-pl path{fill:none;stroke:#fff;stroke-width:16;stroke-linecap:round;
+    stroke-dasharray:1;stroke-dashoffset:1}
+  .splash .sp-pl .h{animation:spDraw .38s cubic-bezier(.35,.08,.28,1) 1.42s forwards}
+  .splash .sp-pl .v{animation:spDraw .34s cubic-bezier(.35,.08,.28,1) 1.82s forwards}
+  .splash .sp-bn{margin-top:15px;font-size:21px;font-weight:900;letter-spacing:-.045em;color:white;opacity:0;
+    animation:spUp .40s ease 1.98s forwards}
+  .splash .sp-bn em{font-style:normal;color:#ffe46e;margin-left:4px}
+  .splash .sp-bs{margin-top:4px;font-size:13px;font-weight:800;color:#dbdeff;letter-spacing:-.01em;opacity:0;
+    animation:spUp .40s ease 2.06s forwards}
+  @keyframes spDraw{to{stroke-dashoffset:0}}
+  @keyframes spUp{to{opacity:1;transform:none}}
+  @keyframes spCkStage{0%{opacity:0;transform:scale(.94)}12%{opacity:1;transform:scale(1)}72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
+  @keyframes spPlIn{to{opacity:1;transform:scale(1)}}
+  @keyframes spPlOut{to{opacity:0;transform:scale(1.06)}}
+  @keyframes splashOut{to{opacity:0;visibility:hidden}}
+  @media (prefers-reduced-motion:reduce){
+    .splash{display:none}
+  }
+</style>
+<script defer src="./fortune-readings.js"></script>
+<script defer src="/vod-openings.js?v=20261221e"></script>
+</head>
+<body>
+
+<div class="splash waiting" id="splash" aria-hidden="true">
+  <div class="sp-stage sp-ck">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <path class="k1" d="M44 104L80 141" pathLength="1"/>
+      <path class="k2" d="M80 141L156 56" pathLength="1"/>
+    </svg>
+  </div>
+  <div class="sp-stage sp-pl">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <path class="h" d="M52 100H148" pathLength="1"/>
+      <path class="v" d="M100 52V148" pathLength="1"/>
+    </svg>
+    <div class="sp-bn">보험설계사 <em>쪽집게</em></div>
+    <div class="sp-bs">2026 최신 개정판</div>
+  </div>
+</div>
+
+<script>
+// Receive early taps while the rest of this document is still streaming.
+(function(){
+  var sp = document.getElementById("splash");
+  var theme = document.querySelector('meta[name="theme-color"]');
+  var ready = false, ended = false, fallback;
+  function finish(){
+    ended = true;
+    clearTimeout(fallback);
+    if(!ready) return;
+    sp.remove();
+    document.documentElement.classList.remove("launch");
+    theme.content = "#F6F6FF";
+  }
+  function skip(){
+    if(!ready){ finish(); return; }
+    if(sp.classList.contains("skip")) return;
+    sp.classList.add("skip");
+    clearTimeout(fallback);
+    fallback = setTimeout(finish, 200);
+  }
+  sp.addEventListener("touchstart", skip, {passive:true});
+  sp.addEventListener("click", skip);
+  sp.addEventListener("animationend", function(e){
+    if(e.target===sp && e.animationName==="splashOut") finish();
+  });
+  document.addEventListener("sonhae-ready", function(){
+    ready = true;
+    if(ended || matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
+    else {
+      sp.classList.remove("waiting");
+      // The animation clock starts at first paint. Keep the timeout as recovery only.
+      fallback = setTimeout(finish, 4200);
+    }
+  }, {once:true});
+})();
+</script>
+
 <style>
   :root{
     --bg:#F8FAFC; --card:#FFFFFF; --ink:#111827; --sub:#4B5563; --line:#E5E7EB;
@@ -51,39 +155,6 @@
   #scrSolve{padding:0;display:none;flex-direction:column;overflow:hidden;background:var(--bg)}
   #scrSolve.on{display:flex}
   .page{padding:0 16px}
-
-  /* ---------- splash · 1단계 파란 체크 → 2단계 보라 + (ㅡ→ㅣ) ---------- */
-  .splash{position:fixed;inset:0;z-index:300;background:#FFFFFF;display:grid;place-items:center;overflow:hidden;
-    color:var(--ink);will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
-  .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
-  .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
-  .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
-  .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
-  .splash .sp-ck path{fill:none;stroke:#0EA5E9;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
-    stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-ck .k1{animation:spDraw .30s cubic-bezier(.42,.02,.32,1) .16s forwards}
-  .splash .sp-ck .k2{animation:spDraw .46s cubic-bezier(.42,.02,.32,1) .46s forwards}
-  .splash .sp-pl{opacity:0;transform:scale(.92);
-    animation:spPlIn .46s cubic-bezier(.2,.7,.3,1) 1.28s forwards, spPlOut .50s cubic-bezier(.4,0,.55,1) 2.30s forwards}
-  .splash .sp-pl svg{width:124px;height:124px;overflow:visible;display:block;margin:0 auto}
-  .splash .sp-pl path{fill:none;stroke:#7C3AED;stroke-width:16;stroke-linecap:round;
-    stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-pl .h{animation:spDraw .38s cubic-bezier(.35,.08,.28,1) 1.42s forwards}
-  .splash .sp-pl .v{animation:spDraw .34s cubic-bezier(.35,.08,.28,1) 1.82s forwards}
-  .splash .sp-bn{margin-top:15px;font-size:16px;font-weight:900;letter-spacing:-.045em;color:#111827;opacity:0;
-    animation:spUp .40s ease 1.98s forwards}
-  .splash .sp-bn em{font-style:normal;color:#7C3AED;margin-left:4px}
-  .splash .sp-bs{margin-top:4px;font-size:10.5px;font-weight:800;color:#8B93A1;letter-spacing:-.01em;opacity:0;
-    animation:spUp .40s ease 2.06s forwards}
-  @keyframes spDraw{to{stroke-dashoffset:0}}
-  @keyframes spUp{to{opacity:1;transform:none}}
-  @keyframes spCkStage{0%{opacity:0;transform:scale(.94)}12%{opacity:1;transform:scale(1)}72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
-  @keyframes spPlIn{to{opacity:1;transform:scale(1)}}
-  @keyframes spPlOut{to{opacity:0;transform:scale(1.06)}}
-  @keyframes splashOut{to{opacity:0;visibility:hidden}}
-  @media (prefers-reduced-motion:reduce){
-    .splash{display:none}
-  }
 
   /* ---------- top bar ---------- */
   .top{border-bottom:1px solid var(--line);background:rgba(255,255,255,.92);backdrop-filter:blur(14px);z-index:9}
@@ -1942,14 +2013,6 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
  #scrHome button:active{transform:translateY(2px) scale(.98)}
 }
 
-/* Intro uses the same colors as the glass and crest on Home. */
-#splash{background:radial-gradient(ellipse at 46% 38%,#5967ec,#3833b2 50%,#1e215c)}
-#splash .sp-ck path{stroke:#fff0ad}
-#splash .sp-pl path{stroke:#fff}
-#splash .sp-pl svg{width:94px;height:94px}
-#splash .sp-bn{font-size:21px;color:white}
-#splash .sp-bn em{color:#ffe46e}
-#splash .sp-bs{font-size:13px;color:#dbdeff}
 #scrHome .hq:before{inset:0;background:linear-gradient(220deg,#fff2 12%,transparent 42%);transform:none;border-radius:inherit;width:100%;height:100%}
 #scrHome .h-duo{margin-top:18px}
 @media(min-width:900px){
@@ -2032,28 +2095,6 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
 @media(min-width:600px){#scrExams .rgrid{grid-template-columns:repeat(5,minmax(0,1fr))}#scrExams .rc{min-height:72px}}
 @media(max-width:359px){.exam-cards{gap:8px}.exam-cards button{padding-inline:11px}#scrExams .page{padding-inline:10px}}
 </style>
-<script defer src="./fortune-readings.js"></script>
-<script defer src="/vod-openings.js?v=20261221e"></script>
-</head>
-<body>
-
-<div class="splash" id="splash" aria-hidden="true">
-  <div class="sp-stage sp-ck">
-    <svg viewBox="0 0 200 200" aria-hidden="true">
-      <path class="k1" d="M44 104L80 141" pathLength="1"/>
-      <path class="k2" d="M80 141L156 56" pathLength="1"/>
-    </svg>
-  </div>
-  <div class="sp-stage sp-pl">
-    <svg viewBox="0 0 200 200" aria-hidden="true">
-      <path class="h" d="M52 100H148" pathLength="1"/>
-      <path class="v" d="M100 52V148" pathLength="1"/>
-    </svg>
-    <div class="sp-bn">보험설계사 <em>쪽집게</em></div>
-    <div class="sp-bs">2026 최신 개정판</div>
-  </div>
-</div>
-
 <!-- ============ LOGIN / ONBOARDING ============ -->
 <section id="login" aria-hidden="true" aria-label="시작하기">
   <div class="lg-in">
@@ -2836,7 +2877,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221e-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221f-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -6782,31 +6823,8 @@ var PENTS78 = [
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
 
-  // 홈과 로그인을 미리 준비한 채 체크 표시와 쪽집게 로고를 재생한다.
-  (function(){
-    var sp = $("splash");
-    if(!sp) return;
-    var fallback = setTimeout(finish, 3300);
-    function finish(){
-      clearTimeout(fallback);
-      sp.remove();
-    }
-    function skip(){
-      if(sp.classList.contains("skip")) return;
-      sp.classList.add("skip");
-      clearTimeout(fallback);
-      fallback = setTimeout(finish, 200);
-    }
-    if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches){
-      finish();
-      return;
-    }
-    sp.addEventListener("touchstart", skip, {passive:true});
-    sp.addEventListener("click", skip);
-    sp.addEventListener("animationend", function(e){
-      if(e.target===sp && e.animationName==="splashOut") finish();
-    });
-  })();
+  // 로그인과 홈이 준비된 뒤에만 인트로 아래의 화면을 드러낸다.
+  document.dispatchEvent(new Event("sonhae-ready"));
   startNavigation();
 })();
 </script>
