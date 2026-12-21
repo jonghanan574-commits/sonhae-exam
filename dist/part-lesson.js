@@ -1,4 +1,4 @@
-import {guide,examples,cases,practice,topic,check,proof} from './part-voice.js?v=20261218d';
+import {guide,examples,cases,practice,topic,check,proof} from './part-voice.js?v=20261221b';
 import {createVoices} from './part-audio.js?v=20261219c';
 // 파트별 공략 해석 영상. 같은 장면 목록에서 도표, 한국어 해설, 탐색 시간을 만든다.
 const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -237,7 +237,7 @@ function fraction(r){
     dots(n,d)+box(`${d}분의 ${n} ${Number.isInteger(n*100/d)?'=':'≈'} ${fmt(n*100/d)}%`,'pl-rule',.51);
 }
 export function slides(q,choice){
-  const {m,a,o,t}=q,wrong=choice!==a,fire=t==='화재보험 80% 기준',frames=[];
+  const {m,a,o,t}=q,wrong=choice!=null&&choice!==a,fire=t==='화재보험 80% 기준',frames=[];
   // A negative word in a case description does not imply a negative question.
   const [unit,direction]=topic[q.ref]||[];
   const exception=direction==='except';
@@ -350,7 +350,7 @@ export function slides(q,choice){
       exception?'적용 범위에서 벗어난 항목이 정답이에요.':negative?'틀린 설명을 고르는 문제에서는 잘못된 문장이 정답이에요.':`${dist+1}번과 ${a+1}번의 차이를 확인하세요.`,
       exception?'outsideEnd':negative?'except':'conditions');
   }
-  const verdict=wrong?`${choice+1}번을 골랐지만, 정답은 ${a+1}번입니다.`:`맞았어요. 정답은 ${a+1}번입니다.`;
+  const verdict=choice==null?"정답은 "+(a+1)+"번입니다.":wrong?`${choice+1}번을 골랐지만, 정답은 ${a+1}번입니다.`:`맞았어요. 정답은 ${a+1}번입니다.`;
   add(2,wrong?'내 답과 정답':'정답 확인', (wrong?option(q,choice,'내가 고른 답',true,.01):'')+
     option(q,a,exception?'정답 · 예외':negative?'정답 · 틀린 설명':'정답',false,.18),verdict,
     'answer');
@@ -815,7 +815,7 @@ const lessonStyle=`
 export function movie(root,q,choice,playIcon,pauseIcon){
   if(!document.getElementById('partLessonStyle')){
     const sheet=document.createElement('style');
-    sheet.id='partLessonStyle';sheet.textContent=lessonStyle;document.head.append(sheet);
+    sheet.id='partLessonStyle';sheet.textContent=lessonStyle.replaceAll('#scrParts',':is(#scrParts,#lifeVod)');document.head.append(sheet);
   }
   const list=slides(q,choice);
   let duration=0;

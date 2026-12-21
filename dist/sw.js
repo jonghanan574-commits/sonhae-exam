@@ -3,13 +3,13 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261221a";
+const VERSION = "sonhae-cbt-v20261221b";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
 // A newly opened lesson can finish downloading through the previous worker
 // while this one is installing. Only reuse exact lesson asset URLs from it.
-const PREVIOUS_LESSONS = "sonhae-cbt-v20261219c-core";
+const PREVIOUS_LESSONS = "sonhae-cbt-v20261221a-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
@@ -52,14 +52,32 @@ self.addEventListener("install", (event) => {
   );
 });
 
+// These indexes kept their original import URLs. Retire only the old
+// narration mappings and the four excerpts unique to ref 937. Other
+// questions still need the shared recordings and choice prompts.
+const VOICE_INDEXES = ["/part-2.json", "/vod-study.js", "/vod-bank.js", "/part-voice.js", "/part-proof.json"];
+async function retireOldNarration(keys) {
+  const oldExam = ["vod-s8-31-1748-166", "vod-s8-31-1914-221", "vod-m7-unit-14-595-87"];
+  const retired = [
+    ...oldExam.flatMap(id => ["/speech-v1/"+id+".mp3", "/speech-v2/"+id+".mp3"]),
+    "/speech-e/31-1748-387.mp3", "/speech-p2/31-1748-387.mp3"
+  ];
+  await Promise.all(keys.filter(k => k === SPEECH || k === PREVIOUS_LESSONS).map(async k => {
+    const cache = await caches.open(k);
+    const paths = k === SPEECH ? retired : [...VOICE_INDEXES, ...retired];
+    await Promise.all(paths.map(path => cache.delete(path, {ignoreSearch:true})));
+  }));
+}
+
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(
-        keys
+      Promise.all([
+        retireOldNarration(keys).catch(() => null),
+        ...keys
           .filter((k) => k !== CORE && k !== PREVIOUS_LESSONS && k !== SPEECH && k !== DATA && k !== FONTS)
           .map((k) => caches.delete(k))
-      )
+      ])
     ).then(() => self.clients.claim())
   );
 });
@@ -159,7 +177,7 @@ self.addEventListener("fetch", (event) => {
 
   const audio = CLEAN_EXAM.test(path) || CLEAN_PART.test(path) || VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
-  const partData = /^\/part-(?:[0-3]|proof)\.json$/.test(path);
+  const partData = path === "/life-v1.json" || /^\/part-(?:[0-3]|proof)\.json$/.test(path);
   if (partData || /^\/part-(study|map|battle|lesson|voice|audio)\.js$/.test(path) ||
       audio || CASE_ASSET.test(path) || LAZY_ASSETS.includes(path)) {
     if (req.headers.has("range")) return;
@@ -173,8 +191,8 @@ self.addEventListener("fetch", (event) => {
       async function lookup(){
         const hit=await cache.match(req).catch(()=>null);
         if(valid(hit))return hit;
-        // B and C share the question sets. Never reuse old navigation pages
-        // or unversioned scripts.
+        // Do not resurrect stale narration metadata from the previous worker.
+        if(VOICE_INDEXES.includes(path))return null;
         if(partData || audio || CASE_ASSET.test(path) || (path.endsWith(".js") && url.searchParams.has("v"))){
           return caches.match(req,{cacheName:PREVIOUS_LESSONS}).catch(()=>null);
         }

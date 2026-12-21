@@ -1,6 +1,6 @@
 let lesson,loading;
 function loadLesson(){
-  return loading??=import('./part-lesson.js?v=20261219c').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261221b').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js?v=20261219c';
 import { createMap } from './part-map.js?v=20261219c';
@@ -159,7 +159,8 @@ const style = `
 export function createParts(el,subjects,read,save,go,back,home) {
   const css = document.createElement('style');
   css.textContent = style;
-  document.head.append(css);
+  const lessonStyle=document.getElementById('partLessonStyle');
+  document.head.insertBefore(css,lessonStyle);
   const cache = [];
   const battle = createBattle(el);
   const renderMap = createMap(el,subjects,read,go);
@@ -311,4 +312,16 @@ export function createParts(el,subjects,read,save,go,back,home) {
     }
   });
   return {render,stop};
+}
+
+// Reuse the part lesson without changing the user's part-study progress.
+export function examMovie(module,root,question,choice){
+  if(!document.getElementById('examLessonStyle')){
+    const css=document.createElement('style');
+    css.id='examLessonStyle';
+    css.textContent=style.replaceAll('#scrParts','#lifeVod');
+    const lessonStyle=document.getElementById('partLessonStyle');
+    document.head.insertBefore(css,lessonStyle);
+  }
+  return module.movie(root,question,choice,playIcon,pauseIcon);
 }
