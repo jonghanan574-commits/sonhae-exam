@@ -21,7 +21,7 @@ const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
 assert(script, 'Missing VOD player');
 const access = 'window.testBoard=(ctx,w,h)=>{wide=w>h;return Board(ctx,w,h)};';
 vm.runInContext(script.replace(/function Board\s*\(/, access + '$&'), app, { filename: 'index.html' });
-for (const name of ['vod-art.js', 'vod-study.js', 'vod-scenes.js', 'vod-bank.js', 'vod-1.js']) {
+for (const name of ['vod-openings.js','vod-art.js', 'vod-study.js', 'vod-scenes.js', 'vod-bank.js', 'vod-1.js']) {
   vm.runInContext(read(name), app, { filename: name });
 }
 
@@ -111,6 +111,11 @@ for (const [roundIndex, { round, questions }] of rounds.entries()) {
       const scene = round === 1
         ? app.VOD_STUDY.first(app.VOD_SCENES[key](), i)
         : app.VOD_BANK(round, i, q);
+      const first=app.vodOpening(round,i);
+      assert.equal(first.sub,scene.sub);
+      assert.equal(first.caption,scene.segs[0].cap);
+      assert.equal(first.topic,app.VOD_STUDY.topicName(round,i));
+      assert.equal(first.duration,Math.round(scene.alignment.dur));
       checkLesson(scene);
     } catch (error) {
       throw new Error('Lesson ' + key + ' failed', { cause: error });

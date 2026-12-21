@@ -76,15 +76,24 @@ async function main(){
           // completes. An actual Back must still cancel a pending video.
           await open(1,3);await start();
           const firstExtension=page.waitForRequest('**/vod-1.js*');
-          await page.evaluate(()=>{
+          await page.evaluate(async()=>{
             window.addEventListener('popstate',()=>{window.closedStep=true;},{once:true});
             document.querySelector('#vodClose').click();
+            // Let the history observer see Close before the next tap. The new
+            // player opens synchronously, even while its module is blocked.
+            await Promise.resolve();
+            await Promise.resolve();
             document.querySelector('#vodList [data-r="1"][data-vod="3"]').click();
           });
           await Promise.all([firstExtension,page.waitForFunction(()=>window.closedStep)]);
+          assert(await page.isVisible('#vod.on'));
+          assert.equal(await page.textContent('#vodTitle'),'1회 4번');
+          assert.equal(await page.textContent('#vodCap'),await page.evaluate(()=>window.vodOpening(1,3).caption));
+          assert(!await page.isVisible('#vodHint'));
           if(mode==='back'){
             await page.goBack();
-            await page.waitForSelector('#modal.on',{state:'detached'});
+            await page.waitForSelector('#vod.on',{state:'detached'});
+            assert(await page.isVisible('#vodList'));
           }
           release();
           if(mode==='rapid'){
@@ -101,6 +110,13 @@ async function main(){
           console.log('PASS',mode,width,height);return;
         }
         await open(2,1);
+        assert(!await page.isVisible('#vodHint'));
+        assert.doesNotMatch(await page.innerText('#vod'),/준비 중|강의를 준비|음성 연결 중/);
+        if(mode==='delay'){
+          // The first shot must already move while every MP3 response is held.
+          await page.waitForFunction(()=>hits>1);
+          assert.equal(await page.evaluate(()=>tracks.length),0);
+        }
         if(['audio','delay','scripts'].includes(mode)){
           await page.waitForFunction(()=>Number(document.querySelector('#vodProg').ariaValueNow)>0);
           assert.equal(await page.evaluate(()=>tracks.length),0);

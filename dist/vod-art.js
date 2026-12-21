@@ -14,23 +14,6 @@
   function cell(g,str,x,y,fs,col,k,width,height,align="center",weight=800){
     g.text(str,x,y,fs,col,k,{align,middle:true,maxW:width,maxH:height,w:weight});
   }
-  // 금액과 '원'을 한 단위로 묶고, 긴 문장은 전체 문단이 상자 안에 들어갈 때까지 줄 폭을 조절한다.
-  function wrap(s,limit,max=Infinity){
-    const words=s.trim().replace(/\s+/g," ").replace(/(\d[조억천백만]*) 원/g,"$1\u00a0원").split(" ");
-    let rows;
-    do{
-      rows=[];
-      let line="";
-      for(let word of words){
-        if(line && line.length+1+word.length>limit){rows.push(line);line="";}
-        while(word.length>limit){rows.push(word.slice(0,limit));word=word.slice(limit);}
-        line+=(line?" ":"")+word;
-      }
-      if(line)rows.push(line);
-      limit++;
-    }while(rows.length>max);
-    return rows.map(v=>v.replace(/\u00a0/g," "));
-  }
   function gradient(g, top, bottom, c1, c2) {
     return g.grad(g.W*.15,g.H*top,g.W*.85,g.H*bottom,[[0,c1],[1,c2]]);
   }
@@ -511,5 +494,5 @@
   }
 
 
-  Object.assign(art,{text,cell,wrap,icon,impact,heading,renderPage,review,gradient});
+  Object.assign(art,{text,cell,icon,impact,heading,renderPage,review,gradient});
 })(window.VOD_ART);

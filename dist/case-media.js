@@ -49,6 +49,30 @@
     const options=group.split(" ");
     return options[specific && group!==primary ? 0 : step%options.length];
   }
+  // Keep a small set of decoded opening photographs, shared by both players.
+  // Never fetch a movie or any sound for a card that has not been opened.
+  // A compact sheet of the actual first frames fills the same crop while
+  // the full-size WebP and the MP4 decoder catch up.
+  const sheet=new Image();
+  if(!navigator.connection?.saveData){
+    sheet.decoding='async';
+    sheet.src='/vod-posters.webp?v=20261221e';
+  }
+  const covers=new Map();
+  function cover(id){
+    let image=covers.get(id);
+    if(!image || (image.complete && !image.naturalWidth)){
+      image=new Image();
+      image.decoding="async";
+      image.src="/cases/"+id+".webp";
+      if(covers.size>=4)covers.delete(covers.keys().next().value);
+      covers.set(id,image);
+    }
+    return image;
+  }
+  function warm(topic,question,text=""){
+    if(!navigator.connection?.saveData)cover(select(topic,question,text,0));
+  }
   function create(topic,question){
     const save=!!navigator.connection?.saveData;
     const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -96,10 +120,7 @@
         pause();release();
         if(video.hasAttribute("src")){video.removeAttribute("src");video.load();}
         source=id;failed=false;previous=-1;
-        if(!stills.has(id)){
-          const img=new Image();img.decoding="async";img.src="/cases/"+id+".webp";
-          stills.set(id,img);
-        }
+        if(!stills.has(id))stills.set(id,cover(id));
         if(!save && !reduced){
           fetchShot(id);
         }
@@ -126,12 +147,19 @@
       }
       const frame=!failed && video.readyState>=2 && video.videoWidth?video:stills.get(id);
       const sw=frame.videoWidth||frame.naturalWidth, sh=frame.videoHeight||frame.naturalHeight;
-      if(!sw || !sh)return false;
+      if(!sw || !sh){
+        const n=window.vodPosterIds?.indexOf(id)??-1;
+        if(n<0 || !sheet.naturalWidth)return false;
+        const scale=Math.max(w/192,h/108);
+        const cw=w/scale,ch=h/scale;
+        ctx.drawImage(sheet,(n%5)*192+(192-cw)/2,Math.floor(n/5)*108+(108-ch)/2,cw,ch,x,y,w,h);
+        return true;
+      }
       const scale=Math.max(w/sw,h/sh);
       ctx.drawImage(frame,(sw-w/scale)/2,(sh-h/scale)/2,w/scale,h/scale,x,y,w,h);
       return true;
     }
     return {draw,pause,destroy};
   }
-  window.CaseMedia={create,select};
+  window.CaseMedia={create,select,warm};
 })();

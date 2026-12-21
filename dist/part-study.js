@@ -1,14 +1,16 @@
 let lesson,loading;
 function loadLesson(){
-  return loading??=import('./part-lesson.js?v=20261221b').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  if(!loading)import('/case-media.js?v=20261221e').catch(()=>{});
+  return loading??=import('./part-lesson.js?v=20261221e').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js?v=20261219c';
 import { createMap } from './part-map.js?v=20261219c';
 // 파트별 공략 · 과목 카드를 열 때만 로드. 저장 단위는 과목과 세트의 0 기반 인덱스.
 const symbols = '①②③④';
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
-const bank = new Map();
-function fetchBank(s) {
+const bank = new Map(), cache=[];
+export function prepareSubject(s) {
+  if(!navigator.connection?.saveData)loadLesson().catch(()=>{});
   if (!bank.has(s)) {
     const pending = fetch(`./part-${s}.json`).then(async res => {
       if (!res.ok) throw Error('load');
@@ -16,7 +18,7 @@ function fetchBank(s) {
       if (data.subject !== s || data.sets.length !== 50 || !data.sets.every(set =>
         set.length === 20 && set.every(q => q.o.length === 4 && Number.isInteger(q.a) && q.o[q.a])))
         throw Error('invalid dataset');
-      return data.sets;
+      return cache[s]=data.sets;
     }).catch(e => { bank.delete(s); throw e; });
     bank.set(s,pending);
   }
@@ -161,7 +163,6 @@ export function createParts(el,subjects,read,save,go,back,home) {
   css.textContent = style;
   const lessonStyle=document.getElementById('partLessonStyle');
   document.head.insertBefore(css,lessonStyle);
-  const cache = [];
   const battle = createBattle(el);
   const renderMap = createMap(el,subjects,read,go);
   let state, sets, record, questions, stopMovie, loadID=0;
@@ -186,18 +187,6 @@ export function createParts(el,subjects,read,save,go,back,home) {
     el.classList.toggle('pe-map',view==='sets'||view==='find');
     el.style.setProperty('--pc',subject.c);
     el.style.setProperty('--ps',subject.cs);
-    if (!cache[s]) {
-      const id=loadID;
-      el.innerHTML=header(subject.nm,subject.tag,true)+'<div class="pe-wrap">문제를 불러오고 있어요…</div>';
-      fetchBank(s).then(data=>{
-        cache[s]=data;
-        if(id===loadID) render(page);
-      },()=>{
-        if(id===loadID) el.innerHTML=header(subject.nm,subject.tag,true)+
-          `<div class="pe-wrap"><div class="pe-card">과목을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.${button('retry','다시 불러오기','pe-film')}</div></div>`;
-      });
-      return;
-    }
     sets=cache[s];
     if(view==='sets'||view==='find')return renderMap(page,sets);
     const book=read(s);
@@ -224,17 +213,17 @@ export function createParts(el,subjects,read,save,go,back,home) {
       return;
     }
     if(state.view==='movie' && correctIndex(answers[i])){
-      el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+'<div class="pe-movie"></div>';
-      const root=el.querySelector('.pe-movie'),id=loadID;
-      if(lesson)stopMovie=lesson.movie(root,questions[i],answers[i],playIcon,pauseIcon);
-      else {
-        root.textContent='해설을 준비하고 있어요…';
-        loadLesson().then(()=>{
-          if(id===loadID)stopMovie=lesson.movie(root,questions[i],answers[i],playIcon,pauseIcon);
-        }).catch(()=>{
-          if(id===loadID)root.innerHTML='인터넷 연결을 확인해 주세요.'+button('retry','다시 불러오기','pe-film');
-        });
+      const id=loadID;
+      function playLesson(){
+        if(id!==loadID)return;
+        el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+'<div class="pe-movie"></div>';
+        stopMovie=lesson.movie(el.querySelector('.pe-movie'),questions[i],answers[i],playIcon,pauseIcon);
       }
+      if(lesson)playLesson();
+      else loadLesson().then(playLesson).catch(()=>{
+        if(id===loadID)el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+
+          '<div class="pe-wrap">인터넷 연결을 확인해 주세요.'+button('retry','다시 불러오기','pe-film')+'</div>';
+      });
       return;
     }
     loadLesson().catch(()=>{});

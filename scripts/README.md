@@ -1,5 +1,7 @@
 # 보험설계사 쪽집게 음성 빌드
 
+강의 제목, 첫 자막, 길이, 사례 사진이 바뀌면 ImageMagick을 설치한 환경에서 `node scripts/build-openings.cjs`를 실행한다. 생성한 `dist/vod-openings.js`와 `dist/vod-posters.webp`도 함께 반영한다.
+
 운영 배포에는 `dist`와 로그인 처리기, 두 종류의 해설 음원이 필요하다.
 저장소 루트에서 아직 존재하지 않는 출력 디렉터리로 빌드한다.
 

@@ -482,7 +482,9 @@ function loadExcerpt(span,first=0){
 export function warmLesson(q,choice){
   try{
     if(localStorage.getItem('parts.voice.v1')==='off')return;
-    loadExcerpt(slides(q,choice)[0].spans[0]).catch(()=>{});
+    const first=slides(q,choice)[0];
+    window.CaseMedia?.warm(q.t||q.k||'',q.q,q.m?q.q:first.caption);
+    loadExcerpt(first.spans[0]).catch(()=>{});
   }catch{}
 }
 async function decodeClip(span,first=0){
@@ -590,7 +592,7 @@ function narration(root,list){
     stop();base=at;
     if(!enabled){captions(at);return;}
     const id=token,deadline=wall()+1.6;
-    label('준비 중');
+    label('남성 해설');
     prime();
     try{
       if(!ac)throw Error('audio unavailable');
@@ -835,9 +837,11 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const [toggle,speed,restart,audio]=root.querySelectorAll('.pe-controls button');
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false;
-  let media,canvas,ctx,disposed=false;
+  let media,canvas,ctx,disposed=false,filmLead=0,filmStart=0;
   // Optional photographic examples never block the original graphics or audio.
-  import('/case-media.js?v=20261219a').then(()=>{
+  if(window.CaseMedia){
+    try{media=window.CaseMedia.create(q.t||q.k||'',q.q);}catch{}
+  }else import('/case-media.js?v=20261221e').then(()=>{
     if(disposed)return;
     media=window.CaseMedia.create(q.t||q.k||'',q.q);
     draw();
@@ -858,9 +862,12 @@ export function movie(root,q,choice,playIcon,pauseIcon){
       const scale=Math.min(devicePixelRatio||1,2);
       if(canvas.width!==Math.round(w*scale))canvas.width=Math.round(w*scale);
       if(canvas.height!==Math.round(h*scale))canvas.height=Math.round(h*scale);
-      const running=playing&&!dragging&&voice.ready&&!reduce;
+      const running=playing&&!dragging&&!reduce;
+      // The opening shot can move while the first narration sample decodes.
+      if(k===0 && running && !voice.ready && filmStart)
+        filmLead=Math.min(1.6,(performance.now()-filmStart)*voice.rate/1000);
       const painted=media.draw(ctx,0,0,canvas.width,canvas.height,{
-        time:t-f.start,playing:running,rate:voice.rate,text:k===0&&q.m?q.q:f.caption,step:k
+        time:t-f.start+(k===0?filmLead:0),playing:running,rate:voice.rate,text:k===0&&q.m?q.q:f.caption,step:k
       });
       if(!painted)ctx.clearRect(0,0,canvas.width,canvas.height);
       canvas.parentElement.classList.toggle('pl-photo',!!painted);
@@ -933,11 +940,16 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     if(next && t>=duration)t=0;
     toggle.innerHTML=next?pauseIcon:playIcon;
     toggle.setAttribute('aria-label',next?'일시정지':'재생');
-    if(next&&!dragging)voice.play(t);else {voice.stop();pauseMedia();}
+    if(next&&!dragging){
+      filmStart=t===0?performance.now():0;
+      if(!t)filmLead=0;
+      voice.play(t);
+    }else {voice.stop();pauseMedia();}
     draw();
     if(playing)raf=requestAnimationFrame(frame);
   }
   function seek(value){
+    filmLead=filmStart=0;
     t=Math.max(0,Math.min(duration,value));
     if(t>=duration){setPlaying(false);return;}
     if(playing&&!dragging)voice.play(t);
