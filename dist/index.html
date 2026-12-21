@@ -650,8 +650,13 @@
   .inst-btn:active{transform:scale(.97)}
 
   /* install guide */
-  .gline{background:#EAF1FF;border:1px solid #D5E1FB;color:#1E3576;border-radius:13px;padding:12px;
-    font-size:12px;font-weight:800;line-height:1.55;margin:4px 0 12px;letter-spacing:-.02em}
+  .gline{background:#EAF1FF;border:1px solid #D5E1FB;color:#1E3576;border-radius:13px;
+    font-size:12px;line-height:1.55;margin:4px 0 12px;letter-spacing:-.02emword-break:keep-all;text-wrap:balance}
+  .install-guide summary {
+    cursor: pointer;
+    padding: 14px 16px;
+    font-weight: 700;
+  }
   .gstep{display:flex;align-items:flex-start;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;
     padding:12px;margin-bottom:8px}
   .gstep i{flex:0 0 auto;width:21px;height:21px;border-radius:99px;background:var(--soft);color:var(--brand);
@@ -2558,11 +2563,13 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     <div class="grip"></div>
     <div class="sc-hd"><b>폰에 앱으로 설치하기</b><span>10초면 끝</span></div>
     <div class="sbody">
-      <div class="gline" id="installHint">크롬 브라우저 우측 상단 ⋮ → 앱 설치를 누르면 끝이에요.</div>
-      <div class="gstep"><i>1</i><div><b>크롬으로 이 페이지 열기</b><span>카톡·네이버 같은 앱 안에서 열려 있으면 설치가 안 돼요. 우측 상단 ⋮ → 다른 브라우저로 열기</span></div></div>
-      <div class="gstep"><i>2</i><div><b>주소창 오른쪽 ⋮ 누르기</b><span>크롬 기준 오른쪽 위 점 3개 메뉴</span></div></div>
-      <div class="gstep"><i>3</i><div><b>앱 설치 · 홈 화면에 추가</b><span>목록에 '앱 설치'가 없으면 '홈 화면에 추가'를 눌러도 똑같이 앱처럼 열려요</span></div></div>
-      <div class="gnote">설치하면 인터넷이 느리거나 끊겨도 열리고, 열어 둔 회차 답안이 그대로 남습니다.</div>
+      <details class="install-guide" id="installGuide" open>
+        <summary class="gline" id="installHint">크롬 브라우저 우측 상단 ⋮ → 앱 설치를 누르면 끝이에요.</summary>
+        <div class="gstep"><i>1</i><div><b>크롬으로 이 페이지 열기</b><span>카톡·네이버 같은 앱 안에서 열려 있으면 설치가 안 돼요. 우측 상단 ⋮ → 다른 브라우저로 열기</span></div></div>
+        <div class="gstep"><i>2</i><div><b>주소창 오른쪽 ⋮ 누르기</b><span>크롬 기준 오른쪽 위 점 3개 메뉴</span></div></div>
+        <div class="gstep"><i>3</i><div><b>앱 설치 · 홈 화면에 추가</b><span>목록에 '앱 설치'가 없으면 '홈 화면에 추가'를 눌러도 똑같이 앱처럼 열려요</span></div></div>
+        <div class="gnote">설치하면 인터넷이 느리거나 끊겨도 열리고, 열어 둔 회차 답안이 그대로 남습니다.</div>
+      </details>
     </div>
     <div class="sacts">
       <button type="button" class="pri" id="installCopy">주소 복사</button>
@@ -2906,7 +2913,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261221f-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222b-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -4410,6 +4417,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     } else {
       var hint = $("installHint");
       if(hint) hint.textContent = installHintText();
+      $("installGuide").open = true;
       openSheet("installSheet");
     }
   });
