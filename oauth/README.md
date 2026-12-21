@@ -7,7 +7,7 @@
 - account `3aa1808ce48fe353550932178ebaf9b4` / project `sonhae-exam` / `https://sonhae-exam.pages.dev`
 - Functions: `uses_functions: true` (advanced mode `_worker.bundle`). Direct Upload API 로 배포 (`wrangler` 미설치).
 - D1 바인딩 `DB` → **`sonhae-exam-db`** (`2387a0d7-edc2-4710-a044-fa0b6a833436`, 2026-12-22 생성)
-  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음)
+  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음) — 전체 스키마는 `oauth/schema.sql`
 - 환경변수(secret 은 대시보드에서만 보임, vault 에도 있음):
   - `AUTH_SECRET` (secret) — 세션·OAuth 상태·관리자 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`
   - `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) — 일하잡과 공유

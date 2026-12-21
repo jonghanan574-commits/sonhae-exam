@@ -1,0 +1,39 @@
+-- 보험설계사 쪽집게 D1 (sonhae-exam-db) 스키마 · 2026-12-22
+--   wrangler d1 execute sonhae-exam-db --remote --file=oauth/schema.sql
+--   또는 Cloudflare API POST /accounts/{account_id}/d1/database/{database_id}/query 로 문장별 실행
+-- 데이터베이스: sonhae-exam-db (2387a0d7-edc2-4710-a044-fa0b6a833436)
+
+CREATE TABLE IF NOT EXISTS users (
+  uid TEXT PRIMARY KEY,              -- SHA-256(JSON.stringify([provider, clientId, providerUserId])) — 원본 식별자·이메일 저장 안 함
+  provider TEXT NOT NULL,            -- kakao | google | naver
+  nick TEXT NOT NULL DEFAULT '',     -- 제공자 표시 닉네임(최대 20자)
+  agreed INTEGER NOT NULL DEFAULT 0, -- 약관·개인정보처리방침 동의 여부
+  created_at TEXT NOT NULL,          -- 가입 일시 (UTC ISO)
+  last_seen_at TEXT NOT NULL,        -- 최근 접속 일시 (UTC ISO)
+  visit_count INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS user_state (
+  uid TEXT PRIMARY KEY,
+  data TEXT NOT NULL,                -- JSON: {"keys":{"sonhae_exam50.v20261202":"…","sonhae_saju.v1":"…",…},"savedAt":"…"}
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid TEXT NOT NULL,
+  kind TEXT NOT NULL,                -- exam_result | drill_result | part_result | saju | tarot
+  detail TEXT,
+  created_at TEXT NOT NULL
+);
+
+-- 회원 탈퇴 후 같은 쿠키로 계정이 되살아나지 않도록 남기는 표시(개인정보 없음, uid 해시만)
+CREATE TABLE IF NOT EXISTS withdrawn (
+  uid TEXT PRIMARY KEY,
+  withdrawn_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid);
+CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind, created_at);
+CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
+CREATE INDEX IF NOT EXISTS idx_users_seen ON users(last_seen_at);
