@@ -1852,6 +1852,16 @@
   .sj-oe .row.top .tr i{background:linear-gradient(90deg,#0284C7,#7DD3FC)}
   .sj-oe .row.zero .tr i{background:#E5E7EB}
   .sj-oe .ct{flex:0 0 30px;text-align:right;font-size:9.5px;font-weight:900;color:#6B7280;font-variant-numeric:tabular-nums}
+  /* 십신(十神) 분포 칩 — 2026-12-22 */
+  .sj-gods{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .sj-gods .gj{display:inline-flex;align-items:center;gap:4px;background:#F8FAFC;border:1px solid #E5E7EB;border-radius:99px;padding:5px 9px;font-size:10.5px;font-weight:800;color:#374151;line-height:1}
+  .sj-gods .gj b{font-weight:900}
+  .sj-gods .gj i{font-style:normal;font-size:9px;font-weight:700;color:#9CA3AF}
+  .sj-gods .gj em{font-style:normal;font-size:9px;font-weight:900;color:#7C3AED;font-variant-numeric:tabular-nums}
+  .sj-gods .gj.main{background:linear-gradient(150deg,#F5F0FF,#EDE9FE);border-color:#C4B5FD;color:#5B21B6}
+  .sj-gods .gj.main i{color:#8B5CF6}
+  .sj-gods .gj.main em{color:#6D28D9}
+  .sj-gods .gj.more{color:#9CA3AF}
   .sj-sec .big{display:flex;align-items:center;gap:8px;margin-top:9px}
   .sj-sec .big .sc{font-size:26px;font-weight:900;letter-spacing:-.05em;color:#111827;line-height:1}
   .sj-sec .big .sc small{font-size:10px;font-weight:800;color:#9CA3AF;margin-left:1px}
@@ -2911,7 +2921,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222e-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222f-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -5396,14 +5406,17 @@ var PENTS78 = [
           toast("광고를 끝까지 보면 결과가 열려요", "잠시 후 다시 시도해 주세요");
           return;
         }
+        metricHit("ad_done");
         rwMark(kind); adTrack(kind, {}); done();
       };
+      metricHit("ad_start");
       try { br.showRewarded(kind); return; } catch (e) { window.__sonhaeRewardDone = null; if (btn) btn.classList.remove("busy"); }
     }
     /* 광고 브릿지 없음 — 사용자가 막히지 않게 아주 짧은 전환만 보여 주고 결과로 */
     if (btn) btn.classList.add("busy");
     if (sub) sub.textContent = "결과 준비 중…";
     if (note) note.textContent = "잠시만 기다려 주세요";
+    metricHit("ad_fallback");
     setTimeout(function () { rwMark(kind); if (btn) btn.classList.remove("busy"); adTrack(kind, {}); done(); }, 850);
   }
   function rwRenderSaju() {
@@ -5991,7 +6004,7 @@ var PENTS78 = [
       h: (SJ.h == null ? "m" : SJ.h), c: (SJ.c || "s"), g: (SJ.g === "f" ? "f" : "m")};
     saveMap(SAJUKEY, SJ);
   }
-  function lfSajuStart() {
+  function lfSajuStart(force) {
     lfTitle("나와 보험 · 사주팔자", false);
     sjFill(false);
     sjHoursRender();
@@ -5999,6 +6012,14 @@ var PENTS78 = [
     for (var i = 0; i < bs.length; i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-c") === (SJ.c || "s"));
     var gs = $("sjGen") ? $("sjGen").querySelectorAll("button") : [];
     for (var gi = 0; gi < gs.length; gi++) gs[gi].classList.toggle("on", gs[gi].getAttribute("data-g") === (SJ.g === "f" ? "f" : "m"));
+    /* 2026-12-22: 저장된 생년월일·시·성별이 유효하고 사주 결과를 한 번이라도 본 기록이 있으면
+       입력 폼을 건너뛰고 마지막 결과를 바로 보여 준다. 다시 입력(force=true)은 폼을 연다. */
+    if (!force && sjHasSaju() && sjViewed()) {
+      sjFillValues();
+      lfShow("lfSaju");
+      sjShow();
+      return;
+    }
     $("sjOut").innerHTML = "";
     $("sjForm").hidden = false;
     rwRenderSaju();
@@ -6069,10 +6090,279 @@ var PENTS78 = [
     "계약운이 잠시 눌려 있습니다. 무리하게 밀기보다 기존 고객을 챙기고 기본을 다지는 데 힘을 쓰세요."
   ];
 
+  /* =========================================================
+     명리 확장(2026-12-22) — 일간 10천간 · 십신(十神) · 신강/신약 · 보완 기운 · 오늘 일진
+     같은 생년월일·태어난 시·성별이면 항상 같은 결과가 나온다(무작위 없음).
+     월지·일지·년지·시지와 천간의 음양·오행 생극으로 십신을 계산하고,
+     오늘 일진(일간·일지)과 내 일간·일지의 상생·상극·비화·합충을 본다.
+     ========================================================= */
+  var GOD_NAMES = ["비견", "겁재", "식신", "상관", "편재", "정재", "편관", "정관", "편인", "정인"];
+  var GOD_HANJA = ["比肩", "劫財", "食神", "傷官", "偏財", "正財", "偏官", "正官", "偏印", "正印"];
+  var GOD_KW = [
+    ["자립", "주관"], ["경쟁", "추진"], ["표현", "재능"], ["재치", "비판"], ["활동", "기회"],
+    ["성실", "관리"], ["압박", "도전"], ["규율", "신뢰"], ["직관", "탐구"], ["배움", "포용"]
+  ];
+  var GOD_BONUS = [3, 1, 5, 3, 2, 4, -2, 1, 5, 4];
+  var BR_BONUS = {hug: 5, tri: 4, gen: 4, out: 1, same: 2, control: -4, clash: -8, neutral: 0};
+  var BR_REL_SHORT = {hug: "육합", clash: "충", tri: "삼합", same: "비화", gen: "상생(받음)", out: "상생(나눔)", control: "상극", neutral: "무난"};
+  var BR_REL_TXT = {
+    hug: "오늘 일진의 지지가 내 일지와 육합을 이뤄 사람과의 합이 잘 맞는 날입니다. 상담·설명처럼 말로 하는 공부가 잘 풀립니다.",
+    clash: "오늘 일진의 지지가 내 일지와 충을 이뤄 마음이 급해지기 쉬운 날입니다. 평소보다 한 번 더 확인하는 습관이 약이 됩니다.",
+    tri: "오늘 일진의 지지가 내 일지와 삼합을 이뤄 기운이 모이는 날입니다. 함께 공부하거나 설명을 들으면 잘 흡수됩니다.",
+    same: "오늘 일진의 지지가 내 일간과 같은 기운(비화)이라 익숙한 결로 움직이는 날입니다. 아는 문제일수록 끝까지 읽어 실수를 막으세요.",
+    gen: "오늘 일진의 지지가 내 일간을 북돋는 상생의 기운이라 흐름이 부드러운 날입니다. 새 단원을 열거나 어려운 해설을 읽기 좋습니다.",
+    out: "오늘 일진의 지지가 내 기운을 밖으로 흘려보내는 날입니다. 남에게 설명해 주면 내게 더 남으니, 가르치듯 복습해 보세요.",
+    control: "오늘 일진의 지지가 내 일간과 상극을 이루어 긴장이 오는 날입니다. 무리한 양보다 익숙한 문제의 복습이 안전합니다.",
+    neutral: "오늘 일진의 지지가 내 일간과 크게 부딪히거나 합하지 않아 무난한 날입니다. 정해 둔 분량만 차분히 채우면 충분합니다."
+  };
+
+  /* 10천간 일간별 고유 해석 — 성향(STEM_CORE) · 상담 강점(STEM_SALES) · 공부법(STEM_STUDY) · 주의점(STEM_CARE) */
+  var STEM_CORE = [
+    "갑(甲)목 일간은 하늘을 향해 곧게 뻗는 큰 나무입니다. 리더십과 책임감이 강하고 한번 정한 방향을 끝까지 밀고 나가는 추진력이 있습니다. 반대로 휘어지는 데 서툴러 고집으로 비칠 수 있어요.",
+    "을(乙)목 일간은 바람에 유연하게 흔들리며 자라는 덩굴과 풀입니다. 상황에 맞춰 부드럽게 적응하면서도 자기 목표를 놓치지 않는 끈질김이 있습니다. 사람의 마음을 읽는 섬세함이 타고난 무기입니다.",
+    "병(丙)화 일간은 하늘 한가운데 태양입니다. 밝고 솔직하며 자리에 들어서는 순간 분위기를 데우는 힘이 있습니다. 감추는 데 서툴러 기분이 얼굴에 그대로 드러나는 것이 약점입니다.",
+    "정(丁)화 일간은 어둠 속에서도 흔들리지 않는 촛불입니다. 조용하지만 안쪽에 뜨거운 열정을 품고 있고, 한 가지 주제를 끝까지 파고드는 집중력을 지녔습니다. 감정의 변화가 은근히 깊습니다.",
+    "무(戊)토 일간은 산처럼 묵직한 신뢰입니다. 쉽게 흔들리지 않고 맡은 일을 끝까지 책임지는 안정감이 있습니다. 다만 변화를 받아들이는 속도가 느려 기회를 놓칠 수 있어요.",
+    "기(己)토 일간은 곡식과 채소를 키우는 텃밭입니다. 현실 감각과 생활력이 좋고 주변 사람을 세심하게 챙깁니다. 안으로는 생각이 많고 걱정이 앞서는 면이 있습니다.",
+    "경(庚)금 일간은 단단한 원석과 칼입니다. 결단력과 추진력이 강하고 옳고 그름을 분명히 가립니다. 돌아가는 말보다 본론으로 들어가는 직설적인 화법이 무기가 됩니다.",
+    "신(辛)금 일간은 세공된 보석과 칼날입니다. 섬세한 미감과 정확함을 갖고 있어 남들이 흘려보내는 작은 차이를 잡아냅니다. 자존심이 강해 지적을 오래 곱씹는 경향이 있어요.",
+    "임(壬)수 일간은 바다와 큰 강입니다. 시야가 넓고 흐름을 읽는 전략가 기질이 있습니다. 생각의 폭이 커서 한 자리에 묶이기보다 넓게 연결 지으며 움직입니다.",
+    "계(癸)수 일간은 이슬비와 샘물입니다. 조용히 스며들어 사람의 마음을 열고, 기억해야 할 것을 오래 남기는 힘이 있습니다. 남의 감정을 잘 느껴 상처도 쉽게 받습니다."
+  ];
+  var STEM_SALES = [
+    "상담에서는 제의를 세우고 큰 그림부터 설명하는 힘이 강합니다. 고객에게 왜 이 보장이 필요한지를 장기적인 관점에서 그려 주면 신뢰를 얻기 쉽습니다.",
+    "상담에서는 상대의 말투와 표정을 곧잘 읽고 부드럽게 맞장구치는 힘이 강합니다. 거절당해도 자세를 바꿔 다시 접근하는 유연함이 있습니다.",
+    "상담에서는 첫인상의 밝은 에너지로 고객의 경계를 풀어 놓는 데 강합니다. 어려운 보험 용어를 쉬운 말로 바꿔 말하는 재주가 있어 설명이 귀에 잘 들어옵니다.",
+    "상담에서는 한 사람의 사연을 깊이 들어 주고 정곡을 찌르는 한마디를 건네는 데 강합니다. 다소 조용해도 상담을 마치고 나면 이 사람이 내 얘기를 다 들었다는 인상을 남깁니다.",
+    "상담에서는 변함없는 태도와 두터운 믿음이 강점입니다. 지인과 장기 고객이 안심하고 맡겨 주며, 반복 연락에도 끈기 있게 응대합니다.",
+    "상담에서는 고객의 집안 형편과 걱정을 꼼꼼히 챙겨 현실적인 플랜을 내는 데 강합니다. 생활 밀착형 보장 설명이 잘 먹힙니다.",
+    "상담에서는 불필요한 말을 덜고 핵심부터 짚어 주는 깔끔한 설명이 강점입니다. 보험료와 보장을 숫자로 비교해 주면 고객이 결정을 내리기 쉬워집니다.",
+    "상담에서는 디테일한 약관 비교와 세부 보장 설명이 강점입니다. 흠결 없는 정확한 안내로 이 사람에게 맡기면 실수 없겠다는 신뢰를 줍니다.",
+    "상담에서는 고객의 상황을 넓게 그려 주는 데 강합니다. 여러 상품을 연결해 큰 그림으로 제안하는 설명이 잘 통합니다.",
+    "상담에서는 고객의 감정을 조용히 공감하며 눈치껏 말을 건네는 힘이 강합니다. 부드러운 목소리와 세심한 후속 안부가 마음을 엽니다."
+  ];
+  var STEM_STUDY = [
+    "공부법은 목표를 세우고 큰 단원부터 뼈대를 잡아 내려가는 방식이 잘 맞습니다. 하루 정한 회차를 끝까지 밀고 나가는 힘이 가장 큰 무기입니다.",
+    "공부법은 조금씩 매일 반복해 오래 기억에 남기는 방식이 잘 맞습니다. 정리 노트나 암기 카드를 자기만의 결로 다듬을 때 효율이 오릅니다.",
+    "공부법은 짧게 몰입해 실전 회차를 빠르게 끝내는 방식이 잘 맞습니다. 밝은 분위기와 시험처럼 시간을 재는 연습이 집중력을 끌어올립니다.",
+    "공부법은 한 과목을 깊이 파서 끝을 보는 방식이 잘 맞습니다. 조용한 시간에 해설을 천천히 읽고 왜 그 답인지 따지는 연습이 효과적입니다.",
+    "공부법은 반복과 루틴이 잘 맞습니다. 같은 시간 같은 자리에서 매일 정해진 양을 채우는 것이 가장 든든한 합격 전략입니다.",
+    "공부법은 요약 노트를 직접 만들어 손으로 정리하는 방식이 잘 맞습니다. 남을 가르치듯 설명하며 외우면 오래 남습니다.",
+    "공부법은 틀린 문제를 냉정하게 분석해 바로 고치는 방식이 잘 맞습니다. 시간을 재는 실전 연습과 오답 정리가 가장 효율적입니다.",
+    "공부법은 숫자·기간·예외 조항처럼 정밀한 부분을 반복해 익히는 방식이 잘 맞습니다. 세부 항목을 표로 정리하면 약점이 강점으로 바뀝니다.",
+    "공부법은 전체 지도를 먼저 그린 뒤 세부를 채워 넣는 방식이 잘 맞습니다. 과목 목차와 출제 비중을 확인한 뒤 약한 곳에 시간을 배분하세요.",
+    "공부법은 소리 내어 읽고 조용히 반복하는 방식이 잘 맞습니다. 잠들기 전과 아침에 같은 내용을 다시 만나면 기억이 오래 갑니다."
+  ];
+  var STEM_CARE = [
+    "주의점은 자기 고집대로만 밀어붙이다 틀린 길을 늦게 발견하는 것입니다. 중간중간 객관적인 점검을 끼워 넣으세요.",
+    "주의점은 결정을 미루거나 남의 눈치를 보며 주저하는 것입니다. 정한 마감 시간 안에 결론을 내는 연습이 필요합니다.",
+    "주의점은 열정이 빨리 오르는 만큼 쉽게 식는 것입니다. 시작할 때 40분 공부·5분 휴식 같은 리듬을 미리 정해 두세요.",
+    "주의점은 감정의 기복과 과도한 생각에 잠기는 것입니다. 머릿속 생각을 종이에 적어 내려놓으면 속도가 붙습니다.",
+    "주의점은 시작이 느리고 변화를 거부하는 것입니다. 딱 10문항처럼 작게 시작해 몸을 먼저 움직이세요.",
+    "주의점은 걱정이 많아 잔일을 놓치거나 남의 부탁에 휘둘리는 것입니다. 오늘 할 일을 세 개로 추리고 나머지는 내일로 미루세요.",
+    "주의점은 직설적인 말로 상대를 세게 누르는 것입니다. 같은 내용도 한 톤 부드럽게 다듬어 말하세요.",
+    "주의점은 지적에 상처받아 스스로를 오래 몰아붙이는 것입니다. 틀린 문제에는 다음엔 이렇게라는 한 줄을 꼭 덧붙이세요.",
+    "주의점은 생각이 너무 커져 실행이 늦는 것입니다. 머릿속 계획을 한 문장으로 적고 바로 손을 움직이세요.",
+    "주의점은 남의 감정에 쉽게 젖어 지치거나 결정을 미루는 것입니다. 상담 뒤에는 원래 자리와 오늘의 몫으로 빨리 돌아오세요."
+  ];
+
+  /* 십신(十神) 10가지 — 성향(GOD_TRAIT) · 상담 강점(GOD_SALES) · 공부법(GOD_STUDY) · 주의점(GOD_CARE) */
+  var GOD_TRAIT = [
+    "비견(比肩)은 나와 같은 기운이 나란히 선 십신입니다. 자기 주관이 뚜렷하고 남에게 기대지 않으며, 내 힘으로 해내는 자립심이 강합니다. 동료와 어깨를 겨루기보다 함께 크는 힘이 있습니다.",
+    "겁재(劫財)는 나와 같은 기운이지만 다른 결로 뻗는 십신입니다. 승부욕과 활동력이 넘치고 어디든 먼저 뛰어드는 과감함이 있습니다. 경쟁을 즐기는 만큼 감정 소모도 빠릅니다.",
+    "식신(食神)은 내가 낳고 키우는 기운입니다. 부드럽고 낙천적이며 배운 것을 맛있게 풀어내는 표현력이 있습니다. 꾸준히 결과를 만들어 내는 따뜻한 재능을 지녔습니다.",
+    "상관(傷官)은 나를 드러내는 기운 중에서도 가장 날카롭습니다. 재치와 비판력이 뛰어나 남들이 그냥 넘기는 구멍을 정확히 찾아냅니다. 창의적이지만 말이 세질 수 있어요.",
+    "편재(偏財)는 내가 다스리는 기운 중 크고 유동적인 결입니다. 세상 만사에 기회를 보는 눈이 밝고 거침없이 활동하며 사람을 사귀는 데 능합니다. 큰 흐름을 잡는 만큼 들쭉날쭉할 수 있습니다.",
+    "정재(定財)는 내가 다스리는 기운 중 알차고 견고한 결입니다. 계획과 관리에 강하고 한 푼을 아껴 오래 쌓는 성실함이 있습니다. 현실적이며 신용을 가장 소중히 여깁니다.",
+    "편관(偏官)은 나를 누르는 기운 중 급하고 강한 결입니다. 위기 앞에서 오히려 눈이 번쩍 뜨이고, 압박을 성장의 연료로 바꾸는 의지가 있습니다. 삶에 긴장이 많아 스스로를 몰아붙이기 쉬워요.",
+    "정관(正官)은 나를 바르게 다스리는 결입니다. 규칙과 질서를 따르며 남에게 신뢰받는 모범적인 태도를 지녔습니다. 책임감이 강하지만 융통성이 부족할 때가 있습니다.",
+    "편인(偏印)은 나를 생하는 기운 중 남다른 결입니다. 남들이 보지 않는 각도로 파고드는 직관과 탐구심이 있습니다. 혼자만의 시간에서 깊이가 나오지만 생각이 많아질 수 있어요.",
+    "정인(正印)은 나를 든든하게 감싸는 기운입니다. 배움과 포용이 자연스럽고 주변의 도움과 가르침을 잘 흡수합니다. 따뜻하지만 의존이나 결단 지연으로 흐를 수 있습니다."
+  ];
+  var GOD_SALES = [
+    "상담에서는 내 기준이 분명해 고객이 흔들려도 중심을 잡아 줍니다. 스스로 공부한 지식으로 당당하게 설명하는 데 강하니, 동료와의 역할 분담만 잘하면 큰 힘이 됩니다.",
+    "상담에서는 밀고 나가는 추진력이 강점입니다. 거절이 있어도 기죽지 않고 다음 기회를 만드는 배짱이 있어요. 다만 경쟁심이 과해지지 않게 상대의 형편을 먼저 살피세요.",
+    "상담에서는 고객이 이해하기 쉬운 예시와 이야기로 풀어 주는 힘이 강합니다. 부드러운 말결이 마음을 열고, 복잡한 보장을 한 장의 그림처럼 정리해 줍니다.",
+    "상담에서는 약점과 빈틈을 정확히 짚어 주는 날카로움이 강점입니다. 이런 경우엔 이게 빠집니다라는 한마디가 고객의 귀를 열지요. 표현을 한 톤 부드럽게 다듬으면 완벽합니다.",
+    "상담에서는 사람을 사귀고 기회를 만드는 활동량이 강점입니다. 넓은 인맥과 가벼운 발걸음이 소개와 재방문을 불러옵니다. 약속을 잊지 않는 꼼꼼함을 곁들이세요.",
+    "상담에서는 꼼꼼한 비교표와 정확한 보험료 안내가 강점입니다. 고객이 믿고 맡길 수 있는 성실한 설명으로 장기 고객을 만듭니다.",
+    "상담에서는 어려운 상대 앞에서도 물러서지 않습니다. 강한 압박감 속에서 오히려 집중력이 올라가고, 까다로운 가입 심사도 끝까지 파고듭니다. 상담 뒤에는 반드시 쉬어 가세요.",
+    "상담에서는 신뢰와 예의가 강점입니다. 약속한 시간과 약속한 자료를 정확히 지키는 태도가 고객의 마음을 열고, 소개로 이어집니다.",
+    "상담에서는 남들이 놓치는 고객의 숨은 걱정을 직관적으로 읽어냅니다. 독특한 관점의 제안이 오래 기억에 남습니다.",
+    "상담에서는 배운 것을 차분히 나눠 주는 포용력이 강점입니다. 고객이 편하게 질문할 수 있는 분위기를 만들어 재방문으로 이어갑니다."
+  ];
+  var GOD_STUDY = [
+    "공부법은 스스로 계획을 세워 혼자 밀고 나가는 방식이 잘 맞습니다. 같은 목표를 가진 동료와 함께 경쟁하며 자극을 받으면 강점이 더 빛납니다.",
+    "공부법은 승부욕을 활용해 점수와 시간을 재는 실전 연습이 잘 맞습니다. 다만 다른 사람과의 비교보다 어제의 내 기록과 겨루는 것이 오래갑니다.",
+    "공부법은 배운 내용을 이야기나 예시로 바꿔 설명하며 익히는 것이 잘 맞습니다. 남에게 가르쳐 주듯 정리하면 기억이 오래 남습니다.",
+    "공부법은 틀린 이유를 집요하게 파고드는 방식이 잘 맞습니다. 왜 이 보기가 틀렸는지를 한 줄씩 적어 보면 같은 함정에 다시 빠지지 않습니다.",
+    "공부법은 짧게 자주 자리를 옮기며 몰입하는 방식이 잘 맞습니다. 새로운 문제와 실제 사례로 기분을 환기하면 집중이 잘 이어집니다.",
+    "공부법은 반복과 정리 노트로 차곡차곡 쌓는 방식이 잘 맞습니다. 숫자와 기간을 표로 정리해 매일 확인하면 실수가 줄어듭니다.",
+    "공부법은 압박감이 있을 때 집중력이 높아지는 타입입니다. 시간을 정해 놓고 실전처럼 푸는 연습이 잘 맞지만, 스스로를 너무 몰아붙이지 마세요.",
+    "공부법은 교재 순서와 출제 범위를 충실히 따라가는 방식이 잘 맞습니다. 정해진 커리큘럼을 빠짐없이 반복하는 것이 가장 확실합니다.",
+    "공부법은 혼자 조용히 파고들 때 가장 깊게 남습니다. 직관적으로 이해한 것을 근거와 함께 정리해 두면 실전에서 강해집니다.",
+    "공부법은 해설과 강의를 차분히 듣고 요약하며 배우는 방식이 잘 맞습니다. 배운 즉시 한 번 더 문제로 풀어 보는 것이 중요합니다."
+  ];
+  var GOD_CARE = [
+    "주의점은 고집과 자기 방식만 밀어붙이는 것입니다. 다른 풀이와 피드백을 한 번 더 듣는 여유가 필요합니다.",
+    "주의점은 지는 것을 못 견뎌 무리한 경쟁에 뛰어드는 것입니다. 경쟁 상대보다 내 점수의 추이를 보세요.",
+    "주의점은 편하게만 가려고 준비 없이 임하거나 말이 길어지는 것입니다. 핵심을 먼저 말하고 근거를 뒤에 붙이세요.",
+    "주의점은 날카로운 말로 고객이나 동료의 기분을 상하게 하는 것입니다. 틀린 것을 말하기 전에 한 번 부드럽게 다듬으세요.",
+    "주의점은 기회를 쫓아 계획 없이 벌이는 일이 많아지는 것입니다. 시작 전에 마감과 우선순위를 정하세요.",
+    "주의점은 목표에 집착해 방법이 경직되는 것입니다. 정해 둔 루틴이 막히면 유연하게 대안을 찾으세요.",
+    "주의점은 압박에 지쳐 번아웃이 오는 것입니다. 정해진 쉬는 시간을 지키고, 완벽하지 않아도 괜찮습니다.",
+    "주의점은 형식과 원칙에 얽매여 흐름을 놓치는 것입니다. 규칙을 지키되 상황에 맞게 대안을 열어 두세요.",
+    "주의점은 생각이 많아 행동이 늦어지는 것입니다. 생각을 종이에 꺼내 놓고 한 가지만 먼저 시작하세요.",
+    "주의점은 의지할 것을 기다리며 결단을 미루는 것입니다. 도움을 받되 마지막 결정은 스스로 내리세요."
+  ];
+  var GOD_DAILY = [
+    "오늘은 내 힘을 그대로 쓰기 좋은 날입니다. 혼자 조용히 실전 회차를 풀며 내 페이스를 확인해 보세요.",
+    "오늘은 경쟁심이 올라오는 날입니다. 옆사람과 견주지 말고 어제의 내 기록과만 겨루면 좋은 성과가 납니다.",
+    "오늘은 배운 것을 표현하며 익히기 좋은 날입니다. 해설을 소리 내어 설명하듯 읽어 보세요.",
+    "오늘은 날카로운 눈이 오르는 날입니다. 문제의 함정을 찾아내는 데 오늘의 운을 쓰면 점수가 오릅니다.",
+    "오늘은 기회가 보이고 바쁘게 움직이기 쉬운 날입니다. 핵심 과목 10문항을 먼저 끝내고 일정을 챙기세요.",
+    "오늘은 차분히 실속을 챙기기 좋은 날입니다. 숫자와 기간 정리처럼 확실한 점수를 챙기는 공부가 잘 맞습니다.",
+    "오늘은 압박이 오는 날입니다. 긴장이 되면 속도를 줄이고 정확도를 먼저 챙기세요. 20문항이라도 끝내면 충분합니다.",
+    "오늘은 규칙대로 차근차근 흐르는 날입니다. 교재 순서를 따라가며 빠진 단원이 없는지 확인하세요.",
+    "오늘은 직관이 날카로워지는 날입니다. 막힌 문제에 새로운 관점을 대 보면 풀리는 실마리가 보일 수 있습니다.",
+    "오늘은 배움이 잘 스며드는 날입니다. 해설과 강의로 약한 부분을 천천히 채우면 내일의 내가 달라집니다."
+  ];
+
+  /* 사주 강약 · 보완 기운(용신 후보) · 과다 기운 · 부족/과다 조합별 조언 */
+  var STRENGTH_TXT = {
+    "신강": "사주 글자에서 나를 돕는 기운(일간과 인성)이 절반을 넘어 일간의 힘이 강한 신강 사주입니다. 내 힘으로 밀고 나가는 저력이 좋은 대신, 내 고집에만 갇히지 않도록 표현·실천·규율 같은 배출구를 주면 더 크게 열립니다.",
+    "중화": "사주 글자에서 나를 돕는 기운과 내보내는 기운이 균형을 이룬 중화 사주입니다. 한쪽으로 치우치지 않아 어떤 흐름에도 무난하게 적응하는 것이 가장 큰 장점입니다.",
+    "신약": "사주 글자에서 나를 돕는 기운(일간과 인성)이 절반에 못 미쳐 일간의 힘이 약한 신약 사주입니다. 혼자 밀어붙이기보다 배움과 동료의 도움을 받아 차근차근 실력을 쌓을 때 훨씬 잘 큽니다."
+  };
+  var YONG_TEXT = [
+    "채울 기운이 목(木)이라면 뻗어 나가는 습관이 약입니다. 법규의 뼈대를 직접 그려 보거나, 막히면 질문을 만들어 사람에게 묻는 일이 보완이 됩니다. 아침 시간과 푸른 기운을 곁들이면 좋습니다.",
+    "채울 기운이 화(火)라면 드러내는 습관이 약입니다. 배운 것을 소리 내어 말하거나 짧게 설명으로 남겨 보세요. 밝은 자리와 짧은 몰입이 그 기운을 채워 줍니다.",
+    "채울 기운이 토(土)라면 차곡차곡 쌓는 습관이 약입니다. 매일 같은 시간에 같은 분량을 반복하고, 요약 노트로 실속을 챙기세요. 규칙적인 식사와 수면이 가장 좋은 보완입니다.",
+    "채울 기운이 금(金)이라면 결단과 정리의 습관이 약합니다. 숫자·기간을 표로 정리하고, 정해진 시간에 답을 고르고 넘어가는 연습을 하세요. 칼같은 마감이 그 기운을 채워 줍니다.",
+    "채울 기운이 수(水)라면 흐름을 읽고 쉬어 가는 습관이 약합니다. 전체 지도를 먼저 그리고 충분히 자며, 감정을 메모로 흘려보내세요. 밤의 차분한 정리가 그 기운을 채워 줍니다."
+  ];
+  var GYUA_TEXT = [
+    "가장 많은 기운이 목(木)이면 생각과 고집이 앞설 수 있습니다. 계획을 줄이고 다른 사람의 풀이를 들어 보며 유연함을 더하세요.",
+    "가장 많은 기운이 화(火)이면 열정이 빨리 오르고 빨리 타기 쉽습니다. 40분 공부·5분 휴식으로 리듬을 나누고 밤늦은 몰아치기를 피하세요.",
+    "가장 많은 기운이 토(土)이면 생각이 무겁게 굳어지기 쉽습니다. 작게 시작해 몸을 먼저 움직이고, 걱정을 그대로 적어 내려놓으세요.",
+    "가장 많은 기운이 금(金)이면 원칙과 완벽에 집착하기 쉽습니다. 모두를 완벽히 하려 하지 말고, 틀린 문제에는 따뜻한 한 줄을 덧붙이세요.",
+    "가장 많은 기운이 수(水)이면 생각이 많아 결정이 늦어지기 쉽습니다. 마감 시간을 정해 두고, 한 가지 일을 끝내고 다음으로 넘어가세요."
+  ];
+  /* 부족한 오행(행) × 가장 많은 오행(열) 조합별 조언 — 25가지 */
+  var PAIR_TEXT = [
+    "목이 적고 목이 많은 경우는 드물지만 생각과 고집이 앞설 수 있습니다. 다른 사람의 풀이를 먼저 들어 보세요.",
+    "목이 적고 불이 넘치는 결은 아이디어와 열정은 많은데 지속력이 약한 모습입니다. 아침에 가장 어려운 단원을 30분만 붙들어 뿌리를 만들고, 열이 오르면 5분 쉬어 가세요.",
+    "목이 적고 흙이 두터우면 생각은 많지만 한 가지로 좁혀지지 않기 쉽습니다. 하루 한 가지 목표만 종이에 적고, 자리에서 일어나 몸을 먼저 움직이세요.",
+    "목이 적고 쇠가 강하면 원칙과 규칙에 칼같이 맞추느라 유연함이 떨어질 수 있습니다. 약관을 외울 때 관련 사례를 하나씩 붙여 왜를 함께 기억하세요.",
+    "목이 적고 물이 많으면 생각이 바다처럼 넓어지지만 시작이 늦어질 수 있습니다. 계획을 한 문장으로 줄이고, 일단 10문항부터 손으로 풀며 뿌리를 내리세요.",
+    "불이 적고 나무가 많으면 배우는 것은 많은데 표현과 적용이 느릴 수 있습니다. 해설을 소리 내어 말로 요약하며 배운 것을 오늘 바로 문제에 써 보세요.",
+    "불이 적고 불이 많은 경우는 드물지만 열정의 기복이 크게 느껴질 수 있습니다. 짧게 몰입하는 시간을 정해 두고, 지쳤을 때는 억지로 밀지 마세요.",
+    "불이 적고 흙이 두터우면 꼼꼼함은 좋지만 추진력이 무거워질 수 있습니다. 아침에 가장 어려운 실전 회차 하나를 먼저 끝내 온기를 살리세요.",
+    "불이 적고 쇠가 날카로우면 정확성은 뛰어나지만 열정이 식기 쉬운 모습입니다. 문제를 맞히는 즐거움에 집중하고, 잘 떠오르는 과목부터 기운을 올리세요.",
+    "불이 적고 물이 많으면 생각이 깊어지지만 마음이 가라앉기 쉽습니다. 밝은 조명 아래에서 짧게 실전처럼 풀고, 오늘 배운 것을 한 줄로 칭찬해 주세요.",
+    "흙이 적고 나무가 많으면 계획이 이리저리 뻗어 뿌리가 잡히지 않을 수 있습니다. 교재 목차를 기준으로 오늘 할 단원을 딱 하나로 좁히세요.",
+    "흙이 적고 불이 넘치면 열정은 뜨거운데 마무리가 약할 수 있습니다. 풀고 나면 반드시 틀린 문제를 정리하는 마무리 10분을 정해 두세요.",
+    "흙이 적고 흙이 많은 경우는 드물지만 걱정이 무겁게 쌓일 수 있습니다. 걱정을 세 개만 적고, 그중 지금 할 수 있는 하나부터 움직이세요.",
+    "흙이 적고 쇠가 강하면 디테일은 날카롭지만 전체를 잇는 힘이 약할 수 있습니다. 계산 문제는 숫자만 보지 말고 사례의 전체 흐름을 먼저 읽으세요.",
+    "흙이 적고 물이 많으면 생각과 감정이 많아 중심이 흔들리기 쉽습니다. 지금 해야 할 일을 세 가지만 적고 하나씩 지워 가며 안정을 찾으세요.",
+    "쇠가 적고 나무가 많으면 의욕은 넘치지만 기준이 흔들릴 수 있습니다. 숫자·기간을 먼저 외우고, 정답을 고를 때 확신을 가져 보세요.",
+    "쇠가 적고 불이 뜨거우면 속도가 빠른 대신 실수가 생기기 쉽습니다. 답을 고르기 전에 조건어를 한 번 더 확인하는 습관이 약이 됩니다.",
+    "쇠가 적고 흙이 두터우면 준비는 많은데 결단이 늦어질 수 있습니다. 정해 둔 시간이 되면 고민 중인 문제는 표시하고 넘어가세요.",
+    "쇠가 적고 쇠가 강한 경우는 드물지만 완벽을 고집하다 지칠 수 있습니다. 한 번에 다 맞히려 하지 말고 10문항씩 끊어 가세요.",
+    "쇠가 적고 물이 많으면 생각이 흐르는 대로 흩어지기 쉽습니다. 숫자와 기간을 표로 정리해 날카로운 기준을 세워 두세요.",
+    "물이 적고 나무가 많으면 배운 것을 남에게 설명하다 지치기 쉽습니다. 나에게 필요한 핵심부터 요약하고, 아낀 시간에 휴식을 넣으세요.",
+    "물이 적고 불이 넘치면 열정에 탈진하기 쉽습니다. 물을 자주 마시며 리듬을 나누고, 밤에는 일찍 끄고 다음 날을 위해 쉬세요.",
+    "물이 적고 흙이 두터우면 막힘과 답답함을 느끼기 쉽습니다. 자리와 시간대를 바꿔 보거나, 막힌 문제를 질문 하나로 정리해 물어보세요.",
+    "물이 적고 쇠가 강하면 원칙에 박혀 새로운 흐름을 놓치기 쉽습니다. 해설의 다른 풀이도 읽어 보며 시야를 넓히세요.",
+    "물이 적고 물이 많은 경우는 드물지만 감정의 기복이 클 수 있습니다. 오늘의 컨디션을 과신하지 말고 정해 둔 분량만 차분히 채우세요."
+  ];
+
+  /* 일간(천간 인덱스)과 대상 오행·음양으로 십신 인덱스(0~9)를 계산 */
+  function sjGodOf(dayStem, targetOE, targetPol) {
+    var me = Math.floor(dayStem / 2), same = ((dayStem % 2) === targetPol), rel;
+    if (targetOE === me) rel = 0;                          /* 비겁 */
+    else if (targetOE === (me + 1) % 5) rel = 1;           /* 식상 */
+    else if (targetOE === (me + 2) % 5) rel = 2;           /* 재성 */
+    else if (targetOE === (me + 3) % 5) rel = 3;           /* 관성 */
+    else rel = 4;                                          /* 인성 */
+    return rel * 2 + (same ? 0 : 1);
+  }
+  /* 월지(6)·일지(3)·시지(3)·년지(3)·월간(2)·시간(2)·년간(2) 가중치로 십신 분포를 낸다 */
+  function sjSinsin(P, hb) {
+    var s = P.ds, factors = [], scores = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], i;
+    function add(pos, w, god, month) { factors.push({pos: pos, w: w, god: god, m: !!month}); scores[god] += w; }
+    add("년간", 2, sjGodOf(s, Math.floor(P.ys / 2), P.ys % 2));
+    add("월간", 2, sjGodOf(s, Math.floor(P.ms / 2), P.ms % 2));
+    add("년지", 3, sjGodOf(s, BR_OE[P.yb], P.yb % 2));
+    add("월지", 6, sjGodOf(s, BR_OE[P.mb], P.mb % 2), true);
+    add("일지", 3, sjGodOf(s, BR_OE[P.db], P.db % 2));
+    if (P.hs != null) {
+      add("시간", 2, sjGodOf(s, Math.floor(P.hs / 2), P.hs % 2));
+      add("시지", 3, sjGodOf(s, BR_OE[P.hb], P.hb % 2));
+    }
+    var monthGod = -1;
+    for (i = 0; i < factors.length; i++) if (factors[i].m) monthGod = factors[i].god;
+    var order = [];
+    for (i = 0; i < 10; i++) if (scores[i] > 0) order.push(i);
+    order.sort(function (a, b) {
+      if (scores[b] !== scores[a]) return scores[b] - scores[a];
+      if (a === monthGod) return -1;
+      if (b === monthGod) return 1;
+      return a - b;
+    });
+    var main = order[0], second = order.length > 1 ? order[1] : -1, mainPos = "";
+    for (i = 0; i < factors.length; i++) if (factors[i].god === main) mainPos += (mainPos ? "·" : "") + factors[i].pos;
+    return {scores: scores, order: order, main: main, second: second, mainPos: mainPos, monthGod: monthGod};
+  }
+  /* 오늘 일지(T.db)와 내 일지(P.db)·일간(myOE)의 육합·충·삼합·비화·상생·상극 */
+  function sjBranchRel(tb, mb, myOE) {
+    var hug = [1, 0, 11, 2, 9, 8, 7, 6, 5, 4, 3, 10];
+    var tri = [{8: 1, 0: 1, 4: 1}, {11: 1, 3: 1, 7: 1}, {2: 1, 6: 1, 10: 1}, {5: 1, 9: 1, 1: 1}], i;
+    if (hug[tb] === mb) return "hug";
+    if ((tb + 6) % 12 === mb) return "clash";
+    for (i = 0; i < tri.length; i++) if (tri[i][tb] && tri[i][mb]) return "tri";
+    var to = BR_OE[tb];
+    if (tb === mb || to === myOE) return "same";
+    if ((to + 1) % 5 === myOE) return "gen";
+    if ((myOE + 1) % 5 === to) return "out";
+    if ((to + 2) % 5 === myOE || (myOE + 2) % 5 === to) return "control";
+    return "neutral";
+  }
+  var SAJUVKEY = "sonhae_saju_viewed.v1";
+  function sjHasSaju() {
+    if (!SJ) return false;
+    var y = +SJ.y, m = +SJ.m, d = +SJ.d;
+    return !!(y >= 1935 && y <= 2015 && m >= 1 && m <= 12 && d >= 1 && d <= 31 && d <= new Date(y, m, 0).getDate());
+  }
+  function sjViewed() {
+    try { if (localStorage.getItem(SAJUVKEY)) return true; } catch (e) {}
+    try { return rwSeen("saju"); } catch (e) { return false; }
+  }
+  function sjMarkViewed() {
+    try { localStorage.setItem(SAJUVKEY, JSON.stringify({v: 1, at: new Date().toISOString()})); } catch (e) {}
+  }
+  function sjClearViewed() {
+    try { localStorage.removeItem(SAJUVKEY); } catch (e) {}
+  }
+  function sjFillValues() {
+    var y = $("sjY"), m = $("sjM"), d = $("sjD");
+    if (!y || !m || !d) return;
+    if (SJ.y) y.value = SJ.y;
+    if (SJ.m) m.value = SJ.m;
+    sjDays(SJ.d || 1);
+  }
+
   function sjShow() {
     rwMark("saju");   /* 결과를 한 번 본 날은 다시 열 때 광고 없이 바로 */
+    sjMarkViewed();   /* 2026-12-22: 한 번 본 기기·계정은 다음 진입 때 폼 대신 결과를 바로 연다 */
     var by = +$("sjY").value, bm = +$("sjM").value, bd = +$("sjD").value;
     var max = new Date(by, bm, 0).getDate(); if (bd > max) bd = max;
+    /* 입력 폼에서 기본값을 그대로 두고 눌러도 다음 진입 때 결과를 바로 열 수 있게 현재 생년월일·시·성별을 저장 */
+    SJ.y = by; SJ.m = bm; SJ.d = bd;
+    if (SJ.h == null) SJ.h = "m";
+    if (SJ.c !== "l") SJ.c = "s";
+    if (SJ.g !== "f") SJ.g = "m";
+    try { saveMap(SAJUKEY, SJ); } catch (e) {}
     var gsel = (SJ.g === "f") ? "f" : "m", gTxt = gsel === "f" ? "여성" : "남성";
     var hsel = (SJ.h == null ? "m" : SJ.h);
     var hb = (hsel === "m") ? null : +hsel;
@@ -6084,10 +6374,10 @@ var PENTS78 = [
     var P = pillars(solar.y, solar.m, solar.d, hb);
     var now = new Date();
     var T = pillars(now.getFullYear(), now.getMonth() + 1, now.getDate(), null);
-    var myOE = Math.floor(P.ds / 2), tOE = Math.floor(T.ds / 2), tBrOE = BR_OE[T.db];
+    var myOE = Math.floor(P.ds / 2), tOE = Math.floor(T.ds / 2), tBrOE = BR_OE[T.db], ci;
 
     /* 오행 분포 — 천간·지지 글자 기준 */
-    var cnt = [0, 0, 0, 0, 0], ci;
+    var cnt = [0, 0, 0, 0, 0];
     cnt[Math.floor(P.ys / 2)]++; cnt[BR_OE[P.yb]]++;
     cnt[Math.floor(P.ms / 2)]++; cnt[BR_OE[P.mb]]++;
     cnt[Math.floor(P.ds / 2)]++; cnt[BR_OE[P.db]]++;
@@ -6107,7 +6397,27 @@ var PENTS78 = [
     if (oeZero.length) oeDesc += oeZero.join("·") + " 기운은 글자에 없어, 그 기운이 필요한 순간에는 주변의 도움과 반복 학습으로 채우는 것이 좋습니다.";
     else oeDesc += "다섯 오행이 모두 글자에 들어 있어 균형이 잡힌 사주입니다.";
 
-    /* 오늘의 공부 운세 — 기존 로직 유지 */
+    /* 명리 확장(2026-12-22): 신강/신약 · 보완 기운(용신 후보) · 가장 많은/부족한 오행 · 십신 */
+    var inOE = (myOE + 4) % 5, outOE = (myOE + 1) % 5, wealthOE = (myOE + 2) % 5, officerOE = (myOE + 3) % 5;
+    var supportCnt = cnt[myOE] + cnt[inOE];
+    var strength = (supportCnt * 2 > totalOE) ? "신강" : ((supportCnt * 2 < totalOE) ? "신약" : "중화");
+    var yongCands = (strength === "신강") ? [outOE, wealthOE, officerOE]
+      : ((strength === "신약") ? [inOE, myOE] : [outOE, wealthOE, officerOE, inOE, myOE]);
+    var yongOE = yongCands[0];
+    for (ci = 1; ci < yongCands.length; ci++) if (cnt[yongCands[ci]] < cnt[yongOE]) yongOE = yongCands[ci];
+    var defOE = 0;
+    for (ci = 1; ci < 5; ci++) if (cnt[ci] < cnt[defOE]) defOE = ci;
+    if (cnt[yongOE] === cnt[defOE]) defOE = yongOE;
+    var exOE = oeMax;
+    var SS = sjSinsin(P, hb);
+    var mainGod = SS.main, secondGod = SS.second;
+
+    /* 오늘 일진(천간·지지)과 내 일간·일지의 관계 */
+    var dayGodStem = sjGodOf(P.ds, tOE, T.ds % 2);
+    var dayGodBranch = sjGodOf(P.ds, tBrOE, T.db % 2);
+    var brRel = sjBranchRel(T.db, P.db, myOE);
+
+    /* 오늘의 공부 운세 — 기존 오행 관계 + 오늘 천간 십신 + 일지 합충 보정 */
     var rel, score = 62;
     if (tOE === myOE) { rel = "same"; score += 14; }
     else if ((tOE + 1) % 5 === myOE) { rel = "in"; score += 18; }
@@ -6116,6 +6426,7 @@ var PENTS78 = [
     else { rel = "win"; score += 2; }
     if (tBrOE === myOE) score += 5;
     else if ((tBrOE + 1) % 5 === myOE) score += 3;
+    score += GOD_BONUS[dayGodStem] + BR_BONUS[brRel];
     if (score > 97) score = 97; if (score < 45) score = 45;
     var stars = score >= 88 ? 5 : (score >= 76 ? 4 : 3);
     var seed = P.J * 7 + T.J + (hb == null ? 3 : hb);
@@ -6146,51 +6457,83 @@ var PENTS78 = [
       names: OE, counts: cnt, relation: rel, ins: sjTier(scoreIns),
       pass: sjTier(scorePass), con: sjTier(scoreCon), lucky: lucky
     }) : {};
+    function splitExtra(arr, headN, middle, tailN) {
+      arr = arr || [];
+      return arr.slice(0, headN).concat(middle, tailN ? arr.slice(arr.length - tailN) : []);
+    }
+
     /* 1) 사주팔자 */
     h += '<div class="sj-hero">' +
       '<div class="d">' + (lunar ? "음력 " : "양력 ") + by + "." + bm + "." + bd + " · " + gTxt +
       (hb != null ? " · " + BR[hb] + "시" : " · 태어난 시 모름") + ' · <em>사주팔자</em></div>' +
-      '<h3>' + STEM[P.ds] + BR[P.db] + ' 일주<small>' + STEMH[P.ds] + BRH[P.db] + ' · ' + OE[myOE] + '(' + OEH[myOE] + ') 일간</small></h3>' +
+      '<h3>' + STEM[P.ds] + BR[P.db] + ' 일주<small>' + STEMH[P.ds] + BRH[P.db] + ' · ' + OE[myOE] + '(' + OEH[myOE] + ') 일간 · ' + strength + '</small></h3>' +
       '<div class="sj-pillars">' + pillarHTML("년주", P.ys, P.yb) + pillarHTML("월주", P.ms, P.mb) +
       pillarHTML("일주", P.ds, P.db) + pillarHTML("시주", P.hs, P.hb) + '</div>' +
-      '<p>' + STEM_DESC[P.ds] + '</p>' + readingParagraphs(extra.portrait) + '</div>';
+      '<p>' + STEM_DESC[P.ds] + '</p>' + readingParagraphs(extra.portrait) + readingParagraphs([STEM_CORE[P.ds]]) + '</div>';
 
-    /* 2) 오행 분포 */
+    /* 2) 오행 분포 + 강약·보완 기운 */
     h += '<div class="sj-sec emr"><div class="h"><i>🌿</i>사주팔자 오행 분포<em>' + oEWord + ' · ' + gTxt + '</em></div><div class="sj-oe">';
     for (ci = 0; ci < 5; ci++) {
       var wpc = Math.round(cnt[ci] / totalOE * 100);
       h += '<div class="row' + (cnt[ci] === 0 ? " zero" : (ci === oeMax ? " top" : "")) + '"><span class="lb">' + OE[ci] + '(' + OEH[ci] + ')</span>' +
         '<span class="tr"><i style="width:' + wpc + '%"></i></span><span class="ct">' + cnt[ci] + '개</span></div>';
     }
-    h += '</div><p>' + oeDesc + '</p>' + readingParagraphs(extra.elements) + '</div>';
+    h += '</div><p>' + oeDesc + '</p>' + readingParagraphs(extra.elements) +
+      '<div class="sj-kv"><div><div class="k">사주 강약</div><div class="v">' + strength + ' · 도움 ' + supportCnt + '글자</div></div>' +
+      '<div><div class="k">채울 기운(용신 후보)</div><div class="v">' + OE[yongOE] + '(' + OEH[yongOE] + ')</div></div>' +
+      '<div><div class="k">가장 많은 기운</div><div class="v">' + OE[exOE] + '(' + OEH[exOE] + ') ' + cnt[exOE] + '개</div></div></div>' +
+      readingParagraphs([STRENGTH_TXT[strength], YONG_TEXT[yongOE], GYUA_TEXT[exOE], PAIR_TEXT[defOE * 5 + exOE]]) + '</div>';
 
-    /* 3) 나와 보험의 인연 */
+    /* 3) 십신(十神) — 월지·일지·시지·년지와 천간의 음양·오행 생극으로 계산 */
+    var godChips = "", shownGods = 0;
+    for (ci = 0; ci < SS.order.length && shownGods < 6; ci++) {
+      var gi2 = SS.order[ci];
+      godChips += '<span class="gj' + (gi2 === mainGod ? ' main' : '') + '"><b>' + GOD_NAMES[gi2] + '</b><i>' + GOD_HANJA[gi2] + '</i><em>' + SS.scores[gi2] + '</em></span>';
+      shownGods++;
+    }
+    if (SS.order.length > 6) godChips += '<span class="gj more">+' + (SS.order.length - 6) + '</span>';
+    var godParas = [
+      '일간 ' + STEM[P.ds] + '을 기준으로 사주 ' + oEWord + '에 자리한 십신 중 가장 강한 기운은 ' + GOD_NAMES[mainGod] + '(' + GOD_HANJA[mainGod] + ')입니다. ' + SS.mainPos + ' 자리에서 힘이 가장 세게 드러났고, 키워드로는 ' + GOD_KW[mainGod].join('·') + '에 해당합니다.',
+      GOD_TRAIT[mainGod]
+    ];
+    if (secondGod >= 0) godParas.push('그다음으로 힘을 보태는 기운은 ' + GOD_NAMES[secondGod] + '(' + GOD_HANJA[secondGod] + ')입니다. ' + GOD_TRAIT[secondGod]);
+    h += '<div class="sj-sec viol"><div class="h"><i>🧭</i>십신(十神)으로 보는 타고난 결<em>' + esc(SS.mainPos) + ' 기준</em></div>' +
+      '<div class="sj-gods">' + godChips + '</div>' +
+      readingParagraphs(godParas) + '</div>';
+
+    /* 4) 나와 보험의 인연 */
     h += '<div class="sj-sec viol"><div class="h"><i>🛡️</i>나와 보험의 인연<em>' + OE[myOE] + ' 일간 · ' + gTxt + '</em></div>' +
       sjScoreBig(scoreIns, "인연 지수") +
-      '<p>' + INS_OE[myOE] + ' ' + INS_TIER[sjTier(scoreIns)] + '</p>' + readingParagraphs(extra.insurance) +
+      '<p>' + INS_OE[myOE] + ' ' + INS_TIER[sjTier(scoreIns)] + '</p>' +
+      readingParagraphs(splitExtra(extra.insurance, 2, [STEM_SALES[P.ds], GOD_SALES[mainGod]], 1)) +
       '<div class="sj-kv"><div><div class="k">잘 맞는 고객</div><div class="v">' + INS_CUST[myOE] + '</div></div>' +
-      '<div><div class="k">상담 키워드</div><div class="v">' + INS_KW[myOE] + '</div></div></div></div>';
+      '<div><div class="k">상담 키워드</div><div class="v">' + INS_KW[myOE] + ' · ' + GOD_KW[mainGod][0] + '</div></div></div></div>';
 
-    /* 4) 합격운 */
-    h += '<div class="sj-sec sky"><div class="h"><i>🎯</i>나의 합격운<em>사주 기준</em></div>' +
+    /* 5) 합격운 */
+    h += '<div class="sj-sec sky"><div class="h"><i>🎯</i>나의 합격운<em>사주 기준 · ' + strength + '</em></div>' +
       sjScoreBig(scorePass, "합격운 지수") +
-      '<p>' + PASS_OE[myOE] + ' ' + PASS_TIER[sjTier(scorePass)] + '</p>' + readingParagraphs(extra.pass) + '</div>';
+      '<p>' + PASS_OE[myOE] + ' ' + PASS_TIER[sjTier(scorePass)] + '</p>' +
+      readingParagraphs(splitExtra(extra.pass, 2, [STEM_STUDY[P.ds], GOD_STUDY[mainGod]], 1)) + '</div>';
 
-    /* 5) 영업·계약운 */
+    /* 6) 영업·계약운 */
     h += '<div class="sj-sec amber"><div class="h"><i>🤝</i>영업·계약운<em>' + gTxt + ' · ' + OE[myOE] + ' 기운</em></div>' +
       sjScoreBig(scoreCon, "계약운 지수") +
       '<p>' + CON_OE[myOE] + ' ' + CON_TIER[sjTier(scoreCon)] + '</p>' + readingParagraphs(extra.contract) + '</div>';
 
-    /* 6) 오늘의 공부 운세 (기존 로직) */
+    /* 7) 오늘의 공부 운세 — 오늘 일진의 천간(십신)과 지지(합충·상생·상극)까지 반영 */
+    var dailyParas = ['오늘 일진 ' + STEMH[T.ds] + BRH[T.db] + '일은 내 일간 ' + STEM[P.ds] + ' 기준으로 천간이 ' + GOD_NAMES[dayGodStem] + '·지지가 ' + GOD_NAMES[dayGodBranch] + '에 해당합니다. ' + GOD_DAILY[dayGodStem] + ' ' + BR_REL_TXT[brRel]].concat(extra.daily || []);
     h += '<div class="sj-sec sky"><div class="h"><i>📖</i>오늘의 공부 운세<em>오늘 일진 ' + STEMH[T.ds] + BRH[T.db] + '일</em></div>' +
       '<div class="big"><div class="sc">' + score + '<small>점</small></div><div class="st">' + starHTML(stars) + '</div><div class="tag">' + REL_TXT[rel].t + '</div></div>' +
-      '<p>' + REL_TXT[rel].d + ' ' + vibe + hourTxt + '</p>' + readingParagraphs(extra.daily) + '</div>';
+      '<div class="sj-kv"><div><div class="k">오늘 천간의 십신</div><div class="v">' + GOD_NAMES[dayGodStem] + ' · ' + GOD_KW[dayGodStem][0] + '</div></div>' +
+      '<div><div class="k">오늘 지지와 내 일지</div><div class="v">' + BR[T.db] + '일지 · ' + BR_REL_SHORT[brRel] + '</div></div></div>' +
+      '<p>' + REL_TXT[rel].d + ' ' + vibe + hourTxt + '</p>' + readingParagraphs(dailyParas) + '</div>';
     h += '<div class="sj-sec sky"><div class="h"><i>🕰</i>집중이 잘 되는 시간대<em>' + OE[myOE] + ' 기운</em></div>' +
       '<div class="sj-kv"><div><div class="k">가장 좋은 시간</div><div class="v">' + focus.m + '</div></div>' +
       '<div><div class="k">두 번째 시간</div><div class="v">' + focus.s + '</div></div></div>' +
       '<p>' + focus.w + '</p>' + readingParagraphs(extra.focus) + '</div>';
     h += '<div class="sj-sec coral"><div class="h"><i>⚠</i>피해야 할 실수</div>' +
-      '<p>· ' + mis[0] + '<br>· ' + mis[1] + '<br>· ' + mis[2] + '</p>' + readingParagraphs(extra.mistakes) + '</div>';
+      '<p>· ' + mis[0] + '<br>· ' + mis[1] + '<br>· ' + mis[2] + '</p>' +
+      readingParagraphs([STEM_CARE[P.ds], GOD_CARE[mainGod]].concat(extra.mistakes || [])) + '</div>';
     h += '<div class="sj-sec amber"><div class="h"><i>🍀</i>행운의 과목 · 암기 숫자</div>' +
       '<div class="sj-kv"><div><div class="k">행운의 과목</div><div class="v">' + subject + '</div></div>' +
       '<div><div class="k">행운의 암기 숫자</div><div class="v">' + esc(lucky.num) + ' · ' + esc(lucky.t) + '</div></div></div>' +
@@ -6199,19 +6542,13 @@ var PENTS78 = [
     h += '<div class="sj-acts"><button type="button" class="pri" id="sjGoDrill">행운 문제 풀기</button>' +
       '<button type="button" id="sjBack">다시 입력</button></div>';
     h += '<p class="sj-foot">' + (lunar ? "음력 생일은 양력으로 간이 환산(+30일)해 계산했어요. " : "") +
-      '월주는 절기 경계를 간단히 적용해 정통 만세력과 1~2일 차이가 날 수 있습니다. 사주·보험운은 재미로 보는 오늘의 기운입니다.</p>';
+      '월주는 절기 경계를 간단히 적용해 정통 만세력과 1~2일 차이가 날 수 있습니다. 십신·강약·보완 기운은 명리 해석 기준을 참고한 간이 풀이이며 재미로 보는 오늘의 기운입니다.</p>';
     $("sjForm").hidden = true;
     $("sjOut").innerHTML = h;
     var sh = document.querySelector("#lfSaju .tf-head p");
     if (sh) sh.textContent = "생년월일 " + by + "." + bm + "." + bd + " · " + (lunar ? "음력" : "양력") + " · " + gTxt + (hb != null ? " · " + BR[hb] + "시" : "");
     var go = $("sjGoDrill"); if (go) go.onclick = function () { mmOpen("saju"); };
-    var back = $("sjBack"); if (back) back.onclick = function () {
-      $("sjOut").innerHTML = ""; $("sjForm").hidden = false;
-      rwRenderSaju();
-      var shb = document.querySelector("#lfSaju .tf-head p");
-      if (shb) shb.textContent = "생년월일과 태어난 시, 성별을 알려 주세요";
-      lfShow("lfSaju");
-    };
+    var back = $("sjBack"); if (back) back.onclick = function () { lfSajuStart(true); };
     var b = document.querySelector("#lkFull .lf-body"); if (b) b.scrollTop = 0;
   }
 
@@ -6255,6 +6592,7 @@ var PENTS78 = [
     $("sjGo").onclick = function () { rwGo("saju", $("sjGo"), sjShow); };
     $("sjClear").onclick = function () {
       try { localStorage.removeItem(SAJUKEY); } catch (e) {}
+      sjClearViewed();
       SJ = {}; sjFill(true); sjHoursRender();
       var gs = $("sjGen") ? $("sjGen").querySelectorAll("button") : [];
       for (var gi = 0; gi < gs.length; gi++) gs[gi].classList.toggle("on", gs[gi].getAttribute("data-g") === "m");
@@ -6351,6 +6689,30 @@ var PENTS78 = [
   };
   window.SONHAE_AD_CONFIG = AD_CFG;
   var AD_SEEN = {}, AD_BUSY = false;
+  /* =========================================================
+     익명 일별 지표(2026-12-22) — 개인정보(IP·이메일·전화·기기ID) 없이
+     하루 첫 방문 1회(uv_total)와 전면광고 시작/완료/웹 대체만 익명 카운터로 센다.
+     ========================================================= */
+  var METRICS_DAY_KEY = "sonhae_metrics_day.v1";
+  function metricKstDay(){
+    var d = new Date(Date.now() + 9 * 60 * 60 * 1000);
+    var m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+    return d.getUTCFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
+  }
+  function metricHit(metric){
+    try{
+      fetch("/api/metrics/hit", {method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
+        headers:{"Content-Type":"application/json"}, body: JSON.stringify({metric: metric})}).catch(function(){});
+    }catch(e){}
+  }
+  function metricVisitOnce(){
+    try{
+      var today = metricKstDay();
+      if(localStorage.getItem(METRICS_DAY_KEY) === today) return;
+      localStorage.setItem(METRICS_DAY_KEY, today);
+      metricHit("uv_total");
+    }catch(e){}
+  }
   function adBridge(){
     try{ if(window.AndroidAd && typeof window.AndroidAd.showInterstitial === "function") return window.AndroidAd; }catch(e){}
     return null;
@@ -6358,24 +6720,27 @@ var PENTS78 = [
   function adHasBridge(){ return !!adBridge(); }
   function adGate(reason, done){
     var br = adBridge();
-    if(!br || AD_BUSY){ done(); return; }
+    if(!br){ metricHit("ad_fallback"); done(); return; }   /* 브릿지 없는 웹은 광고 대신 바로 전환 */
+    if(AD_BUSY){ done(); return; }
     AD_BUSY = true;
     var settled = false, timer = null;
-    function finish(){
+    function finish(shown){
       if(settled) return; settled = true;
       if(timer) clearTimeout(timer);
       AD_BUSY = false;
       if(window.__sonhaeAdClosed === onClosed) window.__sonhaeAdClosed = null;
+      if(shown !== false) metricHit("ad_done");
       done();
     }
-    function onClosed(r){ if(r && r !== reason) return; finish(); }
+    function onClosed(r){ if(r && r !== reason) return; finish(true); }
     window.__sonhaeAdClosed = onClosed;
-    timer = setTimeout(finish, 20000);   /* 네이티브 콜백이 끊겨도 결과가 열리도록 */
+    timer = setTimeout(function(){ finish(false); }, 20000);   /* 네이티브 콜백이 끊겨도 결과가 열리도록 */
+    metricHit("ad_start");
     try{
       var ret = br.showInterstitial(reason);
-      if(ret === false){ finish(); return; }
-      if(ret && typeof ret.then === "function"){ ret.then(finish, finish); return; }
-    }catch(e){ finish(); return; }
+      if(ret === false){ finish(false); return; }
+      if(ret && typeof ret.then === "function"){ ret.then(function(){ finish(true); }, function(){ finish(false); }); return; }
+    }catch(e){ finish(false); return; }
   }
   function adGateOnce(reason, key, done){
     if(key){
@@ -6422,7 +6787,7 @@ var PENTS78 = [
      ========================================================= */
   var SonhaeSync = (function(){
     var METAKEY = "sonhae_sync.v1";
-    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1};
+    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1};
     var uid = "", timer = null, applying = false, inflight = false, again = false;
     function isDataKey(k){ return typeof k === "string" && ((k.indexOf("sonhae_") === 0 && !EXCLUDE[k]) || k.indexOf("partExam.v1.") === 0); }
     function snapshot(){
@@ -7051,6 +7416,7 @@ var PENTS78 = [
       else {
         if(navOn("lfMemo") && !has("lfMemo")) mmBackTo();
         if(navOn("lfSaju") && $("sjBack") && !has("sajuResult")) $("sjBack").click();
+        else if(navOn("lfSaju") && has("sajuResult") && !$("sjBack")){ try{ sjShow(); }catch(e){} }
         if(navOn("lfTarot") && $("tfGo") && !has("tarotResult")){
           $("tfOut").querySelectorAll(".tf-ovr,.tf-lucky,.tf-acts").forEach(function(el){ el.remove(); });
           tfRevealGate();
@@ -7242,6 +7608,7 @@ var PENTS78 = [
 
   renderHome();
   showScreen("scrHome");
+  try{ metricVisitOnce(); }catch(e){}
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
 

@@ -33,6 +33,15 @@ CREATE TABLE IF NOT EXISTS withdrawn (
   withdrawn_at TEXT NOT NULL
 );
 
+-- 익명 일별 지표 (2026-12-22): IP·이메일·전화·기기 식별자 없이 KST 날짜별 카운터만 저장
+--   metric: uv_total(하루 첫 방문 1회, 로그인·비로그인) | pv_total | ad_start | ad_done | ad_fallback
+CREATE TABLE IF NOT EXISTS daily_metrics (
+  day TEXT NOT NULL,                 -- KST YYYY-MM-DD
+  metric TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, metric)
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind, created_at);
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);

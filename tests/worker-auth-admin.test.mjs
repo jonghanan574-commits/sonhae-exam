@@ -28,6 +28,7 @@ CREATE TABLE users (uid TEXT PRIMARY KEY, provider TEXT NOT NULL, nick TEXT NOT 
 CREATE TABLE user_state (uid TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL);
 CREATE TABLE withdrawn (uid TEXT PRIMARY KEY, withdrawn_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS daily_metrics (day TEXT NOT NULL, metric TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric));
 `);
 const D1 = {
   prepare(sql) {
@@ -179,12 +180,35 @@ console.log("[4] events");
   eq(db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 3, "3 events stored");
 }
 
+/* ---------- 4b. anonymous daily metrics ---------- */
+console.log("[4b] metrics");
+{
+  const hit = (metric, extra) => workerFetch(req("/api/metrics/hit", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ metric }, extra || {})),
+  }), env);
+  eq((await jsonBody(await hit("uv_total"))).ok, true, "uv_total ok (no login)");
+  await hit("ad_start"); await hit("ad_start"); await hit("ad_done"); await hit("ad_fallback");
+  const intr = await hit("ad_done", { uid: "secret-uid", ip: "1.2.3.4", email: "a@b.c", device: "dev-1" });
+  eq((await jsonBody(intr)).ok, true, "metric ignores extra fields");
+  eq((await hit("hack")).status, 400, "unknown metric rejected");
+  eq((await workerFetch(req("/api/metrics/hit"), env)).status, 405, "GET metrics rejected");
+  const rows = db.prepare("SELECT metric, count FROM daily_metrics ORDER BY metric").all();
+  const m = Object.fromEntries(rows.map(r => [r.metric, r.count]));
+  eq(m.uv_total, 1, "uv_total=1");
+  eq(m.ad_start, 2, "ad_start=2");
+  eq(m.ad_done, 2, "ad_done=2");
+  eq(m.ad_fallback, 1, "ad_fallback=1");
+  eq(Object.keys(db.prepare("SELECT * FROM daily_metrics").get()).sort().join(","), "count,day,metric", "daily_metrics has no personal columns");
+  ok(!JSON.stringify(db.prepare("SELECT * FROM daily_metrics").all()).includes("1.2.3.4"), "no ip stored");
+}
+
 /* ---------- 5. admin ---------- */
 console.log("[5] admin");
 {
   const pageAnon = await workerFetch(req("/admin"), env);
   const htmlAnon = await bodyText(pageAnon);
-  ok(pageAnon.status === 200 && htmlAnon.includes("관리자 로그인") && !htmlAnon.includes("가입자 목록"), "admin page shows login form when not authed");
+  ok(pageAnon.status === 200 && htmlAnon.includes("관리자 로그인") && !htmlAnon.includes("가입자 목록") && !htmlAnon.includes("전체 방문자"), "admin page shows login form when not authed");
   const noStats = await workerFetch(req("/api/admin/stats"), env);
   eq(noStats.status, 401, "admin stats blocked without cookie");
   const wrong = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: "wrong" }) }), env);
@@ -195,9 +219,22 @@ console.log("[5] admin");
   ok(!!cookiesOf(login).sonhae_admin, "admin cookie set");
   const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
   ok(page.includes("가입자 목록") && page.includes("최근 14일 추이"), "admin page shows dashboard when authed");
+  ok(page.includes("오늘 전체 방문자") && page.includes("전면광고 재생 / 완료"), "admin page has visitor + interstitial cards");
+  ok(page.includes("공식 클릭·수익금은 Google AdMob 콘솔 기준"), "admin page notes AdMob console for clicks/revenue");
+  ok(page.includes("@media(max-width:760px)") && page.includes("white-space:nowrap"), "admin page has mobile header css");
   const stats = await jsonBody(await workerFetch(req("/api/admin/stats", { headers: { Cookie: adminCookie } }), env));
   eq(stats.ok, true, "stats ok");
   eq(stats.summary.users, 1, "stats users=1");
+  eq(stats.summary.uvToday, 1, "stats uvToday=1");
+  eq(stats.summary.uvTotal, 1, "stats uvTotal=1");
+  eq(stats.summary.adStartToday, 2, "stats adStartToday=2");
+  eq(stats.summary.adStartTotal, 2, "stats adStartTotal=2");
+  eq(stats.summary.adDoneToday, 2, "stats adDoneToday=2");
+  eq(stats.summary.adDoneTotal, 2, "stats adDoneTotal=2");
+  eq(stats.summary.adFallbackToday, 1, "stats adFallbackToday=1");
+  eq(stats.days[13].uv, 1, "today uv=1 in series");
+  eq(stats.days[13].adStart, 2, "today adStart=2 in series");
+  eq(stats.days[13].adDone, 2, "today adDone=2 in series");
   eq(stats.providers.google, 1, "stats provider google=1");
   eq(stats.summary.examTotal, 1, "stats examTotal=1");
   eq(stats.summary.examToday, 1, "stats examToday=1");

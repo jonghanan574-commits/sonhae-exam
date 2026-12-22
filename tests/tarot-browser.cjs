@@ -80,8 +80,16 @@ async function run(browser,width,height){
     await page.tap('#sajuCard');
     await page.tap('#sjGo');
     await page.waitForSelector('#sjBack');
-    assert.equal(await page.locator('#sjOut .sj-sec p.fortune-extra, #sjOut .sj-hero p.fortune-extra').count(),23);
+    assert.equal(await page.locator('#sjOut .sj-sec p.fortune-extra, #sjOut .sj-hero p.fortune-extra').count(),38);
+    assert((await page.locator('#sjOut').innerText()).includes('십신(十神)'), 'saju includes 십신 reading');
     await checkWidth('#sjOut');
+    await page.tap('#sjBack');
+    assert(await page.locator('#sjGo').isVisible());
+    await page.tap('#lfClose');
+    // 사주 결과를 한 번 본 뒤 다시 들어가면 입력 폼을 건너뛰고 결과를 바로 보여 준다.
+    await page.tap('#sajuCard');
+    await page.waitForSelector('#sjBack');
+    assert(!(await page.locator('#sjGo').isVisible()), 'saju re-entry skips the form');
     await page.tap('#sjBack');
     assert(await page.locator('#sjGo').isVisible());
     await page.tap('#lfClose');
