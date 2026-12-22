@@ -31,6 +31,7 @@ const live = url.startsWith('https:');
     assert.equal(await p.locator('#adBanner,#adBannerTx').count(),0);
     assert.equal(await p.locator('#tabbar').evaluate(t=>getComputedStyle(t).bottom),'0px');
   };
+  // 배너는 2026-12-22부터 모든 화면에서 비활성화 — 마지막 이벤트는 항상 hide 여야 한다.
   const ad=async show=>assert.equal(await p.evaluate(()=>adEvents.at(-1)),
     show?'ca-app-pub-8027085294061970/6031108065':'hide');
   const modal=async()=>{
@@ -44,9 +45,9 @@ const live = url.startsWith('https:');
   const leave=async selector=>{await modal();await tap('#exitSolve');await visible(selector);await hidden('#leaveSolve');};
   const nativeBack=async()=>assert.equal(await p.evaluate(()=>window.sonhaeBack()),true);
   try{
-    await boot();await ad(true);
+    await boot();await ad(false);
     for(const tab of ['notes','stats','home']){
-      await tap('[data-tab='+tab+']');await ad(true);await hidden('#leaveSolve');
+      await tap('[data-tab='+tab+']');await ad(false);await hidden('#leaveSolve');
     }
     await tap('[data-exam=damage]');await tap('#roundGrid [data-r="1"]');await tap('.opt');
     await visible('#qaBox .exp');
@@ -62,13 +63,27 @@ const live = url.startsWith('https:');
       document.querySelector('#qPos').textContent]),position);
     await tap('#btnQNext');await tap('#btnBack');await keep();
     assert.equal(await p.innerText('#qPos'),'2');
-    await nativeBack();await leave('#scrExams.on');await ad(true);
-    await p.goBack();await visible('#scrHome.on');await hidden('#leaveSolve');
+    // 나가기 → 회차 목록을 건너뛰고 처음 홈으로 한 번에. 번호·답안은 저장돼 이어 풀기로 그 번호부터 이어진다.
+    await nativeBack();await leave('#scrHome.on');await ad(false);
+    assert.equal(await p.evaluate(()=>history.state.step),0);
+    assert.equal(await p.innerText('#qResumeT'),'이어 풀기');
+    assert.equal(await p.innerText('#qResumeSub'),'1회 · 2번부터');
+    await tap('#qResume');await visible('#scrSolve.on');
+    assert.equal(await p.innerText('#qPos'),'2');
+    // 이미 답을 고른 1번으로 돌아가 있다가 나가면, 다음 안 푼 문항이 아니라 방금 보던 1번부터 이어진다.
+    await tap('#btnQPrev');await visible('#qaBox .exp');
+    assert.equal(await p.innerText('#qPos'),'1');
+    await nativeBack();await leave('#scrHome.on');
+    assert.equal(await p.innerText('#qResumeSub'),'1회 · 1번부터');
+    await tap('#qResume');await visible('#scrSolve.on');
+    assert.equal(await p.innerText('#qPos'),'1');
+    await tap('#btnBack');await leave('#scrHome.on');
     console.log('PASS learning, scroll, history, header, Android back and tabs');
     await tap('[data-exam=life]');await tap('[data-g=exam]');await tap('#roundGrid [data-r="41"]');
     await tap('.opt');await tap('#btnQOmr');await visible('#omrSheet.on');
     await p.goBack();await hidden('#omrSheet');await hidden('#leaveSolve');
-    await p.goBack();await keep();await p.goBack();await leave('#scrExams.on');await ad(true);
+    await p.goBack();await keep();await p.goBack();await leave('#scrHome.on');await ad(false);
+    await tap('[data-exam=life]');await visible('#scrExams.on');
     await tap('#roundGrid [data-r="41"]');await visible('.opt');
     assert.equal(await p.innerText('#qPos'),'2');
     console.log('PASS exam, answer sheet, repeated Back and resume');
@@ -84,13 +99,13 @@ const live = url.startsWith('https:');
       await keep();await p.waitForTimeout(400);
       const text=await p.innerText('#drCard');
       assert.match(await p.innerText('#drCount'),/^2 /);
-      await p.goBack();await leave('#drPick [data-si]');
+      await p.goBack();await leave('#scrHome.on');
       await boot();await tap('#'+card+'Card');await tap('#drPick [data-si="0"]');
       await visible('#drCard [data-pick]');
       assert.equal(await p.innerText('#drCard'),text);
       assert.equal(await p.isEnabled('#drNext'),true);
-      await nativeBack();await leave('#drPick [data-si]');
-      await tap('#drBack');await visible('#scrHome.on');await ad(true);
+      await nativeBack();await leave('#scrHome.on');
+      await ad(false);
       console.log('PASS',card,'auto-advance paused, saved random set and answers restored');
     }
     await tap('[data-part="0"]');await tap('[data-action=set]');await tap('.pe-opt');
@@ -98,7 +113,7 @@ const live = url.startsWith('https:');
     const question=await p.innerText('.pe-question');
     await tap('#scrParts [data-action=back]');await keep();
     assert.equal(await p.innerText('.pe-question'),question);
-    await p.goBack();await leave('[data-action=set]');await tap('[data-action=set]');
+    await p.goBack();await leave('#scrHome.on');await tap('[data-part="0"]');await tap('[data-action=set]');
     await visible('.pe-opt:enabled');assert.equal(await p.innerText('.pe-question'),question);
     assert.deepEqual(errors,[]);
     console.log('PASS parts, set list and saved answers');
