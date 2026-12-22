@@ -20,7 +20,8 @@
     "object": "window.AndroidAd",
     "showInterstitial": "window.AndroidAd.showInterstitial(reason) — reason: exam_result | drill_result | part_result | saju | tarot. 광고가 닫히면 네이티브에서 window.__sonhaeAdClosed(reason) 호출(또는 Promise 반환). 웹에는 브릿지가 없어 즉시 결과가 열린다.",
     "requestReview": "window.AndroidAd.requestReview() — 시험 결과가 합격 기준(60점 이상)을 충족하면 기기당 1회 호출. Google Play In-App Review API에 연결.",
-    "showBanner": "window.AndroidAd.showBanner(unitId) — 선택. 브릿지 객체가 있으면 웹이 하단 56px 배너 자리(--adb)를 확보한다."
+    "showBanner": "window.AndroidAd.showBanner(unitId) — 홈, 모의고사 목록, 오답노트, 합격통계에서 표시. 배너 위치와 여백은 Android에서 관리한다.",
+    "hideBanner": "window.AndroidAd.hideBanner() — 문제 풀이와 전체 화면에서 배너를 숨긴다."
   },
   "review": {
     "trigger": "시험 채점 결과 합격 기준 충족 (손해·제3 각 60점 이상, 파트·OX 세트는 60% 이상)",

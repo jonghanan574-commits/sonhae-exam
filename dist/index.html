@@ -564,9 +564,6 @@
   .tabbar button.on{color:var(--tb-ink)}
   .tabbar button.on svg{stroke-width:2.15;transform:translateY(-1px) scale(1.06)}
   .tabbar.hide{display:none}
-  body.banner-overlay{--adb:56px}
-  body.banner-overlay .tabbar{bottom:var(--adb)}
-  body.banner-overlay .screen.on{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px + var(--adb))}
   @media (prefers-reduced-motion:reduce){
     .tabbar .tab-ind,.tabbar .tab-pill,.tabbar button,.tabbar button svg{transition:none!important}
   }
@@ -650,6 +647,19 @@
   .gstep b{display:block;font-size:12.5px;font-weight:800;letter-spacing:-.02em}
   .gstep span{display:block;font-size:11px;color:var(--sub);font-weight:600;line-height:1.55;margin-top:2px}
   .gnote{font-size:11px;color:var(--sub);line-height:1.6;margin:10px 2px 2px}
+
+  #leaveSolve{width:min(352px,calc(100% - 36px));max-height:90dvh;margin:auto;padding:25px 22px 22px;
+    border:0;border-radius:24px;background:#fff;color:#191e48;box-shadow:0 20px 70px #13153840;
+    font:inherit;word-break:keep-all}
+  #leaveSolve::backdrop{background:rgba(13,18,48,.52);backdrop-filter:blur(3px)}
+  #leaveSolve h2{margin:0 0 9px;font-size:21px;letter-spacing:-.04em;font-weight:900}
+  #leaveSolve p{margin:0 0 22px;color:#555d77;font-size:15px;line-height:1.6}
+  #leaveText span{display:inline-block}
+  #leaveSolve .actions{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+  #leaveSolve button{min-height:50px;padding:10px 4px;border:0;border-radius:14px;
+    background:#eff1f8;color:#414b64;font-size:15px;font-weight:800}
+  #leaveSolve #keepSolving{background:#5143dd;color:white}
+  #leaveSolve button:focus-visible{outline:3px solid #8179e8;outline-offset:3px}
 
   /* ---------- modal (약관/동의) ---------- */
   .modal{position:fixed;inset:0;z-index:150;display:none;align-items:center;justify-content:center;padding:18px}
@@ -2820,6 +2830,14 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   </div>
 </div>
 
+<dialog id="leaveSolve" aria-labelledby="leaveTitle" aria-describedby="leaveText">
+  <h2 id="leaveTitle">풀이를 중단할까요?</h2>
+  <p id="leaveText">진행 중인 풀이는 자동 저장돼요. <span>지금 나가시겠어요?</span></p>
+  <div class="actions">
+    <button type="button" id="keepSolving" autofocus>계속 풀기</button>
+    <button type="button" id="exitSolve">나가기</button>
+  </div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2893,7 +2911,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222c-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222d-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -3633,7 +3651,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       var qa = $("qaBox"), answerView = qa.firstElementChild;
       function stillHere(){
         return answerView && answerView === qa.firstElementChild && $("scrSolve").classList.contains("on") &&
-          !document.querySelector(".sheet.on, #vod.on, #lifeVod.on, #modal.on");
+          !document.querySelector(".sheet.on, #vod.on, #lifeVod.on, #modal.on, #leaveSolve[open]");
       }
       if(qa && qa.innerHTML) setTimeout(function(){ if(stillHere()) qa.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 80);
       if(answered(cur)===TOTAL && !shownRes[cur+"_"+qIdx]){
@@ -4515,7 +4533,6 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     var done = dlCompletedSets(st);
     if(done >= total) return;
     st.completedSets = done + 1;
-    saveMap(DLSTORAGE, DLST);
   }
 
   function dlShuffle(a){
@@ -4564,6 +4581,14 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       fetch("d/meta.json").then(function(r){ return r.json(); }).then(function(m){ DLMETA = m; if(DL.phase==="pick") dlRender(); }).catch(function(){});
     }
   }
+  // OX·핵심카드는 무작위 세트이므로 같은 과목을 다시 열 때 문항 순서도 복구한다.
+  function saveDrillProgress(){
+    if(DL.phase !== "solve" || DL.run.graded) return;
+    var st = dlSubjectState(DL.mode + DL.si);
+    st.pending = {ids:DL.set.map(function(item){ return DL.bank.indexOf(item); }),
+      answers:DL.ans.slice(), index:DL.i, review:DL.review};
+    saveMap(DLSTORAGE, DLST);
+  }
   function dlStart(si){
     var mode = DL.mode, run = DL.run = {id:++drillSequence};
     DL.si = si;
@@ -4571,10 +4596,19 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     dlRender();
     dlBank(mode, si, function(bank){
       if(DL.phase !== "load" || DL.run !== run || DL.mode !== mode || DL.si !== si) return;
-      DL.review = false;
+      var draft = dlSubjectState(mode + si).pending;
+      var resume = draft && Array.isArray(draft.ids) && draft.ids.length > 0 && draft.ids.length <= DLN &&
+        draft.ids.every(function(n){ return Number.isInteger(n) && !!bank[n]; }) &&
+        Number.isInteger(draft.index) && draft.index >= 0 && draft.index < draft.ids.length &&
+        Array.isArray(draft.answers) && draft.answers.length <= draft.ids.length &&
+        draft.answers.every(function(n){ return n == null || (Number.isInteger(n) && n>=0 && n<(mode==="ox"?2:4)); });
       DL.bank = bank;
-      DL.set = dlPickSet(bank, si);
-      DL.ans = []; DL.i = 0; DL.pick = null; DL.right = 0;
+      DL.review = !!(resume && draft.review);
+      DL.set = resume ? draft.ids.map(function(n){ return bank[n]; }) : dlPickSet(bank, si);
+      DL.ans = resume ? draft.answers.slice() : [];
+      DL.i = resume ? draft.index : 0;
+      DL.pick = DL.ans[DL.i] == null ? null : DL.ans[DL.i];
+      DL.right = 0;
       DL.phase = "solve";
       dlRender();
       var bd = $("drBody"); if(bd) bd.scrollTop = 0;
@@ -4682,6 +4716,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     return h;
   }
   function dlRender(){
+    saveDrillProgress();
     navigationChanged();
     var pick = $("drPick"), card = $("drCard"), grade = $("drGrade"), foot = $("drFoot");
     var ph = DL.phase;
@@ -4730,7 +4765,12 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   }
   function dlFinishGrade(){
     var fresh = !DL.run.graded;
-    if(fresh){ dlRecordSet(); DL.run.graded = true; }
+    if(fresh){
+      delete dlSubjectState(DL.mode + DL.si).pending;
+      dlRecordSet();
+      saveMap(DLSTORAGE, DLST);
+      DL.run.graded = true;
+    }
     var show = function(){ DL.phase = "result"; dlRender(); $("drBody").scrollTop = 0; };
     if(!fresh){ show(); return; }
     /* 2026-12-22: OX 세트 채점 완료 → 전면광고 → 결과 */
@@ -6290,7 +6330,7 @@ var PENTS78 = [
 
 
   /* =========================================================
-     AdMob 광고 게이트 · 구글 인앱 리뷰 · 하단 배너 · 2026-12-22
+     AdMob 광고 게이트 · 구글 인앱 리뷰 · 상단 배너 · 2026-12-22
      - 시험 채점 완료(결과 열기 직전) 와 사주/타로 결과 보기 직전에 전면광고를 한 번 거친다.
      - 안드로이드 앱(WebView) 브릿지 계약 (같은 window.AndroidAd 객체):
          window.AndroidAd.showInterstitial(reason)   // reason: "exam_result"|"drill_result"|"part_result"|"saju"|"tarot"
@@ -6362,13 +6402,8 @@ var PENTS78 = [
         headers:{"Content-Type":"application/json"}, body: payload}).catch(function(){});
     }catch(e){}
   }
-  /* 배너는 네이티브만 그린다. 별도 배너 영역이 WebView를 줄이면 웹 여백은 필요 없다. */
-  var bannerReady = false, bannerVisible = null, bannerWidth = 0, bannerHeight = 0;
-  function bannerSpacing(){
-    if(!bannerVisible || innerWidth !== bannerWidth) return;
-    // 같은 방향에서 소형 배너 높이(32px) 이상 줄면 네이티브가 자리를 확보한 상태다.
-    document.body.classList.toggle("banner-overlay", bannerHeight - innerHeight < 32);
-  }
+  /* 배너 높이와 시스템 여백은 네이티브 레이아웃에서 한 번만 적용한다. */
+  var bannerReady = false, bannerVisible = null;
   function adBannerSync(){
     try{
       var br = window.AndroidAd;
@@ -6376,20 +6411,11 @@ var PENTS78 = [
       var show = bannerReady && !$("splash") && !$("tabbar").classList.contains("hide") && !navDialogs.some(navOn);
       if(show === bannerVisible) return;
       if(show){
-        if(typeof br.showBanner !== "function") return;
-        bannerWidth = innerWidth;
-        bannerHeight = innerHeight;
-        if(br.showBanner(AD_CFG.bannerUnitId) === false) return;
-        bannerVisible = true;
-        bannerSpacing();
-      }else{
-        document.body.classList.remove("banner-overlay");
-        bannerVisible = false;
-        if(typeof br.hideBanner === "function") br.hideBanner();
-      }
+        if(typeof br.showBanner !== "function" || br.showBanner(AD_CFG.bannerUnitId) === false) return;
+      }else if(typeof br.hideBanner === "function") br.hideBanner();
+      bannerVisible = show;
     }catch(e){ /* 구버전 앱의 광고 오류가 화면 이동을 막지 않도록 한다. */ }
   }
-  window.addEventListener("resize", bannerSpacing);
 
   /* =========================================================
      로그인 사용자 기록 동기화 · 2026-12-22
@@ -7081,12 +7107,59 @@ var PENTS78 = [
       v.scroller.scrollTop = v.top;
     }finally{ navRestoring = false; }
   }
+  var leaveDialog = $("leaveSolve"), exitTarget = null;
+  function solvingNow(){
+    if(navDialogs.some(navOn)) return false;
+    if(navOn("scrSolve")) return retrying || !graded(cur);
+    if(navOn("scrDrill")) return DL.phase === "solve" && !DL.run.graded;
+    if(navOn("scrParts") && partPage.view === "solve"){
+      var record = partRecord(partPage.s)[partPage.set];
+      return !record || !record.answers || record.answers.includes(null);
+    }
+    return false;
+  }
+  function askToLeave(){
+    if(leaveDialog.open){ leaveDialog.close(); return; }
+    // 보기 선택 직후 자동으로 다음 OX 문항으로 넘어가는 타이머도 멈춘다.
+    if(navOn("scrDrill")) clearTimeout(DL.t1);
+    leaveDialog.showModal();
+    $("keepSolving").focus({preventScroll:true});
+  }
+  $("keepSolving").onclick = function(){ leaveDialog.close(); };
+  $("exitSolve").onclick = function(){
+    leaveDialog.close();
+    if(navOn("scrDrill")) saveDrillProgress();
+    if(navOn("scrSolve")) save();
+    // 이전 문항·영상·답안지를 건너뛰고 실제로 들어왔던 목록까지 돌아간다.
+    var target = navIndex - 1;
+    while(target > 0){
+      var v = navFrames[target];
+      if(!v.layers.length && (v.screen === "scrHome" || v.screen === "scrExams" ||
+        v.screen === "scrNotes" || v.screen === "scrStats" ||
+        (v.screen === "scrDrill" && !v.drill) ||
+        (v.screen === "scrParts" && ["sets","find"].includes(v.parts.view)))) break;
+      target--;
+    }
+    target = Math.max(0,target);
+    var steps = Math.max(navFloor,target) - navIndex;
+    if(navNative && steps < 0){
+      exitTarget = target;
+      history.go(steps);
+    }else restoreView(target);
+  };
   function goBackOne(){
-    if(navClosing !== null) return;
+    if(navClosing !== null || exitTarget !== null) return;
+    if(leaveDialog.open || solvingNow()){ askToLeave(); return; }
     if(navIndex === 0){ goTab("home"); return; }
     if(navNative) history.back();
     else restoreView(navIndex-1);
   }
+  // Android의 버튼·제스처도 웹의 동일한 뒤로가기 경로를 사용한다.
+  window.sonhaeBack = function(){
+    if(!navIndex && !leaveDialog.open && !solvingNow()) return false;
+    goBackOne();
+    return true;
+  };
   function startNavigation(){
     navFrames.push(navView());
     writePosition(true);
@@ -7114,7 +7187,21 @@ var PENTS78 = [
       var s = e.state, closing = navClosing;
       navClosing = null;
       if(!s || s.sonhae !== navSession || !navFrames[s.step]) return;
-      if(s.step === closing){
+      if(exitTarget !== null){
+        var target = exitTarget;
+        exitTarget = null;
+        restoreView(target);
+        if(s.step !== target){
+          // 긴 시험에서 브라우저가 오래된 기록을 버렸으면 이 위치를 목록으로 바꾼다.
+          navFloor = target;
+          writePosition(true);
+        }
+      }else if(closing === null && s.step < navIndex && (leaveDialog.open || solvingNow())){
+        // popstate는 이미 한 칸 이동한 후에 발생한다. 화면을 다시 그리지 않고 가드를 먼저 복구한다.
+        writePosition(false);
+        askToLeave();
+        return;
+      }else if(s.step === closing){
         // 닫기 버튼으로 이미 처리한 history.go의 응답은 새 뒤로가기가 아니다.
         e.sonhaeClosedLayer = true;
         navIndex = s.step;

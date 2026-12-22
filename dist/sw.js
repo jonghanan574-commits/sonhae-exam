@@ -3,13 +3,13 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261222c";
+const VERSION = "sonhae-cbt-v20261222d";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
 // A newly opened lesson can finish downloading through the previous worker
 // while this one is installing. Only reuse exact lesson asset URLs from it.
-const PREVIOUS_LESSONS = "sonhae-cbt-v20261222b-core";
+const PREVIOUS_LESSONS = "sonhae-cbt-v20261222c-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 

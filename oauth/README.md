@@ -55,7 +55,7 @@
 - 브릿지 계약 (안드로이드 `.aab` 쪽에서 구현):
   - `window.AndroidAd.showInterstitial(reason)` — reason `exam_result`(시험 채점 결과) · `drill_result`(OX 세트) · `part_result`(파트 세트) · `saju` · `tarot`. 광고 닫히면 `window.__sonhaeAdClosed(reason)` 호출(또는 Promise 반환). 20초 안전 타임아웃 있음.
   - `window.AndroidAd.requestReview()` — 시험 결과 합격 기준(손해·제3 각 60점 이상, OX·파트 60% 이상) 충족 시 기기당 1회 호출. Google Play In-App Review API 연결.
-  - `window.AndroidAd.showBanner(unitId)`(선택) — 브릿지가 있으면 웹이 `body.adb-on` 으로 하단 56px(`--adb`) 배너 자리를 확보한다.
+  - `window.AndroidAd.showBanner(unitId)`와 `hideBanner()`로 탭 화면과 풀이 화면의 표시 상태를 전환한다. Android가 배너 위치와 여백을 관리하며 웹에서는 하단 공간을 따로 확보하지 않는다.
   - 브릿지가 없는 웹에서는 모두 오류 없이 통과(즉시 결과 열림, 배너 숨김).
 - 호출 지점: `showResult()`(모의고사 채점 결과 시트 열기 직전) · `dlFinishGrade()`(OX 세트 결과) · `part-study.js move('result')`(파트 세트 결과) · `rwGo()`(사주·타로 결과 보기 — 기존 `AndroidReward.showRewarded` 보다 `AndroidAd.showInterstitial` 우선).
 
