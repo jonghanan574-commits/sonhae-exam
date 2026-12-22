@@ -69,23 +69,6 @@
 <script defer src="./fortune-readings.js"></script>
 <script defer src="/vod-openings.js?v=20261221e"></script>
 
-<style id="adBannerStyle">
-  /* ===== 하단 고정 배너(AdMob) · 2026-12-22 — 안드로이드 앱(브릿지)에서만 자리를 확보한다 ===== */
-  :root{--adb:0px}
-  #adBanner{display:none}
-  body.adb-on{--adb:56px}
-  body.adb-on #adBanner{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:29;
-    height:calc(var(--adb) + env(safe-area-inset-bottom));padding:0 12px env(safe-area-inset-bottom);
-    align-items:center;justify-content:center;gap:8px;background:#FFFFFF;border-top:1px solid #E5E7EB;
-    box-shadow:0 -4px 14px rgba(17,24,39,.05)}
-  #adBanner .ad-tag{font-size:9px;font-weight:900;color:#64748B;border:1px solid #CBD5E1;border-radius:4px;padding:1px 4px;letter-spacing:.04em}
-  #adBanner .ad-banner-tx{font-size:11.5px;font-weight:700;color:#64748B}
-  body.adb-on .tabbar{bottom:calc(var(--adb) + env(safe-area-inset-bottom));padding-bottom:0}
-  body.adb-on .screen{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + var(--adb) + 14px)}
-  body.adb-on #scrSolve{padding-bottom:calc(var(--adb) + env(safe-area-inset-bottom))}
-  body.adb-on #scrSolve > .qnav{padding-bottom:8px}
-  body.adb-on .penbar{bottom:calc(var(--nbar) + env(safe-area-inset-bottom) + var(--adb) + 12px)}
-</style>
 </head>
 <body>
 
@@ -581,6 +564,9 @@
   .tabbar button.on{color:var(--tb-ink)}
   .tabbar button.on svg{stroke-width:2.15;transform:translateY(-1px) scale(1.06)}
   .tabbar.hide{display:none}
+  body.banner-overlay{--adb:56px}
+  body.banner-overlay .tabbar{bottom:var(--adb)}
+  body.banner-overlay .screen.on{padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px + var(--adb))}
   @media (prefers-reduced-motion:reduce){
     .tabbar .tab-ind,.tabbar .tab-pill,.tabbar button,.tabbar button svg{transition:none!important}
   }
@@ -2517,12 +2503,6 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   </button>
 </nav>
 
-<!-- 하단 고정 배너(AdMob · 안드로이드 앱 브릿지에서만 표시) -->
-<div id="adBanner" role="complementary" aria-label="광고">
-  <span class="ad-tag">AD</span>
-  <span class="ad-banner-tx" id="adBannerTx">Google AdMob 배너 광고</span>
-</div>
-
 <!-- ============ OMR SHEET ============ -->
 <div class="sheet" id="omrSheet">
   <div class="bd" data-close="omr"></div>
@@ -2913,7 +2893,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       if(!res.ok) throw new Error("http "+res.status);
       if(uncontrolled && "caches" in window && /application\/json/i.test(res.headers.get("content-type") || "")){
         var copy=res.clone();
-        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222b-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
+        caches.open(/^b[1-6]/.test(url)?"sonhae-cbt-data":"sonhae-cbt-v20261222c-core").then(function(cache){return cache.put(url,copy);}).catch(function(){});
       }
       return res.json();
     });
@@ -6316,7 +6296,8 @@ var PENTS78 = [
          window.AndroidAd.showInterstitial(reason)   // reason: "exam_result"|"drill_result"|"part_result"|"saju"|"tarot"
            → 광고가 닫히면 네이티브가 window.__sonhaeAdClosed(reason) 를 호출 (또는 Promise 반환)
          window.AndroidAd.requestReview()             // 합격 기준(60점) 충족 시 기기당 1회 — Google Play In-App Review
-         window.AndroidAd.showBanner(unitId)          // 선택: 하단 배너 표시 (자리 확보는 아래 adBannerSync)
+         window.AndroidAd.showBanner(unitId)          // 하단 탭이 보일 때만 표시
+         window.AndroidAd.hideBanner()                // 풀이·영상·팝업에서는 숨김
        광고 단위: 전면 ca-app-pub-8027085294061970/8455100583 · 배너 ca-app-pub-8027085294061970/6031108065
      - 브릿지가 없는 웹(크롬·사파리)에서는 즉시 결과를 열고 오류도 내지 않는다.
      ========================================================= */
@@ -6381,20 +6362,34 @@ var PENTS78 = [
         headers:{"Content-Type":"application/json"}, body: payload}).catch(function(){});
     }catch(e){}
   }
-  /* 하단 고정 배너 — 안드로이드 앱(브릿지)이 있을 때만 56px 자리를 확보한다. 웹은 깔끔하게 숨김 */
+  /* 배너는 네이티브만 그린다. 별도 배너 영역이 WebView를 줄이면 웹 여백은 필요 없다. */
+  var bannerReady = false, bannerVisible = null, bannerWidth = 0, bannerHeight = 0;
+  function bannerSpacing(){
+    if(!bannerVisible || innerWidth !== bannerWidth) return;
+    // 같은 방향에서 소형 배너 높이(32px) 이상 줄면 네이티브가 자리를 확보한 상태다.
+    document.body.classList.toggle("banner-overlay", bannerHeight - innerHeight < 32);
+  }
   function adBannerSync(){
-    var on = false;
     try{
       var br = window.AndroidAd;
-      if(br){
-        on = true;
-        if(typeof br.showBanner === "function"){ try{ br.showBanner(AD_CFG.bannerUnitId); }catch(e){} }
-      } else if(/[?&]adb=1/.test(location.search || "")){ on = true; }
-    }catch(e){}
-    if(document.body) document.body.classList.toggle("adb-on", on);
-    var tx = $("adBannerTx");
-    if(tx) tx.textContent = window.AndroidAd ? "Google AdMob 배너 광고" : "광고 영역";
+      if(!br) return;
+      var show = bannerReady && !$("splash") && !$("tabbar").classList.contains("hide") && !navDialogs.some(navOn);
+      if(show === bannerVisible) return;
+      if(show){
+        if(typeof br.showBanner !== "function") return;
+        bannerWidth = innerWidth;
+        bannerHeight = innerHeight;
+        if(br.showBanner(AD_CFG.bannerUnitId) === false) return;
+        bannerVisible = true;
+        bannerSpacing();
+      }else{
+        document.body.classList.remove("banner-overlay");
+        bannerVisible = false;
+        if(typeof br.hideBanner === "function") br.hideBanner();
+      }
+    }catch(e){ /* 구버전 앱의 광고 오류가 화면 이동을 막지 않도록 한다. */ }
   }
+  window.addEventListener("resize", bannerSpacing);
 
   /* =========================================================
      로그인 사용자 기록 동기화 · 2026-12-22
@@ -6623,6 +6618,7 @@ var PENTS78 = [
     }, 60);
   }
   function lgHide(){
+    bannerReady = true; // 저장된 계정만으로 세션 확인 도중 배너를 먼저 띄우지 않는다.
     var el = $("login"); if(!el) return;
     el.classList.remove("on"); el.setAttribute("aria-hidden","true");
   }
@@ -6832,7 +6828,7 @@ var PENTS78 = [
     }
     lgRenderHeader();
     /* OAuth 콜백 복귀는 lgOAuthReturn() 이 /api/auth/me 로 이어서 처리한다 */
-    if(oauthBack || !FORCE_LOGIN_BOOT){ return; }
+    if(oauthBack || !FORCE_LOGIN_BOOT){ bannerReady = !oauthBack; return; }
     /* 서버 로그인 세션(30일 쿠키)이 살아 있으면 로그인 화면 없이 이어서 시작 (2026-12-22) */
     fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store"})
       .then(function(r){ return r.json(); })
@@ -7104,6 +7100,12 @@ var PENTS78 = [
     window.addEventListener("click", function(e){ if(e.target.closest("[data-doc-tab]")) navigationChanged(); });
     // 영상·고지창은 비동기로도 열린다. 그리기/재생 중에는 화면 전환만 관찰한다.
     var obs = new MutationObserver(navigationChanged);
+    // 탭바 표시 여부는 showScreen에서 결정한다. 뒤로가기와 비동기 창 전환도 함께 반영한다.
+    var bannerObserver = new MutationObserver(adBannerSync);
+    [document.documentElement, $("tabbar")].concat(navDialogs.map($)).forEach(function(el){
+      bannerObserver.observe(el, {attributes:true, attributeFilter:el.id==="login" ? ["class","aria-hidden"] : ["class"]});
+    });
+    adBannerSync();
     navDialogs.concat(["penToggle","lfMemo","lfTarot","lfSaju","sjForm"]).forEach(function(id){
       obs.observe($(id), {attributes:true, attributeFilter:[id === "sjForm" ? "hidden" : "class"]});
     });
@@ -7134,7 +7136,6 @@ var PENTS78 = [
   showScreen("scrHome");
   try{ lgBoot(); }catch(e){ if(window.__errs) window.__errs.push("lgBoot:"+e.message); }
   try{ lgOAuthReturn(); }catch(e){ if(window.__errs) window.__errs.push("lgOAuthReturn:"+e.message); }
-  try{ adBannerSync(); }catch(e){}   /* 하단 배너 자리 — 안드로이드 브릿지가 있을 때만 표시 */
 
   // 로그인과 홈이 준비된 뒤에만 인트로 아래의 화면을 드러낸다.
   document.dispatchEvent(new Event("sonhae-ready"));
