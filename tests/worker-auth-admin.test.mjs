@@ -253,6 +253,86 @@ console.log("[5] admin");
   ok(cookiesOf(out).sonhae_admin === "", "admin logout clears cookie");
 }
 
+/* ---------- 5b. admin self-exclusion (metrics + events) ---------- */
+console.log("[5b] admin self-exclusion");
+{
+  const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
+  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
+  const bothCookies = sessionCookie + "; " + adminCookie;
+  const pageAuthed = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
+  ok(pageAuthed.includes("sonhae_ignore_metrics") && pageAuthed.includes("ignoreNote"), "authed admin page sets sonhae_ignore_metrics flag");
+  const pageLogin = await bodyText(await workerFetch(req("/admin"), env));
+  ok(!pageLogin.includes("sonhae_ignore_metrics"), "admin login page does not set ignore flag");
+
+  const snap = () => Object.fromEntries(db.prepare("SELECT metric, count FROM daily_metrics ORDER BY metric").all().map(r => [r.metric, r.count]));
+  const evCount = () => db.prepare("SELECT COUNT(*) AS n FROM events").get().n;
+  const before = snap();
+  const evBefore = evCount();
+
+  const hitWith = (metric, headers, extra) => workerFetch(req("/api/metrics/hit", {
+    method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify(Object.assign({ metric }, extra || {})),
+  }), env);
+  const eventWith = (kind, headers, extra) => workerFetch(req("/api/user/event", {
+    method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify(Object.assign({ kind }, extra || {})),
+  }), env);
+
+  /* 1) 관리자 쿠키 → metrics/hit 미집계 */
+  for (const mk of ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback"]) {
+    const r = await hitWith(mk, { Cookie: adminCookie });
+    const d = await jsonBody(r);
+    ok(r.status === 200 && d && d.ok === true && d.stored === false && d.ignored === "admin", "admin cookie metrics " + mk + " ignored", d);
+  }
+  /* 2) 관리자 쿠키 + 로그인 세션 → user/event 미집계 (사주·타로·시험·OX·파트) */
+  for (const kind of ["saju", "tarot", "exam_result", "drill_result", "part_result"]) {
+    const r = await eventWith(kind, { Cookie: bothCookies });
+    const d = await jsonBody(r);
+    ok(r.status === 200 && d && d.ok === true && d.stored === false && d.ignored === "admin", "admin cookie event " + kind + " ignored", d);
+  }
+  /* 3) 헤더 플래그(비관리자 세션) → 미집계 */
+  const hm = await jsonBody(await hitWith("ad_start", { Cookie: sessionCookie, "X-Sonhae-Ignore-Metrics": "1" }));
+  ok(hm && hm.ok === true && hm.stored === false && hm.ignored === "admin", "header flag metrics ignored", hm);
+  const he = await jsonBody(await eventWith("saju", { Cookie: sessionCookie, "X-Sonhae-Ignore-Metrics": "1" }));
+  ok(he && he.ok === true && he.stored === false && he.ignored === "admin", "header flag event ignored", he);
+  /* 4) 바디 플래그 → 미집계 */
+  const bm = await jsonBody(await hitWith("uv_total", { Cookie: sessionCookie }, { ignore_metrics: true }));
+  ok(bm && bm.ok === true && bm.stored === false && bm.ignored === "admin", "body flag metrics ignored", bm);
+  const be = await jsonBody(await eventWith("tarot", { Cookie: sessionCookie }, { ignore_metrics: 1 }));
+  ok(be && be.ok === true && be.stored === false && be.ignored === "admin", "body flag event ignored", be);
+
+  /* 5) 카운터·이벤트 수 변화 없음 + 관리자 통계에도 그대로 */
+  eq(JSON.stringify(snap()), JSON.stringify(before), "daily_metrics unchanged by ignored hits");
+  eq(evCount(), evBefore, "events unchanged by ignored events");
+  const st = await jsonBody(await workerFetch(req("/api/admin/stats", { headers: { Cookie: adminCookie } }), env));
+  eq(st.summary.uvTotal, 1, "stats uvTotal still 1");
+  eq(st.summary.adStartTotal, 2, "stats adStartTotal still 2");
+  eq(st.summary.sajuTotal, 1, "stats sajuTotal still 1");
+  eq(st.summary.tarotTotal, 1, "stats tarotTotal still 1");
+  eq(st.summary.examTotal, 1, "stats examTotal still 1");
+  eq(st.summary.drillTotal, 0, "stats drillTotal still 0");
+  eq(st.summary.partTotal, 0, "stats partTotal still 0");
+
+  /* 6) 일반(비관리자) 요청은 그대로 집계 */
+  const normal = await jsonBody(await eventWith("saju", { Cookie: sessionCookie }));
+  ok(normal && normal.ok === true && normal.stored === true, "normal event still stored", normal);
+  eq(evCount(), evBefore + 1, "events +1 for normal user");
+  const nm = await jsonBody(await hitWith("uv_total", { Cookie: sessionCookie }));
+  ok(nm && nm.ok === true && nm.stored === true, "normal metric still stored", nm);
+  eq(snap().uv_total, before.uv_total + 1, "uv_total +1 for normal user");
+
+  /* 7) 개인 기록 sync(/api/user/state)는 관리자 쿠키가 있어도 정상 동작 */
+  const sp = await jsonBody(await workerFetch(req("/api/user/state", {
+    method: "POST", headers: { Cookie: bothCookies, "Content-Type": "application/json" },
+    body: JSON.stringify({ keys: { "sonhae_saju.v1": "{\"admin\":true}" } }),
+  }), env));
+  ok(sp && sp.ok === true, "state sync works with admin cookie", sp);
+  const sg = await jsonBody(await workerFetch(req("/api/user/state", { headers: { Cookie: bothCookies } }), env));
+  ok(sg && sg.ok === true && sg.state && sg.state.keys && sg.state.keys["sonhae_saju.v1"] === "{\"admin\":true}", "state round-trip with admin cookie", sg && sg.state);
+
+  await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
+}
+
 /* ---------- 6. withdraw ---------- */
 console.log("[6] withdraw");
 {

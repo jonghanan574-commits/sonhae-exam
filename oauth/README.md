@@ -31,11 +31,18 @@
 | `POST /api/auth/withdraw` | **회원 탈퇴** — `user_state`·`events`·`users` 즉시 삭제 후 `withdrawn` 표시, 쿠키 삭제. `{ok:true, deleted:true}` |
 | `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
-| `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot` |
+| `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
+| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`. 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
 | `POST /api/admin/login` | `{id, password}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(12시간) |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
 | `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록·최근 기록 |
 | `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
+
+## 관리자 본인 기기 집계 제외 (2026-12-23)
+- `/admin`을 로그인 상태로 열면 브라우저 `localStorage.sonhae_ignore_metrics = "1"` 설정(로그아웃 후 유지). 관리자 페이지의 1줄 안내에서 해제 가능.
+- 프론트: 플래그가 `1`이면 `metricHit`(`/api/metrics/hit`)·`adTrack`(`/api/user/event`) 모두 요청을 보내지 않음. 학습 기록 sync(`/api/user/state`)는 그대로 동작.
+- 서버: 유효한 `sonhae_admin` 쿠키 또는 헤더 `X-Sonhae-Ignore-Metrics: 1` / 본문 `ignore_metrics` 플래그가 있으면 `daily_metrics`·`events` 저장을 건너뛰고 `{ok:true, stored:false, ignored:"admin"}` 반환.
+- 과거에 이미 쌓인 `daily_metrics`·`events` 수치는 건드리지 않음.
 
 ## 기기에 남는 것
 - 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, `/api/admin/login` 시)

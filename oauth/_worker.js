@@ -465,6 +465,10 @@ async function postEvent(request, env) {
   if (!u) return json({ ok: false, error: "login_required" }, null, 401);
   const body = await readJson(request);
   if (!body || EVENT_KINDS.indexOf(body.kind) < 0) return json({ ok: false, error: "bad_request" }, null, 400);
+  /* 관리자 본인 기기·브라우저의 이용 기록은 통계(events)에서 제외한다.
+   * 학습·운세 결과 표시와 개인 기록 sync(/api/user/state)는 그대로 유지된다. */
+  const adminSess = await adminSession(request, env);
+  if (adminSess || ignoreMetricsRequested(request, body)) return json({ ok: true, stored: false, ignored: "admin" });
   let detail = "";
   if (body.detail != null) {
     detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
@@ -475,7 +479,7 @@ async function postEvent(request, env) {
     await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)", [u.uid, body.kind, detail, now]);
     await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
   }
-  return json({ ok: true });
+  return json({ ok: true, stored: true });
 }
 
 /* ---------- 익명 일별 지표 (daily_metrics) ----------
@@ -489,10 +493,22 @@ async function ensureMetricsTable(env) {
     "CREATE TABLE IF NOT EXISTS daily_metrics (day TEXT NOT NULL, metric TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric))");
   if (r) METRICS_TABLE_READY = true;
 }
+/* 관리자 본인 기기·브라우저의 집계 제외 (2026-12-23)
+ *  - 유효한 관리자 세션 쿠키(sonhae_admin)가 있거나
+ *  - 요청 헤더 X-Sonhae-Ignore-Metrics: 1 또는 본문 ignore_metrics=true/1 플래그가 있으면
+ *    daily_metrics·events 를 올리지 않고 ignored:"admin" 으로 응답한다. (개인정보 저장 없음) */
+function ignoreMetricsRequested(request, body) {
+  const h = request.headers.get("X-Sonhae-Ignore-Metrics");
+  if (h && (h.trim() === "1" || h.trim().toLowerCase() === "true")) return true;
+  if (body && (body.ignore_metrics === 1 || body.ignore_metrics === true || body.ignoreMetrics === 1 || body.ignoreMetrics === true)) return true;
+  return false;
+}
 async function metricsHit(request, env) {
   const body = await readJson(request);
   const metric = body && typeof body.metric === "string" ? body.metric : "";
   if (METRIC_KEYS.indexOf(metric) < 0) return json({ ok: false, error: "bad_request" }, null, 400);
+  const adminSess = await adminSession(request, env);
+  if (adminSess || ignoreMetricsRequested(request, body)) return json({ ok: true, stored: false, ignored: "admin" });
   if (!dbReady(env)) return json({ ok: true, stored: false });
   await ensureMetricsTable(env);
   const r = await dbRun(env,
@@ -726,6 +742,7 @@ function adminPage(authed) {
     "<div class=\"topbtns\"><a class=\"btn\" href=\"/\" target=\"_blank\" rel=\"noopener\">앱 열기</a>" +
     "<button class=\"btn\" id=\"arefresh\" type=\"button\">새로고침</button><button class=\"btn\" id=\"aout\" type=\"button\">로그아웃</button></div>" +
     "</div>" +
+    "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
     "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다.</p>" +
     "<div class=\"grid2\">" +
@@ -741,6 +758,7 @@ function adminPage(authed) {
     '<script>' +
     "(function(){" +
     "var DATA=null;var $=function(id){return document.getElementById(id);};" +
+    "try{localStorage.setItem(\"sonhae_ignore_metrics\",\"1\");var ig=$(\"ignoreNote\");if(ig){ig.textContent=\"이 브라우저는 관리자 본인 기기로 집계에서 제외됩니다(방문자·광고·사주·타로·시험 기록 미저장). \";var iga=document.createElement(\"a\");iga.href=\"#\";iga.style.color=\"#0369A1\";iga.style.textDecoration=\"underline\";iga.textContent=\"집계 제외 해제\";iga.onclick=function(ev){ev.preventDefault();try{localStorage.removeItem(\"sonhae_ignore_metrics\");}catch(e){}ig.textContent=\"이 기기의 집계 제외를 해제했습니다. (관리자 화면을 다시 열면 다시 제외됩니다.)\";return false;};ig.appendChild(iga);}}catch(e){}" +
     "function esc(s){return String(s==null?\"\":s).replace(/[&<>\"]/g,function(c){return {\"&\":\"&amp;\",\"<\":\"&lt;\",\">\":\"&gt;\",\"\\\"\":\"&quot;\"}[c];});}" +
     "function dt(s){if(!s)return \"-\";var d=new Date(s);if(isNaN(d))return \"-\";var p=function(n){return (n<10?\"0\":\"\")+n;};return d.getFullYear()+\".\"+p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
     "var num=function(v){return Number(v||0).toLocaleString();};" +
