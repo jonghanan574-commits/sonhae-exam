@@ -12,13 +12,13 @@
   - `AUTH_SECRET` (secret) — 세션·OAuth 상태·관리자 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`
   - `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) — 일하잡과 공유
   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — GCP `focused-premise-466602-g0` 웹 클라이언트 — 일하잡과 공유
-  - `NAVER_CLIENT_ID` / `NAVER_CLIENT_SECRET` — **없음(새 등록 필요)**. 일하잡 앱(`_XXFufBk9Q_obrJ7Zfy9`)은 콜백 1개뿐·검수 중이라 쪽집게 전용 네이버 앱을 만들어야 함. 넣으면 네이버 버튼이 바로 동작.
+  - `NAVER_CLIENT_ID`(plain) / `NAVER_CLIENT_SECRET`(secret) — **2026-12-22 반영 완료**. 쪽집게 전용 네이버 앱 `보험설계사 쪽집게`(일하잡 앱과 별도). vault `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`. 네이버 로그인 API는 '개발 중' 상태라 **검수 승인 전에는 등록자 네이버 계정으로만 로그인**된다.
   - (선택) `ADMIN_ID` / `ADMIN_PASSWORD_HASH` — 기본값은 쪽집게 숨은 관리자 `ilhajob79` / SHA-256 해시(코드 내장, 평문 없음)
 
 ### 제공자 콘솔 리다이렉트 URI
 - Google: `https://sonhae-exam.pages.dev/api/auth/google/callback` (등록됨, 2026-12-16)
 - 카카오: `https://sonhae-exam.pages.dev/api/auth/kakao/callback` (등록됨, 2026-12-16)
-- 네이버: 미등록 — 쪽집게 전용 앱에 `https://sonhae-exam.pages.dev/api/auth/naver/callback` 등록 필요
+- 네이버: `https://sonhae-exam.pages.dev/api/auth/naver/callback` (PC 웹·모바일 웹 등록됨, 2026-12-22)
 
 ## API
 | 경로 | 하는 일 |
@@ -62,6 +62,12 @@
 ## 배포
 - 배포 스크립트: `/workspace/scratch/sonhae-auth/deploy.py` (dist 전체 해시 → `check-missing` → 변경분만 업로드 → `upsert-hashes` → manifest + `_worker.bundle` 로 deployments 생성, branch `main`).
 - Cloudflare 대시보드 Direct Upload 로는 Functions 가 올라가지 않아 배포 API 로 직접 올린다.
+
+## 네이버 로그인 연동 (2026-12-22)
+- 네이버 개발자센터에 쪽집게 전용 앱 `보험설계사 쪽집게` 등록(사용자 폰에서 등록 — 원격 브라우저는 네이버 로그인 환경 차단).
+- Cloudflare Pages `sonhae-exam` production·preview 환경변수에 `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET` 추가 후 재배포(deployment `9241b0f1-6c50-4502-a245-1ea76b8c96c7`).
+- 확인: `/api/auth/providers` → `{"kakao":true,"naver":true,"google":true}` · `/api/auth/naver/start?agree=1` → `nid.naver.com/oauth2.0/authorize?...&redirect_uri=https%3A%2F%2Fsonhae-exam.pages.dev%2Fapi%2Fauth%2Fnaver%2Fcallback`(네이버 로그인 화면 "보험설계사 쪽집게 로그인 중").
+- 남은 것: 검수 요청(앱 로고 이미지 첨부 후).
 
 ## 변경 파일 (2026-12-22)
 - `oauth/_worker.js` — 위 API·`/admin`·D1 연동 전체
