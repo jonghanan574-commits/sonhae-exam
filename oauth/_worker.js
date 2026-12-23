@@ -1287,12 +1287,21 @@ export default {
         if (!sess) return html(webBlockedPage());
       }
       const res = await env.ASSETS.fetch(request);
+      /* 2026-12-23: 첫 화면 HTML 은 HTTP 캐시에 남기지 않는다(no-store).
+         실기기 WebView 가 구버전 HTML 을 붙들지 않도록, 캐시는 서비스 워커(Cache Storage)가 관리한다. */
+      const headers = new Headers(res.headers);
+      headers.set("Cache-Control", "no-store, max-age=0");
       if (adminParam) {
-        const headers = new Headers(res.headers);
         headers.append("Set-Cookie", "sonhae_webpass=1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure");
-        return new Response(res.body, { status: res.status, headers });
       }
-      return res;
+      return new Response(res.body, { status: res.status, headers });
+    }
+    /* 2026-12-23: 파트 풀이 스크립트도 HTTP 캐시 고착을 막는다(?v= 쿼리와 함께 no-store). */
+    if (url.pathname === "/part-study.js" && (request.method === "GET" || request.method === "HEAD")) {
+      const res = await env.ASSETS.fetch(request);
+      const headers = new Headers(res.headers);
+      headers.set("Cache-Control", "no-store, max-age=0");
+      return new Response(res.body, { status: res.status, headers });
     }
     return env.ASSETS.fetch(request);
   },

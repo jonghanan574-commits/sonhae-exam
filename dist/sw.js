@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261223n";
+const VERSION = "sonhae-cbt-v20261223o";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -77,8 +77,9 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all([
         retireOldNarration(keys).catch(() => null),
+        /* 2026-12-23 o: 구버전 캐시를 남기지 않는다 — 현재 CORE·음성·문제·폰트만 유지하고 전량 삭제 */
         ...keys
-          .filter((k) => k !== CORE && k !== PREVIOUS_LESSONS && k !== SPEECH && k !== DATA && k !== FONTS)
+          .filter((k) => k !== CORE && k !== SPEECH && k !== DATA && k !== FONTS)
           .map((k) => caches.delete(k))
       ])
     ).then(() => self.clients.claim())
@@ -110,7 +111,9 @@ async function networkFirst(event, cacheName, fallbackUrl) {
   // 예전에는 launch 에서 100ms 안에 응답이 없으면 캐시를 먼저 돌려줘 새 배포가 1~2번 늦게 반영됐다.
   // 문서는 네트워크 응답을 기다리되, 2초를 넘기면 저장본으로 먼저 열고 네트워크 응답으로 캐시를 갱신한다.
   // 문제 데이터(b*.json)는 기존처럼 1.2초 뒤 저장본을 먼저 쓸 수 있다(풀이 속도 유지).
-  const waitMs = fallbackUrl ? 2000 : 1200;
+  /* 2026-12-23 o: 느린 LTE 에서도 흰 화면·오래된 화면 대기가 없도록 문서 대기 상한을 1.2초로 낮춘다.
+     캐시본을 먼저 열고(최대 1.2초) 네트워크 응답은 받는 대로 캐시를 갱신해 다음 실행에 쓴다. */
+  const waitMs = 1200;
   let timer;
   try {
     const res = await Promise.race([

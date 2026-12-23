@@ -706,8 +706,8 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   #leaveSolve h2{margin:0 0 9px;font-size:21px;letter-spacing:-.04em;font-weight:900}
   #leaveSolve p{margin:0 0 22px;color:#555d77;font-size:15px;line-height:1.6}
   #leaveText span{display:inline-block}
-  #leaveSolve .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #leaveSolve button{min-height:50px;padding:10px 4px;border:0;border-radius:14px;
+  #leaveSolve .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #leaveSolve button{min-height:50px;min-width:0;width:100%;padding:10px 4px;border:0;border-radius:14px;
     background:#eff1f8;color:#414b64;font-size:15px;font-weight:800}
   #leaveSolve #keepSolving{background:#5143dd;color:white}
   #leaveSolve button:focus-visible{outline:3px solid #8179e8;outline-offset:3px}
@@ -796,7 +796,8 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .seg2 button.on span{color:var(--brand)}  
   /* ================= 영상 설명 (컬러 강의 VOD) ================= */
   .act-b.vod-b{background:linear-gradient(135deg,#0EA5E9,#0284C7);border-color:#0284C7;color:#fff;
-    box-shadow:0 6px 16px rgba(2,132,199,.24);font-weight:800;position:relative}
+    box-shadow:0 6px 16px rgba(2,132,199,.24);font-weight:800;position:relative;
+    display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.15;text-indent:0;white-space:nowrap}
   .act-b.vod-b i{font-style:normal;font-size:8.5px;font-weight:900;letter-spacing:.02em;color:#3A2400;
     background:linear-gradient(135deg,#FFD86B,#FFA63D);border-radius:5px;padding:1.5px 4px;margin-left:4px;vertical-align:1.5px}
   .act-b:active.vod-b{transform:scale(.985)}
@@ -3925,7 +3926,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     if(q.x) h += '<div class="esec x"><div class="h"><i>2</i>실전 예시</div><div class="b">'+esc(q.x)+'</div></div>';
     if(q.c) h += '<div class="esec c"><div class="h"><i>3</i>함정 포인트</div><div class="b">'+esc(q.c)+'</div></div>';
     h += '<div class="acts">';
-    h += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16l14-8Z" fill="currentColor"/></svg> 영상 설명<i>NEW</i></button>';
+    h += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.4v15.2l11-7.6Z" fill="currentColor"/></svg><span>영상 설명</span><i>NEW</i></button>';
     if(!ex || chosenOverride !== undefined) h += '<button type="button" class="act-b" data-retry="'+i+'">↺ 다시 풀기</button>';
     h += '</div></div>';
     return h;
@@ -4237,7 +4238,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   function loadLifePlayer(){
     if(!lifeModules)import("/case-media.js?v=20261221e").catch(function(){});
     if(!lifeModules)lifeModules=Promise.all([
-      import("./part-study.js?v=20261223n"), import("./part-lesson.js?v=20261221e")
+      import("./part-study.js?v=20261223o"), import("./part-lesson.js?v=20261221e")
     ]).then(function(mods){
       lifeStudy=mods[0]; lifeLesson=mods[1]; return mods;
     }).catch(function(error){lifeModules=null;throw error;});
@@ -4836,6 +4837,23 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 
   /* ================= service worker ================= */
   if("serviceWorker" in navigator){
+    /* 2026-12-23 o: 새 서비스 워커가 활성화되면(구버전 페이지가 남아 있으면) 새 캐시본으로 한 번만 다시 연다.
+       첫 설치(컨트롤러 없음)에서는 새로고침하지 않고, 20초 안에는 두 번 연속 새로고침하지 않는다. */
+    try{
+      var swHadCtl = !!navigator.serviceWorker.controller, swReloadAt = 0;
+      navigator.serviceWorker.addEventListener("controllerchange", function(){
+        if(!swHadCtl) return;
+        var now = Date.now();
+        if(swReloadAt && now - swReloadAt < 20000) return;
+        try{
+          var last = Number(sessionStorage.getItem("sonhae_sw_reload") || 0);
+          if(last && now - last < 20000) return;
+          sessionStorage.setItem("sonhae_sw_reload", String(now));
+        }catch(e){}
+        swReloadAt = now;
+        location.reload();
+      });
+    }catch(e){}
     document.addEventListener("DOMContentLoaded", function(){
       navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).catch(function(){});
     });
@@ -7057,7 +7075,7 @@ var PENTS78 = [
     partUI.render(page);
   }
   function partModule(){
-    return import("./part-study.js?v=20261223n");
+    return import("./part-study.js?v=20261223o");
   }
   var partRequest=0;
   $("partGrid").addEventListener("pointerdown",function(e){

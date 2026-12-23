@@ -25,7 +25,8 @@ export function prepareSubject(s) {
   }
   return bank.get(s);
 }
-const playIcon = '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M6 3.8c0-1 1.1-1.6 2-1.1l13 8.2a1.3 1.3 0 010 2.2L8 21.3c-.9.5-2-.1-2-1.1Z"/></svg>';
+/* 2026-12-23: ▶ 삼각형의 무게중심을 아이콘 상자 가로 정중앙에 맞춘다(기존 도형은 오른쪽으로 1.6 치우침). */
+const playIcon = '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path transform="translate(-1.6 0)" d="M6 3.8c0-1 1.1-1.6 2-1.1l13 8.2a1.3 1.3 0 010 2.2L8 21.3c-.9.5-2-.1-2-1.1Z"/></svg>';
 const pauseIcon = '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>';
 const correctIndex = a => Number.isInteger(a) && a>=0 && a<4;
 const button = (action,label,cls='',attrs='') =>
@@ -71,7 +72,8 @@ const style = `
 #scrParts .pe-nav{display:flex;gap:9px;margin-top:14px}
 #scrParts .pe-nav button,#scrParts .pe-film{flex:1;padding:11px 6px;border:1px solid #e1e8f2;font-size:15px;min-height:50px}
 #scrParts .pe-nav .pe-solid{flex:1 1 0}
-#scrParts .pe-film{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:11px 0 15px;background:var(--pc);color:white;border:none}
+#scrParts .pe-film{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:11px 0 15px;background:var(--pc);color:white;border:none;line-height:1.15;text-indent:0;white-space:nowrap}
+#scrParts .pe-film svg{flex:0 0 auto}
 #scrParts .pe-big{font-weight:900;font-size:32px;letter-spacing:-.05em}
 #scrParts .pe-result{display:flex;align-items:center;gap:16px}
 #scrParts .pe-donut{width:88px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--pc) var(--score),#eaf0f6 0);flex-shrink:0}
