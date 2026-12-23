@@ -980,7 +980,7 @@ function adminPage(authed) {
     '<meta name="robots" content="noindex,nofollow"><title>보험설계사 쪽집게 · 관리자</title>' +
     '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">' +
     '<style>' +
-    "*,*:before,*:after{box-sizing:border-box}html,body{max-width:100%;width:100%;overflow-x:hidden;overscroll-behavior-x:none}" +
+    "*,*:before,*:after{box-sizing:border-box}html,body{max-width:100%;width:100%;overflow-x:hidden;overflow-x:clip}html{overscroll-behavior-y:auto}body{overscroll-behavior-y:auto}" +
     "body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;letter-spacing:-.02em}" +
     "img{max-width:100%}" +
     ".wrap{width:100%;max-width:1120px;min-width:0;margin:0 auto;padding:18px 14px 76px}" +
@@ -1027,7 +1027,7 @@ function adminPage(authed) {
     ".k{background:#FEE500;color:#3C1E1E}.g{background:#E0F2FE;color:#0369A1}.n{background:#DCFCE7;color:#166534}.o{background:#E2E8F0;color:#334155}" +
     ".num{font-variant-numeric:tabular-nums}.muted{color:#94A3B8;font-weight:700}" +
     ".search{width:240px;height:34px;border:1px solid #CBD5E1;border-radius:10px;padding:0 10px;font-size:12px;font-weight:700;margin-left:auto}" +
-    ".scroll{max-width:100%;min-width:0;max-height:420px;overflow:auto;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}" +
+    ".scroll{max-width:100%;min-width:0;max-height:420px;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto}" +
     ".ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:9px 0;border-bottom:1px solid #F1F5F9;font-size:12px;font-weight:700;color:#334155;min-width:0;max-width:100%}" +
     ".ev .ev-main{flex:1 1 auto;min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}" +
     ".ev time{flex:0 0 auto;margin-left:auto;color:#94A3B8;font-weight:700;font-size:10.5px;white-space:nowrap;font-variant-numeric:tabular-nums}" +
@@ -1040,7 +1040,8 @@ function adminPage(authed) {
     ".tbl td{max-width:none;overflow:visible;text-overflow:clip;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;border:0;padding:0;font-size:11.5px;line-height:1.35;min-width:0}" +
     ".tbl td::before{content:attr(data-l);display:block;font-size:9.5px;font-weight:800;color:#94A3B8;margin-bottom:1px;letter-spacing:-.01em}" +
     ".tbl td.u-nick{grid-column:span 2;font-size:13px;color:#0F172A}.tbl td.u-nick::before{display:none}" +
-    ".tbl td.u-join{grid-column:span 2}.tbl tr:hover td{background:transparent}}" +
+    ".tbl td.u-join{grid-column:span 2}.tbl tr:hover td{background:transparent}" +
+    ".scroll{max-height:none;overflow:visible;overflow-x:visible;overflow-y:visible;-webkit-overflow-scrolling:auto;overscroll-behavior-y:auto}}" +
     '</style></head><body>';
   if (!authed) {
     return head +
