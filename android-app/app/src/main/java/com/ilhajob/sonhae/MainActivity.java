@@ -2,6 +2,7 @@ package com.ilhajob.sonhae;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -10,12 +11,14 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -29,8 +32,11 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.core.content.FileProvider;
+
 import com.google.android.gms.ads.MobileAds;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Locale;
@@ -40,6 +46,9 @@ import java.util.Set;
  * Android host for 보험설계사 쪽집게 (https://sonhae-exam.pages.dev).
  * Sign-in, records and ads config are owned by the HTTPS site; this activity wraps it in a WebView
  * and exposes the {@code window.AndroidAd} bridge (AdMob interstitial + rewarded (1.0.2+) + Play in-app review; banner ads are disabled).
+ * 1.1.0(versionCode 5): WebChromeClient.onShowFileChooser 로 사진 촬영(ACTION_IMAGE_CAPTURE + FileProvider)과
+ * 앨범 선택(ACTION_GET_CONTENT)을 지원한다 — '사진 찍어 AI 해설'의 <input type=file accept=image/* capture> 입력용.
+ * 카메라·저장소 권한은 선언하지 않는다(시스템 카메라 Intent + Photo Picker/GET_CONTENT).
  */
 public final class MainActivity extends Activity {
     private static final String TAG = "SonhaeMain";
@@ -76,6 +85,11 @@ public final class MainActivity extends Activity {
     private String lastUrl = SITE;
     private boolean errorShowing;
     private boolean mobileAdsReady;
+
+    /** 1.1.0: <input type=file> chooser (사진 촬영 + 앨범 선택) */
+    private static final int REQ_FILE_CHOOSER = 1011;
+    private ValueCallback<Uri[]> filePathCallback;
+    private Uri cameraUri;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -158,7 +172,10 @@ public final class MainActivity extends Activity {
         s.setTextZoom(100);
         s.setUserAgentString(cleanUserAgent(s.getUserAgentString()));
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        /* 1.1.0: onShowFileChooser 가 돌려주는 content:// (FileProvider 촬영본 · 갤러리 선택본)을
+           WebView 가 페이지에 전달(FileReader·canvas 리사이즈)할 수 있도록 허용한다.
+           file:// 접근과 file URL 교차 접근은 계속 막힌다. */
+        s.setAllowContentAccess(true);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
@@ -200,7 +217,74 @@ public final class MainActivity extends Activity {
             public void onProgressChanged(WebView v, int newProgress) {
                 if (progress != null) progress.setProgress(newProgress);
             }
+
+            /** 1.1.0: 기본 WebChromeClient 는 모든 파일 요청을 취소하므로 직접 구현한다.
+             *  capture="environment" 를 단 입력(params.isCaptureEnabled())이면 시스템 카메라 Intent 를
+             *  chooser 의 첫 항목(EXTRA_INITIAL_INTENTS)으로 붙이고, 아니면 갤러리(GET_CONTENT)만 연다. */
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                    filePathCallback = null;
+                }
+                filePathCallback = callback;
+                cameraUri = null;
+                try {
+                    Intent gallery = new Intent(Intent.ACTION_GET_CONTENT);
+                    gallery.addCategory(Intent.CATEGORY_OPENABLE);
+                    gallery.setType("image/*");
+                    Intent chooser;
+                    if (params != null && params.isCaptureEnabled()) {
+                        File dir = new File(getCacheDir(), "photo_explain");
+                        if (!dir.exists()) dir.mkdirs();
+                        File out = new File(dir, "capture.jpg");
+                        if (out.exists()) out.delete();
+                        cameraUri = FileProvider.getUriForFile(MainActivity.this,
+                                getPackageName() + ".fileprovider", out);
+                        Intent capture = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                        capture.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                        capture.setClipData(ClipData.newRawUri("photo_explain", cameraUri));
+                        capture.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        chooser = Intent.createChooser(gallery, "문제 사진 선택");
+                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{capture});
+                        chooser.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } else {
+                        chooser = Intent.createChooser(gallery, "문제 사진 선택");
+                    }
+                    startActivityForResult(chooser, REQ_FILE_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    Log.w(TAG, "file chooser failed", e);
+                    filePathCallback = null;
+                    cameraUri = null;
+                    return false;
+                }
+            }
         });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode != REQ_FILE_CHOOSER) {
+            super.onActivityResult(requestCode, resultCode, data);
+            return;
+        }
+        Uri[] result = null;
+        if (resultCode == RESULT_OK) {
+            if (data != null && data.getData() != null) {
+                result = new Uri[]{data.getData()};          /* 갤러리에서 선택 */
+            } else if (data != null && data.getClipData() != null && data.getClipData().getItemCount() > 0) {
+                int n = Math.min(data.getClipData().getItemCount(), 4);
+                result = new Uri[n];
+                for (int i = 0; i < n; i++) result[i] = data.getClipData().getItemAt(i).getUri();
+            } else if (cameraUri != null) {
+                result = new Uri[]{cameraUri};                 /* 카메라 촬영(EXTRA_OUTPUT) — data 는 null */
+            }
+        }
+        ValueCallback<Uri[]> cb = filePathCallback;
+        filePathCallback = null;
+        cameraUri = null;
+        if (cb != null) cb.onReceiveValue(result);
     }
 
     /** Decide where a URL goes: first party + auth hosts in WebView, everything else out to the system. */
@@ -272,7 +356,7 @@ public final class MainActivity extends Activity {
         if (ua.isEmpty()) {
             ua = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
         }
-        return ua + " SonhaeAndroid/1.0.2";
+        return ua + " SonhaeAndroid/1.1.0";
     }
 
     private void showError() {

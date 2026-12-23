@@ -7,13 +7,14 @@
 - account `3aa1808ce48fe353550932178ebaf9b4` / project `sonhae-exam` / `https://sonhae-exam.pages.dev`
 - Functions: `uses_functions: true` (advanced mode `_worker.bundle`). Direct Upload API 로 배포 (`wrangler` 미설치).
 - D1 바인딩 `DB` → **`sonhae-exam-db`** (`2387a0d7-edc2-4710-a044-fa0b6a833436`, 2026-12-22 생성)
-  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음) — 전체 스키마는 `oauth/schema.sql`
+  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음), `daily_metrics`(day·metric·count), `photo_explain_usage`(uid·day·count·updated_at — AI 사진 해설 일일 횟수만) — 전체 스키마는 `oauth/schema.sql`
 - 환경변수(secret 은 대시보드에서만 보임, vault 에도 있음):
   - `AUTH_SECRET` (secret) — 세션·OAuth 상태·관리자 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`
   - `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) — 일하잡과 공유
   - `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` — GCP `focused-premise-466602-g0` 웹 클라이언트 — 일하잡과 공유
   - `NAVER_CLIENT_ID`(plain) / `NAVER_CLIENT_SECRET`(secret) — **2026-12-22 반영 완료**. 쪽집게 전용 네이버 앱 `보험설계사 쪽집게`(일하잡 앱과 별도). vault `NAVER_CLIENT_ID`·`NAVER_CLIENT_SECRET`. 네이버 로그인 API는 '개발 중' 상태라 **검수 승인 전에는 등록자 네이버 계정으로만 로그인**된다.
   - (선택) `ADMIN_ID` / `ADMIN_PASSWORD_HASH` — 기본값은 쪽집게 숨은 관리자 `ilhajob79` / SHA-256 해시(코드 내장, 평문 없음)
+  - **AI 사진 해설(2026-12-23 · 1.1.0)**: `OPENAI_API_KEY`(secret, vault `OPENAI_API_KEY` — `wrangler pages secret put OPENAI_API_KEY --project-name sonhae-exam`로 등록), `PHOTO_EXPLAIN_ENABLED=1`, `PHOTO_EXPLAIN_MODEL=gpt-5.4-mini`, `PHOTO_EXPLAIN_REASONING=low`, `PHOTO_EXPLAIN_MAX_TOKENS=1500`, `PHOTO_EXPLAIN_DETAIL=auto`, `PHOTO_DAILY_USER_LIMIT=20`, `PHOTO_DAILY_CAP=300`(plain). `photo_explain_usage`(uid·day·count·updated_at) 테이블은 최초 요청 시 자동 생성.
 
 ### 제공자 콘솔 리다이렉트 URI
 - Google: `https://sonhae-exam.pages.dev/api/auth/google/callback` (등록됨, 2026-12-16)
@@ -37,6 +38,7 @@
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
 | `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록·최근 기록 |
 | `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
+| `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수. `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
 
 ## 관리자 본인 기기 집계 제외 (2026-12-23)
 - `/admin`을 로그인 상태로 열면 브라우저 `localStorage.sonhae_ignore_metrics = "1"` 설정(로그아웃 후 유지). 관리자 페이지의 1줄 안내에서 해제 가능.

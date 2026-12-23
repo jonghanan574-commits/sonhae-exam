@@ -405,6 +405,7 @@ async function withdraw(request, env) {
     const now = isoNow();
     await dbRun(env, "DELETE FROM user_state WHERE uid = ?", [uid]);
     await dbRun(env, "DELETE FROM events WHERE uid = ?", [uid]);
+    await dbRun(env, "DELETE FROM photo_explain_usage WHERE uid = ?", [uid]);
     await dbRun(env, "DELETE FROM users WHERE uid = ?", [uid]);
     /* 같은 쿠키로 다시 들어와도 회원이 되살아나지 않도록 탈퇴 표시만 남긴다 (개인정보 없음). */
     await dbRun(env, "INSERT INTO withdrawn (uid, withdrawn_at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET withdrawn_at = excluded.withdrawn_at", [uid, now]);
@@ -517,6 +518,199 @@ async function metricsHit(request, env) {
   return json({ ok: true, stored: !!r });
 }
 
+/* ---------- AI 사진 해설 (POST /api/photo-explain, 2026-12-23 · 1.1.0) ----------
+ *  - 로그인한 회원만 호출할 수 있다(서버에서 강제 · 1인 하루 횟수 제한 · 서비스 전체 상한).
+ *  - 사진 · 판독문 · 해설은 요청 메모리에서 OpenAI로 중계만 하고 저장하지 않는다.
+ *    D1에는 일일 이용 횟수(uid · 날짜 · 횟수)만, events 에는 신뢰도 · 응답 시간만 남긴다.
+ *  - 환경변수: OPENAI_API_KEY(secret), PHOTO_EXPLAIN_ENABLED=1, PHOTO_EXPLAIN_MODEL(gpt-5.4-mini),
+ *    PHOTO_EXPLAIN_REASONING(low), PHOTO_EXPLAIN_MAX_TOKENS(1500), PHOTO_EXPLAIN_DETAIL(auto),
+ *    PHOTO_DAILY_USER_LIMIT(20), PHOTO_DAILY_CAP(300)
+ */
+const PHOTO_MAX_BODY = 1600000;          /* 요청 본문(JSON) 최대 길이 */
+const PHOTO_MAX_BYTES = 1048576;         /* 디코딩한 이미지 최대 1MB */
+const PHOTO_USER_LIMIT_DEFAULT = 20;     /* 1인 하루 이용 횟수 */
+const PHOTO_CAP_DEFAULT = 300;           /* 서비스 전체 하루 상한 */
+const PHOTO_TIMEOUT_MS = 25000;
+const PHOTO_DISCLAIMER = "AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.";
+let PHOTO_TABLE_READY = false;
+
+async function ensurePhotoTable(env) {
+  if (PHOTO_TABLE_READY || !dbReady(env)) return;
+  const r = await dbRun(env,
+    "CREATE TABLE IF NOT EXISTS photo_explain_usage (uid TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (uid, day))");
+  if (r) PHOTO_TABLE_READY = true;
+}
+
+const PHOTO_SYSTEM_PROMPT = [
+  "너는 대한민국 손해보험·생명보험 설계사 자격시험(손해보험설계사) 문제를 풀이하는 AI 해설가다.",
+  "아래 규칙을 반드시 지킨다.",
+  "",
+  "1. 사진에 보이는 글자만 근거로 문제와 보기를 판독한다. 사진에 여러 문제가 보이면 가장 위에 있는 문제 하나만 다룬다.",
+  "2. 글자가 흐리거나 가려져 확실하지 않으면 confidence를 \"low\"로 두고, 추측을 사실처럼 쓰지 않는다. 문제·보기를 판독할 수 없으면 predicted_answer를 \"판독불가\"로 한다.",
+  "3. predicted_answer에는 보기 번호 하나만 적는다(예: \"③\").",
+  "4. core_explanation은 왜 그 답인지 단계별로 설명한다. ① 문제의 쟁점 → ② 적용되는 약관·법조문·수치 → ③ 보기 대입 → ④ 결론 순서로, 수험생이 이해할 수 있는 쉬운 말로 350~700자. 시험 기준과 일반 상식이 다르면 시험 기준을 우선한다.",
+  "5. wrong_choices에는 정답이 아닌 보기 각각을 choice(\"①\" 등)와 reason(왜 틀렸는지 1~2문장)으로 적는다. 사진에서 확인할 수 없는 보기는 넣지 않는다.",
+  "6. key_points에는 꼭 외워야 할 핵심 조문·수치·암기 포인트를 2~5개 적는다.",
+  "7. 교재 원문을 길게 옮기지 않고, 해설은 네가 새로 쓴다. 문제 원문·교재 내용을 재배포하는 용도로 쓰지 않는다.",
+  "8. disclaimer에는 \"AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.\" 문장을 포함한다.",
+  "9. 모든 출력은 한국어. 지정한 JSON 스키마만 출력한다.",
+  "10. 보험 시험 기준에서 계약 후 알릴 의무(위험변경·증가 통지의무)는 보험회사가 위험을 다시 판단해야 할 만큼 위험이 커지는 변경(피보험자의 직업·직무 변경, 이륜자동차·원동기장치자전거의 지속적 사용, 위험한 취미·용도 변경 등)으로 판단하고, 주소 변경·보험료 납입방법 변경·보험수익자 변경처럼 계약 관리·절차에 관한 사항과 구별한다."
+].join("\n");
+const PHOTO_USER_PROMPT = "첨부한 사진의 문제를 풀고 상세 해설을 JSON으로 출력해 주세요. predicted_answer에는 보기 번호 하나만 적어 주세요.";
+const PHOTO_SCHEMA = {
+  name: "photo_explain",
+  strict: true,
+  schema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["question_summary", "predicted_answer", "confidence", "core_explanation", "wrong_choices", "key_points", "disclaimer"],
+    properties: {
+      question_summary: { type: "string", description: "핵심 질문 한 줄 요약(80자 이내)" },
+      predicted_answer: { type: "string", description: "보기 번호 하나(예: ③). 판독 불가면 판독불가" },
+      confidence: { type: "string", enum: ["high", "medium", "low"] },
+      core_explanation: { type: "string", description: "단계별 상세 설명(350~700자)" },
+      wrong_choices: {
+        type: "array",
+        items: {
+          type: "object", additionalProperties: false,
+          required: ["choice", "reason"],
+          properties: { choice: { type: "string" }, reason: { type: "string" } }
+        }
+      },
+      key_points: { type: "array", items: { type: "string" } },
+      disclaimer: { type: "string" }
+    }
+  }
+};
+
+function photoClip(v, max) {
+  if (typeof v !== "string") return "";
+  return v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, max);
+}
+function sanitizePhotoResult(out) {
+  const confidence = out && (out.confidence === "high" || out.confidence === "medium" || out.confidence === "low") ? out.confidence : "low";
+  const wrong = [];
+  if (out && Array.isArray(out.wrong_choices)) {
+    for (const w of out.wrong_choices) {
+      if (!w || typeof w !== "object" || wrong.length >= 4) continue;
+      const choice = photoClip(w.choice, 24), reason = photoClip(w.reason, 300);
+      if (!choice || !reason) continue;
+      wrong.push({ choice, reason });
+    }
+  }
+  const points = [];
+  if (out && Array.isArray(out.key_points)) {
+    for (const k of out.key_points) {
+      if (points.length >= 5) break;
+      const t = photoClip(k, 200);
+      if (t) points.push(t);
+    }
+  }
+  return {
+    question_summary: photoClip(out && out.question_summary, 160),
+    predicted_answer: photoClip(out && out.predicted_answer, 12) || "판독불가",
+    confidence,
+    core_explanation: photoClip(out && out.core_explanation, 1600),
+    wrong_choices: wrong,
+    key_points: points,
+    disclaimer: photoClip(out && out.disclaimer, 240) || PHOTO_DISCLAIMER
+  };
+}
+
+async function photoExplain(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  if (String(env.PHOTO_EXPLAIN_ENABLED || "0") !== "1") return json({ ok: false, error: "disabled" }, null, 503);
+  const key = String(env.OPENAI_API_KEY || "").trim();
+  if (!key) return json({ ok: false, error: "not_configured" }, null, 503);
+  if (!dbReady(env)) return json({ ok: false, error: "not_configured" }, null, 503);
+
+  const clen = Number(request.headers.get("content-length") || 0);
+  if (clen > PHOTO_MAX_BODY) return json({ ok: false, error: "image_too_large" }, null, 413);
+  let raw = "";
+  try { raw = await request.text(); } catch (e) { raw = ""; }
+  if (raw.length > PHOTO_MAX_BODY) return json({ ok: false, error: "image_too_large" }, null, 413);
+  let body = null;
+  try { body = JSON.parse(raw); } catch (e) { body = null; }
+  const img = body && typeof body.image === "string" ? body.image : "";
+  const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(img);
+  if (!m) return json({ ok: false, error: "invalid_image" }, null, 400);
+  const bytes = Math.floor(m[2].length * 3 / 4) - (m[2].endsWith("==") ? 2 : m[2].endsWith("=") ? 1 : 0);
+  if (bytes > PHOTO_MAX_BYTES) return json({ ok: false, error: "image_too_large" }, null, 413);
+
+  /* D1 일일 한도 — 사진·문제 원문은 절대 저장하지 않는다 (uid·날짜·횟수만) */
+  await ensurePhotoTable(env);
+  const day = kstDay(Date.now());
+  const cap = Number(env.PHOTO_DAILY_CAP || PHOTO_CAP_DEFAULT) || PHOTO_CAP_DEFAULT;
+  const limit = Number(env.PHOTO_DAILY_USER_LIMIT || PHOTO_USER_LIMIT_DEFAULT) || PHOTO_USER_LIMIT_DEFAULT;
+  const total = await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM photo_explain_usage WHERE day = ?", [day]);
+  if (Number(total && total.n) >= cap) return json({ ok: false, error: "daily_cap" }, null, 429);
+  const mine = await dbFirst(env, "SELECT count FROM photo_explain_usage WHERE uid = ? AND day = ?", [u.uid, day]);
+  if (Number(mine && mine.count) >= limit) {
+    return json({ ok: false, error: "limit_reached", limit, resetAt: new Date(Date.parse(kstDayStart(0)) + 86400000).toISOString() }, null, 429);
+  }
+  await dbRun(env,
+    "INSERT INTO photo_explain_usage (uid, day, count, updated_at) VALUES (?,?,1,?) " +
+    "ON CONFLICT(uid, day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at",
+    [u.uid, day, isoNow()]);
+
+  /* OpenAI 호출 — 이미지·결과를 로그/DB/캐시에 남기지 않는다 */
+  const started = Date.now();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), PHOTO_TIMEOUT_MS);
+  let data = null;
+  try {
+    const res = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      signal: ctl.signal,
+      headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: String(env.PHOTO_EXPLAIN_MODEL || "gpt-5.4-mini"),
+        reasoning_effort: String(env.PHOTO_EXPLAIN_REASONING || "low"),
+        max_completion_tokens: Number(env.PHOTO_EXPLAIN_MAX_TOKENS || 1500),
+        store: false,
+        response_format: { type: "json_schema", json_schema: PHOTO_SCHEMA },
+        messages: [
+          { role: "system", content: PHOTO_SYSTEM_PROMPT },
+          { role: "user", content: [
+            { type: "text", text: PHOTO_USER_PROMPT },
+            { type: "image_url", image_url: { url: img, detail: String(env.PHOTO_EXPLAIN_DETAIL || "auto") } }
+          ] }
+        ]
+      })
+    });
+    if (!res.ok) {
+      clearTimeout(timer);
+      return json({ ok: false, error: res.status === 429 ? "ai_busy" : "ai_error" }, null, 502);
+    }
+    data = await res.json();
+  } catch (e) {
+    clearTimeout(timer);
+    return json({ ok: false, error: ctl.signal.aborted ? "ai_timeout" : "ai_error" }, null, ctl.signal.aborted ? 504 : 502);
+  }
+  clearTimeout(timer);
+
+  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  let out = null;
+  try { out = JSON.parse(content); } catch (e) { out = null; }
+  if (!out || typeof out !== "object") return json({ ok: false, error: "ai_bad_output" }, null, 502);
+
+  const ms = Date.now() - started;
+  const result = sanitizePhotoResult(out);
+
+  /* 이용 기록에는 신뢰도·응답 시간만 남긴다 (문제·해설·사진 없음). 관리자 본인 집계 제외 대상이면 남기지 않는다. */
+  try {
+    const adminSess = await adminSession(request, env);
+    if (!adminSess && !ignoreMetricsRequested(request, body)) {
+      await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)",
+        [u.uid, "photo_explain", JSON.stringify({ confidence: result.confidence, ms }), isoNow()]);
+      await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [isoNow(), u.uid]);
+    }
+  } catch (e) {}
+
+  return json(Object.assign({ ok: true, elapsed_ms: ms }, result));
+}
+
 /* ---------- admin ---------- */
 const ADMIN_FAILS = new Map();
 function adminSession(request, env) {
@@ -575,8 +769,8 @@ async function adminStats(request, env) {
   }
   const kindRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events GROUP BY kind");
   const kindTodayRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? GROUP BY kind", [todayStart]);
-  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0 };
-  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0 };
+  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0 };
+  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0 };
   for (const r of kindRows) if (totals[r.kind] != null) totals[r.kind] = Number(r.n) || 0;
   for (const r of kindTodayRows) if (todays[r.kind] != null) todays[r.kind] = Number(r.n) || 0;
 
@@ -646,6 +840,7 @@ async function adminStats(request, env) {
       partTotal: totals.part_result, partToday: todays.part_result,
       sajuTotal: totals.saju, sajuToday: todays.saju,
       tarotTotal: totals.tarot, tarotToday: todays.tarot,
+      photoTotal: totals.photo_explain, photoToday: todays.photo_explain,
       uvTotal: metricTotals.uv_total, uvToday: metricTodays.uv_total,
       pvTotal: metricTotals.pv_total, pvToday: metricTodays.pv_total,
       adStartTotal: metricTotals.ad_start, adStartToday: metricTodays.ad_start,
@@ -773,7 +968,7 @@ function adminPage(authed) {
     "function dt(s){if(!s)return \"-\";var d=new Date(s);if(isNaN(d))return \"-\";var p=function(n){return (n<10?\"0\":\"\")+n;};return d.getFullYear()+\".\"+p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
     "var num=function(v){return Number(v||0).toLocaleString();};" +
     "var PK={kakao:\"k\",google:\"g\",naver:\"n\"};var PN={kakao:\"카카오\",google:\"구글\",naver:\"네이버\"};" +
-    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\"};" +
+    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설\"};" +
     "function render(d){DATA=d;var s=d.summary;" +
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var cards=[" +
@@ -785,6 +980,7 @@ function adminPage(authed) {
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
     " [\"타로 조회\",num(s.tarotTotal),\"오늘 \"+(s.tarotToday||0)+\"회\",\"c-violet\"]," +
+    " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설 열람\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]" +
     "];" +
@@ -802,7 +998,8 @@ function adminPage(authed) {
     "if(e.kind===\"exam_result\"){var t=d.track===\"life\"?\"생명보험\":\"손해보험\",s=t+(d.round?\" \"+d.round+\"회차\":\"\");if(d.mode)s+=\" · \"+(d.mode===\"exam\"?\"실전 모드\":\"학습 모드\");if(d.sScore!=null&&d.tScore!=null)s+=\" · \"+d.sScore+\"점 / \"+d.tScore+\"점\";return s;}" +
     "if(e.kind===\"drill_result\"){var m=d.mode===\"blank\"?\"핵심카드\":\"OX\";return m+(d.total!=null&&d.right!=null?\" \"+d.right+\"/\"+d.total+\" 정답\":\"\");}" +
     "if(e.kind===\"part_result\"){var pn=PARTN[d.part]||\"파트\";return pn+(d.set!=null?\" \"+(d.set+1)+\"세트\":\"\");}" +
-    "if(e.kind===\"saju\")return \"사주팔자 풀이\";if(e.kind===\"tarot\")return \"타로 3장 운세\";return \"\";}" +
+    "if(e.kind===\"saju\")return \"사주팔자 풀이\";if(e.kind===\"tarot\")return \"타로 3장 운세\";" +
+    "if(e.kind===\"photo_explain\"){var cf=d.confidence===\"high\"?\"신뢰도 높음\":d.confidence===\"medium\"?\"신뢰도 보통\":\"신뢰도 낮음\";return \"사진 AI 해설 · \"+cf+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
@@ -855,6 +1052,10 @@ async function handleApi(request, env, url) {
   if (path === "/api/metrics/hit") {
     if (request.method === "POST") return metricsHit(request, env);
     return json({ ok: false, method_not_allowed: true, error: "method_not_allowed" }, null, 405);
+  }
+  if (path === "/api/photo-explain") {
+    if (request.method === "POST") return photoExplain(request, env);
+    return json({ ok: false, error: "method_not_allowed" }, null, 405);
   }
   if (path === "/api/admin/login" && request.method === "POST") return adminLogin(request, env);
   if (path === "/api/admin/logout" && request.method === "POST") return adminLogout();

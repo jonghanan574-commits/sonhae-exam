@@ -41,22 +41,24 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
   .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
-  .splash .sp-ck svg{width:116px;height:116px;overflow:visible;display:block}
+  /* 2026-12-23: 금빛 v(체크)와 흰색 +(플러스) 아이콘 중심을 화면 정중앙 같은 점에 맞춘다.
+     두 svg 를 같은 108px 로 두고(sp-stage 가 각 svg 하나만 가운데 정렬), 안내 문구 2줄은
+     절대 배치(.sp-bn/.sp-bs)로 빼서 아이콘 중심 계산에 끼지 않게 한다. */
+  .splash .sp-ck svg,.splash .sp-pl svg{width:108px;height:108px;overflow:visible;display:block;margin:0 auto}
   .splash .sp-ck path{fill:none;stroke:#fff0ad;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
     stroke-dasharray:1;stroke-dashoffset:1}
   .splash .sp-ck .k1{animation:spDraw .30s cubic-bezier(.42,.02,.32,1) .16s forwards}
   .splash .sp-ck .k2{animation:spDraw .46s cubic-bezier(.42,.02,.32,1) .46s forwards}
   .splash .sp-pl{opacity:0;transform:scale(.92);
     animation:spPlIn .46s cubic-bezier(.2,.7,.3,1) 1.28s forwards, spPlOut .50s cubic-bezier(.4,0,.55,1) 2.30s forwards}
-  .splash .sp-pl svg{width:94px;height:94px;overflow:visible;display:block;margin:0 auto}
   .splash .sp-pl path{fill:none;stroke:#fff;stroke-width:16;stroke-linecap:round;
     stroke-dasharray:1;stroke-dashoffset:1}
   .splash .sp-pl .h{animation:spDraw .38s cubic-bezier(.35,.08,.28,1) 1.42s forwards}
   .splash .sp-pl .v{animation:spDraw .34s cubic-bezier(.35,.08,.28,1) 1.82s forwards}
-  .splash .sp-bn{margin-top:15px;font-size:21px;font-weight:900;letter-spacing:-.045em;color:white;opacity:0;
+  .splash .sp-bn{position:absolute;left:0;right:0;top:calc(50% + 68px);margin:0;text-align:center;font-size:21px;font-weight:900;letter-spacing:-.045em;color:white;opacity:0;
     animation:spUp .40s ease 1.98s forwards}
   .splash .sp-bn em{font-style:normal;color:#ffe46e;margin-left:4px}
-  .splash .sp-bs{margin-top:4px;font-size:13px;font-weight:800;color:#dbdeff;letter-spacing:-.01em;opacity:0;
+  .splash .sp-bs{position:absolute;left:0;right:0;top:calc(50% + 104px);margin:0;text-align:center;font-size:13px;font-weight:800;color:#dbdeff;letter-spacing:-.01em;opacity:0;
     animation:spUp .40s ease 2.06s forwards}
   @keyframes spDraw{to{stroke-dashoffset:0}}
   @keyframes spUp{to{opacity:1;transform:none}}
@@ -1965,6 +1967,84 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 #scrHome .hq .s{font-size:10.5px;letter-spacing:-.03em;color:#fff;max-width:100%;white-space:normal;word-break:keep-all;text-align:center}
 #scrHome .hdg,#scrHome .go{width:26px;height:26px;font-size:17px;line-height:1;padding-bottom:2px}
 #scrHome .h-duo{margin-top:11px;gap:11px}
+/* 2026-12-23 · 사진 찍어 AI 해설 카드 — 쿨그레이 미니멀(사용자 선택). 좌우는 h-quick 카드와 같은 컨테이너 안에서 정렬된다. */
+#scrHome .h-photo{display:flex;align-items:center;gap:11px;width:100%;margin-top:11px;padding:11px 12px 11px 12px;text-align:left;
+  background:#ECF0F6;border:1px solid #D1DAE6;border-radius:19px;box-shadow:none;font-family:inherit;color:inherit;cursor:pointer}
+#scrHome .h-photo:active{transform:scale(.99)}
+#scrHome .h-photo .ph-ic{flex:0 0 auto;width:44px;height:44px;border-radius:14px;background:#FFFFFF;border:1px solid #D7DFEA;color:#334155;display:grid;place-items:center}
+#scrHome .h-photo .ph-ic svg{width:24px;height:24px;display:block}
+#scrHome .h-photo .ph-tx{flex:1 1 auto;min-width:0;display:block}
+#scrHome .h-photo .ph-tt{display:flex;align-items:center;gap:6px;min-width:0}
+#scrHome .h-photo .ph-tt b{font-size:15px;font-weight:900;letter-spacing:-.045em;color:#1E293B;line-height:1.25;white-space:nowrap}
+#scrHome .h-photo .ph-tt em{flex:0 0 auto;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.04em;color:#FFFFFF;background:#334155;border-radius:99px;padding:2px 6px;line-height:1.3}
+#scrHome .h-photo .ph-s{display:block;margin-top:3px;font-size:11px;font-weight:700;letter-spacing:-.03em;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scrHome .h-photo .ph-s strong{color:#0F172A;font-weight:900}
+#scrHome .h-photo .ph-go{flex:0 0 auto;width:28px;height:28px;border-radius:50%;background:#FFFFFF;border:1px solid #D7DFEA;color:#334155;display:grid;place-items:center}
+#scrHome .h-photo .ph-go svg{width:15px;height:15px;display:block}
+@media(max-width:359px){#scrHome .h-photo .ph-tt b{font-size:13.5px}#scrHome .h-photo .ph-s{font-size:10px}}
+/* AI 사진 해설 시트 */
+.pe-hero{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;margin:10px 0 16px}
+.pe-hero-ic{width:62px;height:62px;border-radius:20px;background:#F1F5F9;border:1px solid #D7DFEA;color:#334155;display:grid;place-items:center}
+.pe-hero-ic svg{width:31px;height:31px}
+.pe-hero b{font-size:17px;font-weight:900;letter-spacing:-.04em;color:#0F172A;margin-top:4px}
+.pe-hero span{font-size:11.5px;font-weight:700;color:#64748B;line-height:1.5;word-break:keep-all}
+.pe-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:100%;min-height:48px;border-radius:15px;padding:9px 12px;font-family:inherit;font-size:14px;font-weight:800;letter-spacing:-.03em;cursor:pointer}
+.pe-btn + .pe-btn{margin-top:8px}
+.pe-btn.pri{background:linear-gradient(135deg,#2F5BE0 0%,#4F7CFF 100%);border:0;color:#fff;box-shadow:0 10px 22px rgba(47,91,224,.24)}
+.pe-btn.ghost{background:#F4F6FA;border:1px solid #D7DFEA;color:#334155}
+.pe-btn.busy{opacity:.9;cursor:default}
+.pe-btn .pe-btn-sub{font-size:10px;font-weight:800;opacity:.92;line-height:1.2}
+.pe-btn .pe-btn-main{font-size:14.5px;font-weight:900;letter-spacing:-.03em;line-height:1.25}
+.pe-note{margin:11px 2px 0;text-align:center;font-size:10.5px;font-weight:700;color:#94A3B8;line-height:1.55;word-break:keep-all}
+.pe-warn{margin:9px 2px 0;text-align:center;font-size:11px;font-weight:800;color:#B42318;line-height:1.45;min-height:15px;word-break:keep-all}
+.pe-prev{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E1E7F0;border-radius:16px;padding:8px;margin:8px 0 12px}
+.pe-prev img{flex:0 0 auto;width:86px;height:66px;object-fit:cover;border-radius:11px;border:1px solid #E5E7EB;background:#F1F5F9}
+.pe-prev b{display:block;font-size:13px;font-weight:900;letter-spacing:-.03em;color:#0F172A}
+.pe-prev span{display:block;margin-top:2px;font-size:10.5px;font-weight:700;color:#64748B;line-height:1.4}
+.pe-prev.sm img{width:64px;height:50px}
+.pe-list{display:flex;flex-direction:column;gap:8px;margin:0 2px 14px}
+.pe-li{display:flex;align-items:flex-start;gap:8px;font-size:12px;font-weight:700;color:#334155;line-height:1.45}
+.pe-li i{flex:0 0 auto;width:18px;height:18px;border-radius:99px;background:#E2E8F0;color:#334155;font-style:normal;font-size:10px;font-weight:900;display:grid;place-items:center;margin-top:1px}
+.pe-load{display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;padding:28px 8px 18px}
+.pe-load b{font-size:16px;font-weight:900;letter-spacing:-.04em;color:#0F172A;word-break:keep-all}
+.pe-load span{font-size:11.5px;font-weight:700;color:#64748B;line-height:1.5;word-break:keep-all}
+.pe-spin{width:34px;height:34px;border-radius:50%;border:3.5px solid #E2E8F0;border-top-color:#334155;animation:peSpin .8s linear infinite}
+@keyframes peSpin{to{transform:rotate(360deg)}}
+.pe-err-ic{width:44px;height:44px;border-radius:50%;background:#FEE2E2;color:#B91C1C;font-size:21px;font-weight:900;display:grid;place-items:center}
+.pe-sum{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #E1E7F0;border-radius:15px;padding:7px 9px;margin:6px 0 9px}
+.pe-sum img{flex:0 0 auto;width:56px;height:44px;object-fit:cover;border-radius:9px;border:1px solid #E5E7EB;background:#F1F5F9}
+.pe-sum b{display:block;font-size:12px;font-weight:900;letter-spacing:-.03em;color:#0F172A}
+.pe-sum span{display:block;font-size:10px;font-weight:700;color:#64748B;margin-top:1px}
+.pe-again-mini{margin-left:auto;flex:0 0 auto;height:30px;padding:0 10px;border-radius:99px;border:1px solid #D7DFEA;background:#F4F6FA;color:#334155;font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer}
+.pe-ans{display:flex;align-items:center;gap:11px;border-radius:17px;padding:11px 12px;color:#fff;background:linear-gradient(120deg,#2F5BE0 0%,#4F7CFF 100%);box-shadow:0 8px 18px rgba(47,91,224,.22)}
+.pe-ans.low{background:linear-gradient(120deg,#B45309 0%,#D97706 100%);box-shadow:0 8px 18px rgba(180,83,9,.2)}
+.pe-ans-big{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.pe-ans-big small{font-size:8px;font-weight:800;opacity:.85}
+.pe-ans-big b{font-size:23px;font-weight:900;margin-top:4px;letter-spacing:-.02em}
+.pe-ans-tx{flex:1 1 auto;min-width:0}
+.pe-conf{display:inline-flex;font-size:9.5px;font-weight:900;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:99px;padding:2px 7px}
+.pe-conf.low{background:rgba(255,255,255,.18)}
+.pe-ans-tx p{margin:5px 0 0;font-size:11.5px;font-weight:700;line-height:1.45;word-break:keep-all}
+.pe-lowhint{margin:8px 2px 0;font-size:11px;font-weight:800;color:#9A5B00;background:#FFFBEB;border:1px solid #FDE68A;border-radius:11px;padding:8px 10px;line-height:1.5;word-break:keep-all}
+.pe-sec{margin-top:9px;background:#fff;border:1px solid #E1E7F0;border-radius:15px;padding:11px 12px}
+.pe-sec h4{margin:0 0 7px;font-size:13px;font-weight:900;letter-spacing:-.035em;color:#0F172A;display:flex;align-items:center;gap:6px}
+.pe-sec h4 i{flex:0 0 auto;font-style:normal;width:18px;height:18px;border-radius:6px;background:#E2E8F0;color:#334155;font-size:10px;font-weight:900;display:grid;place-items:center}
+.pe-sec p{margin:0;font-size:12px;font-weight:600;color:#334155;line-height:1.62;word-break:keep-all}
+.pe-sec p + p{margin-top:6px}
+.pe-wc{display:flex;gap:7px;font-size:12px;font-weight:600;color:#334155;line-height:1.55;word-break:keep-all}
+.pe-wc + .pe-wc{margin-top:7px}
+.pe-wc b{flex:0 0 auto;color:#B91C1C;font-weight:900;font-size:12.5px}
+.pe-wc strong{color:#0F172A;font-weight:800}
+.pe-wc.none{color:#94A3B8;font-weight:700}
+.pe-kps{display:flex;flex-direction:column;gap:5px}
+.pe-kp{font-size:11.5px;font-weight:800;color:#334155;background:#F1F5F9;border:1px solid #E2E8F0;border-radius:9px;padding:6px 9px;line-height:1.45;word-break:keep-all}
+.pe-multi{margin:9px 2px 0;text-align:center;font-size:10px;font-weight:700;color:#94A3B8;line-height:1.45;word-break:keep-all}
+.pe-disc{margin:7px 2px 0;text-align:center;font-size:10px;font-weight:700;color:#94A3B8;line-height:1.45;word-break:keep-all}
+.pe-disc a{color:#475569;text-decoration:underline;text-underline-offset:2px}
+.pe-foot{display:flex;gap:8px;margin-top:12px}
+.pe-foot .pe-btn{flex:1 1 0}
+.pe-foot .pe-btn + .pe-btn{margin-top:0}
+.pe-foot .pe-btn.pri{flex:1.5 1 0}
 #scrHome .hd{padding:12px 14px 13px;box-shadow:var(--elevation);border-radius:20px}
 #scrHome .hd.saju{background:linear-gradient(133deg,#f4ecff,#e6dbff);border-color:#d6bdfc;--shade:#582498}
 #scrHome .hd.tarot{background:linear-gradient(133deg,#fff7e9,#ffe3ab);border-color:#ffcf78;--shade:#93491e}
@@ -2033,6 +2113,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
 #scrHome .h-guest{display:flex;align-items:center;gap:9px;width:100%;height:44px;margin-top:11px;padding:0 13px;border-radius:15px;border:1px solid #d9d5ff;background:linear-gradient(120deg,#ffffff,#efeaff);color:#3f35a8;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:-.03em;text-align:left;cursor:pointer;box-shadow:0 3px 10px #473ae514;transition:transform .12s ease}
 #scrHome .h-guest:active{transform:scale(.985)}
 #scrHome .h-guest[hidden]{display:none !important}
+html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드로이드 앱 안에서는 웹 설치 안내 카드를 숨긴다 */
 #scrHome .h-guest .ic{flex:0 0 auto;width:26px;height:26px;border-radius:9px;background:linear-gradient(150deg,#765bfc,#4438d6);color:#fff;display:grid;place-items:center}
 #scrHome .h-guest .ic svg{width:14px;height:14px;display:block}
 #scrHome .h-guest .tx{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2309,7 +2390,14 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       </button>
     </div>
 
-
+    <button type="button" class="h-photo" id="photoCard" aria-label="사진 찍어 AI 해설 — 문제집 한 장 찍으면 정답과 상세 해설이 바로">
+      <span class="ph-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 8.9A2.7 2.7 0 0 1 6.5 6.2h1.2l.95-1.7h6.7l.95 1.7h1.2a2.7 2.7 0 0 1 2.7 2.7v7.7a2.7 2.7 0 0 1-2.7 2.7H6.5a2.7 2.7 0 0 1-2.7-2.7z"/><circle cx="12" cy="12.7" r="3.5"/></svg></span>
+      <span class="ph-tx">
+        <span class="ph-tt"><b>사진 찍어 AI 해설</b><em>NEW</em></span>
+        <span class="ph-s">문제집 한 장 찍으면 <strong>정답·상세 해설</strong>이 바로</span>
+      </span>
+      <span class="ph-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6.5 5.5 5.5-5.5 5.5"/></svg></span>
+    </button>
 
     </div>
     <div class="home-practice">
@@ -2590,6 +2678,18 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
 </div>
 
 <!-- ============ INSTALL GUIDE SHEET ============ -->
+<!-- ============ AI 사진 해설 SHEET (1.1.0 · 2026-12-23) ============ -->
+<div class="sheet" id="photoSheet">
+  <div class="bd" data-close="photo"></div>
+  <div class="sc">
+    <div class="grip"></div>
+    <div class="sc-hd"><b id="photoTitle">사진 찍어 AI 해설</b><span id="photoSub"></span></div>
+    <div class="sbody" id="photoBody"></div>
+    <input type="file" id="peCamInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="peFileInput" accept="image/*" hidden>
+  </div>
+</div>
+
 <div class="sheet" id="installSheet">
   <div class="bd" data-close="inst"></div>
   <div class="sc">
@@ -3867,9 +3967,10 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   /* ---------- sheets ---------- */
   function openSheet(id){ $(id).classList.add("on"); }
   function closeSheet(k){
-    var id = k==="res" ? "resultSheet" : (k==="inst" ? "installSheet" : "omrSheet");
+    var id = k==="res" ? "resultSheet" : (k==="inst" ? "installSheet" : (k==="photo" ? "photoSheet" : "omrSheet"));
     var el = $(id); if(el) el.classList.remove("on");
     if(k === "res") cancelExamReward();   /* 보상형 게이트를 닫으면 대기 중 타임아웃·콜백을 정리한다 */
+    if(k === "photo") peReset();          /* 닫으면 진행 중인 AI 요청 취소·사진 메모리 폐기 */
   }
   document.addEventListener("click", function(e){
     var c = e.target.closest("[data-close]");
@@ -4435,6 +4536,8 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   /* ================= PWA install ================= */
   var deferredPrompt = null, installCard = $("installCard");
   function standaloneNow(){
+    /* 2026-12-23: 안드로이드 앱(구글 플레이) 안에서는 웹 설치 안내 카드를 절대 보이지 않는다 */
+    if(/SonhaeAndroid\//.test(navigator.userAgent || "")) return true;
     try{
       return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
     }catch(e){ return false; }
@@ -6877,6 +6980,7 @@ var PENTS78 = [
     }, EXAM_REWARD_TIMEOUT_MS);
   }
   window.__sonhaeRewardedResult = function(reason, earned, shown){
+    if(reason === "photo_explain"){ peOnRewarded(earned, shown); return; }
     if(reason !== "exam_result") return;
     var st = examRewardState;
     if(!st || !st.active || !st.busy) return;
@@ -6900,6 +7004,345 @@ var PENTS78 = [
     if(adBridge()) AD_SEEN[st.key] = 1;   /* 웹에는 광고가 없으므로 봤음 표시를 남기지 않는다(adGateOnce 와 동일) */
     adGate("exam_result", st.reveal);
   }
+
+  /* =========================================================
+     AI 사진 해설 (1.1.0 · 2026-12-23)
+     - 홈 쿨그레이 카드 → 사진 촬영·선택 → 확인 → [광고 보고 정답·상세 해설 보기]
+     - 버튼을 누른 순간 보상형 광고(AndroidAd.showRewarded("photo_explain"))를 띄우면서
+       동시에 POST /api/photo-explain 요청을 먼저 출발시켜, 광고가 끝나면 0초 지연으로 결과를 연다.
+     - earned=false(중도 닫기) → 요청 취소·결과 폐기. shown=false → 전면광고 폴백.
+     - 브릿지 없는 웹은 로그인·일일 한도만으로 열람(광고 없음).
+     - 사진은 서버에 저장하지 않고 이 화면 메모리에만 잠시 둔다(localStorage 기록 없음).
+     ========================================================= */
+  var PE_LIMIT = 1280, PE_TIMEOUT_MS = 90000;
+  var PE = { stage:"", dataUrl:"", busy:false, active:false, abort:null, promise:null, discarded:false, timer:null, retryCredit:0 };
+  function peAppVer(){
+    var m = /SonhaeAndroid\/(\d+)\.(\d+)\.(\d+)/.exec(navigator.userAgent || "");
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  }
+  function peSupported(){
+    var v = peAppVer();
+    if(!v) return true;                                    /* 모바일·데스크톱 웹: input file 동작 */
+    return v[0] > 1 || (v[0] === 1 && v[1] >= 1);            /* 1.1.0 이상: onShowFileChooser 지원 */
+  }
+  function peOpen(){
+    if(!peSupported()){
+      toast("최신 앱에서 카메라 촬영이 지원됩니다", "플레이 스토어에서 쪽집게 1.1.0 업데이트 후 이용할 수 있어요");
+      return;
+    }
+    if(!lgGate()) return;   /* 소프트 로그인 게이트 — 로그인한 수험생만 AI 호출 가능 */
+    peReset();
+    pePick();
+    openSheet("photoSheet");
+  }
+  function peReset(){
+    if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
+    if(PE.timer){ clearTimeout(PE.timer); }
+    PE.busy = false; PE.active = false; PE.abort = null; PE.promise = null; PE.discarded = false; PE.timer = null; PE.stage = "";
+    PE.dataUrl = ""; PE.retryCredit = 0;
+    var pb = $("photoBody"); if(pb) pb.innerHTML = "";   /* 닫으면 사진·해설 DOM도 메모리에서 비운다 */
+  }
+  function peTitle(t, sub){ if($("photoTitle")) $("photoTitle").textContent = t; if($("photoSub")) $("photoSub").textContent = sub || ""; }
+  function pePaint(stage, html, title, sub){
+    PE.stage = stage;
+    peTitle(title, sub);
+    $("photoBody").innerHTML = html;
+    try{ $("photoBody").scrollTop = 0; }catch(e){}
+  }
+
+  /* ---------- ① 사진 선택 ---------- */
+  function pePick(){
+    PE.discarded = false; PE.busy = false; PE.active = false;
+    if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
+    PE.abort = null; PE.promise = null;
+    if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
+    pePaint("pick",
+      '<div class="pe-hero">' +
+        '<span class="pe-hero-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 8.9A2.7 2.7 0 0 1 6.5 6.2h1.2l.95-1.7h6.7l.95 1.7h1.2a2.7 2.7 0 0 1 2.7 2.7v7.7a2.7 2.7 0 0 1-2.7 2.7H6.5a2.7 2.7 0 0 1-2.7-2.7z"/><circle cx="12" cy="12.7" r="3.5"/></svg></span>' +
+        '<b>문제집 문제를 찍어 주세요</b>' +
+        '<span>글자가 또렷하게 · 한 문제씩 찍으면 정확도가 높아요</span>' +
+      '</div>' +
+      '<button type="button" class="pe-btn pri" id="peCamBtn"><span class="pe-btn-sub">카메라로</span><span class="pe-btn-main">문제 촬영하기</span></button>' +
+      '<button type="button" class="pe-btn ghost" id="peFileBtn">앨범에서 사진 선택</button>' +
+      '<p class="pe-note">사진은 서버에 저장하지 않아요 · AI 분석은 참고용</p>',
+      "사진 찍어 AI 해설", "촬영 · 선택");
+    $("peCamBtn").onclick = function(){ try{ $("peCamInput").value = ""; }catch(e){} $("peCamInput").click(); };
+    $("peFileBtn").onclick = function(){ try{ $("peFileInput").value = ""; }catch(e){} $("peFileInput").click(); };
+  }
+
+  /* ---------- 사진 → 1280px JPEG dataURL (EXIF 회전 반영 · 서버 미저장) ---------- */
+  function peLoadBitmap(file){
+    return new Promise(function(resolve, reject){
+      var done = false;
+      function ok(b){ if(!done){ done = true; resolve(b); } }
+      function fail(){ if(!done){ done = true; reject(new Error("decode")); } }
+      if(window.createImageBitmap){
+        try{
+          createImageBitmap(file, { imageOrientation:"from-image" }).then(ok, function(){
+            var img = new Image(), url = URL.createObjectURL(file);
+            img.onload = function(){ URL.revokeObjectURL(url); ok(img); };
+            img.onerror = function(){ URL.revokeObjectURL(url); fail(); };
+            img.src = url;
+          });
+          return;
+        }catch(e){}
+      }
+      var img2 = new Image(), url2 = URL.createObjectURL(file);
+      img2.onload = function(){ URL.revokeObjectURL(url2); ok(img2); };
+      img2.onerror = function(){ URL.revokeObjectURL(url2); fail(); };
+      img2.src = url2;
+    });
+  }
+  function peEncode(bitmap, maxSide, quality){
+    var w = bitmap.width || bitmap.naturalWidth, h = bitmap.height || bitmap.naturalHeight;
+    if(!w || !h) throw new Error("size");
+    var scale = Math.min(1, maxSide / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+    var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    var cx = cv.getContext("2d");
+    cx.fillStyle = "#ffffff"; cx.fillRect(0, 0, cw, ch);   /* 투명 PNG는 흰 배경 */
+    cx.drawImage(bitmap, 0, 0, cw, ch);
+    return cv.toDataURL("image/jpeg", quality);
+  }
+  function peOnFile(ev){
+    var f = ev && ev.target && ev.target.files && ev.target.files[0];
+    if(!f) return;
+    if(f.type && !/^image\//.test(f.type)){ toast("사진 파일만 선택할 수 있어요"); return; }
+    pePrepareImage(f);
+  }
+  async function pePrepareImage(file){
+    pePaint("pick", '<div class="pe-load"><div class="pe-spin"></div><b>사진을 준비하고 있어요</b><span>잠시만 기다려 주세요</span></div>', "사진 찍어 AI 해설", "사진 준비 중");
+    try{
+      var bmp = await peLoadBitmap(file);
+      var dataUrl = peEncode(bmp, PE_LIMIT, 0.82);
+      if(dataUrl.length * 0.75 > 1000000) dataUrl = peEncode(bmp, PE_LIMIT, 0.7);
+      if(dataUrl.length * 0.75 > 1000000) dataUrl = peEncode(bmp, 1024, 0.68);
+      if(bmp.close){ try{ bmp.close(); }catch(e){} }
+      if(dataUrl.length > 1500000){ toast("사진 용량이 너무 커요", "조금 더 멀리서 다시 찍어 주세요"); pePick(); return; }
+      if(PE.stage !== "pick") return;   /* 그사이 창을 닫았으면 버린다 */
+      PE.dataUrl = dataUrl;
+      PE.retryCredit = 1;
+      peConfirm("");
+    }catch(e){
+      toast("사진을 읽지 못했어요", "다른 사진으로 다시 시도해 주세요");
+      pePick();
+    }
+  }
+
+  /* ---------- ② 확인 · 광고 안내 ---------- */
+  function peConfirm(warn){
+    PE.busy = false; PE.active = false;
+    pePaint("confirm",
+      '<div class="pe-prev"><img src="' + PE.dataUrl + '" alt="문제 사진 미리보기"><div><b>문제 사진 1장</b><span>글자가 잘 보이는지 확인해 주세요</span></div></div>' +
+      '<div class="pe-list">' +
+        '<div class="pe-li"><i>1</i><span>AI 예상 정답과 <b>신뢰도</b></span></div>' +
+        '<div class="pe-li"><i>2</i><span>왜 정답인지 <b>단계별 상세 설명</b></span></div>' +
+        '<div class="pe-li"><i>3</i><span>다른 보기가 틀린 이유 · <b>암기 포인트</b></span></div>' +
+      '</div>' +
+      '<button type="button" class="pe-btn pri" id="peGoBtn"><span class="pe-btn-sub">🎬 광고 보고</span><span class="pe-btn-main">정답·상세 해설 보기</span></button>' +
+      '<button type="button" class="pe-btn ghost" id="peRepickBtn">다시 찍기</button>' +
+      '<p class="pe-note">보상형 광고 1회(15~30초)를 끝까지 보면 열려요<br>광고가 시작되는 동안 AI가 미리 분석해요</p>' +
+      '<p class="pe-warn" id="peWarn" role="status" aria-live="polite">' + (warn ? esc(warn) : '') + '</p>',
+      "이 사진으로 해설 볼까요?", "확인 · 광고 안내");
+    $("peGoBtn").onclick = peTap;
+    $("peRepickBtn").onclick = function(){ if(!PE.busy) pePick(); };
+  }
+
+  /* ---------- ③ 광고 재생 ⊕ 병렬 AI 요청 ---------- */
+  function peFetch(){
+    var ctl = new AbortController();
+    PE.abort = ctl;
+    var t0 = (window.performance && performance.now) ? performance.now() : Date.now();
+    var p = fetch("/api/photo-explain", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json" }, signal: ctl.signal,
+      body: JSON.stringify({ image: PE.dataUrl, mime: "image/jpeg" })
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(d){ return { status: r.status, data: d || {} }; });
+    }).then(function(res){
+      res.ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - t0);
+      return res;
+    });
+    p.catch(function(){});   /* 중도 닫기로 아무도 기다리지 않게 되어도 unhandled rejection 이 나지 않게 */
+    PE.promise = p;
+    return p;
+  }
+  function peTap(){
+    if(PE.busy || PE.stage !== "confirm") return;
+    var br = examRewardBridge();   /* showInterstitial + showRewarded 둘 다 있는 AndroidAd(1.0.2+) */
+    PE.busy = true;
+    PE.discarded = false;
+    var go = $("peGoBtn");
+    if(go){ go.classList.add("busy"); var sub = go.querySelector(".pe-btn-sub"); if(sub) sub.textContent = "광고 준비 중…"; }
+    if(!br){
+      /* 웹(광고 브릿지 없음): 로그인·일일 한도만으로 바로 열람 */
+      peFetch();
+      peWaitResult();
+      return;
+    }
+    var startedAd = false;
+    try{ startedAd = (br.showRewarded("photo_explain") === true); }catch(e){ startedAd = false; }
+    if(!startedAd){
+      /* 보상형 미로드·다른 광고 표시 중 → 전면광고 폴백과 동시에 AI 요청 */
+      peFetch();
+      adGate("photo_explain", function(){ peWaitResult(); });
+      return;
+    }
+    /* 보상형 광고가 뜨는 그 순간 바로 AI 요청을 병렬로 출발 */
+    if(sub) sub.textContent = "광고 재생 중…";
+    peFetch();
+    PE.active = true;
+    if(PE.timer) clearTimeout(PE.timer);
+    PE.timer = setTimeout(function(){
+      PE.timer = null;
+      if(!PE.active || (PE.stage !== "confirm" && PE.stage !== "loading")) return;   /* 콜백 유실 — 결과가 막히지 않게 전면광고 폴백 */
+      PE.active = false;
+      if(adBridge()) adGate("photo_explain", function(){ peWaitResult(); });
+      else peWaitResult();
+    }, PE_TIMEOUT_MS);
+  }
+  function peOnRewarded(earned, shown){
+    if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
+    PE.active = false;
+    if(PE.stage !== "confirm" && PE.stage !== "loading") return;
+    if(earned === true){ peWaitResult(); return; }
+    if(shown === true){
+      /* 중도 닫기 — 요청 취소·결과 폐기(해설을 열지 않는다) */
+      PE.discarded = true;
+      if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
+      PE.abort = null; PE.promise = null; PE.busy = false;
+      peConfirm("광고를 끝까지 봐야 해설이 열려요");
+      return;
+    }
+    /* shown === false — 표시 실패 → 전면광고 폴백 */
+    if(adBridge()) adGate("photo_explain", function(){ peWaitResult(); });
+    else peWaitResult();
+  }
+  function peLoading(){
+    PE.stage = "loading";
+    peTitle("사진 찍어 AI 해설", "AI 분석 중");
+    $("photoBody").innerHTML = '<div class="pe-load"><div class="pe-spin"></div><b>해설을 정리하고 있어요</b><span>AI가 문제를 읽고 단계별 풀이를 쓰는 중 · 보통 5~10초</span></div>' +
+      '<div class="pe-prev sm"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>광고가 끝나면 기다림 없이 바로 열려요</span></div></div>';
+  }
+  function peWaitResult(){
+    if(PE.discarded) return;
+    if(PE.stage === "confirm" || PE.stage === "pick") peLoading();
+    var p = PE.promise;
+    if(!p){ PE.busy = false; peError("요청을 보내지 못했어요. 다시 시도해 주세요.", false, false); return; }
+    p.then(function(res){
+      if(PE.discarded || PE.stage !== "loading") return;
+      if(res && res.status === 200 && res.data && res.data.ok){ PE.busy = false; peShowResult(res.data, res.ms); return; }
+      PE.busy = false;
+      var err = (res && res.data && res.data.error) || "";
+      var retry = (err === "ai_timeout" || err === "ai_error" || err === "ai_busy" || err === "ai_bad_output");
+      peError(peErrMsg(res), res && res.status === 401, retry);
+    }).catch(function(err){
+      if(PE.discarded) return;
+      if(err && err.name === "AbortError") return;
+      PE.busy = false;
+      if(PE.stage !== "loading") return;
+      peError("네트워크가 불안정해요. 연결을 확인한 뒤 다시 시도해 주세요.", false, true);
+    });
+  }
+  function peErrMsg(res){
+    var d = (res && res.data) || {};
+    var e = d.error || "";
+    if(res && res.status === 401) return "로그인이 필요해요. 다시 로그인한 뒤 시도해 주세요.";
+    if(e === "limit_reached") return "오늘 이용 횟수를 다 썼어요 (하루 " + (d.limit || 20) + "회). 내일 다시 이용할 수 있어요.";
+    if(e === "daily_cap") return "오늘 이용이 많아 잠시 멈췄어요. 조금 뒤 다시 시도해 주세요.";
+    if(e === "disabled" || e === "not_configured") return "지금은 AI 사진 해설을 준비 중이에요. 잠시 뒤 다시 시도해 주세요.";
+    if(e === "ai_timeout") return "AI가 정리하는 데 시간이 너무 걸렸어요. 다시 시도해 주세요.";
+    if(e === "ai_busy") return "AI가 잠시 붐벼요. 조금 뒤 다시 시도해 주세요.";
+    if(e === "ai_error" || e === "ai_bad_output") return "AI 분석에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.";
+    if(e === "image_too_large" || e === "invalid_image") return "사진을 읽지 못했어요. 다시 찍어 주세요.";
+    return "해설을 불러오지 못했어요. 다시 시도해 주세요.";
+  }
+  function peError(msg, needLogin, retryable){
+    PE.stage = "error";
+    peTitle("사진 찍어 AI 해설", needLogin ? "로그인 필요" : "다시 시도해 주세요");
+    var canRetry = !!(retryable && PE.retryCredit > 0 && !needLogin);
+    $("photoBody").innerHTML =
+      '<div class="pe-load err"><div class="pe-err-ic" aria-hidden="true">!</div><b>' + esc(msg) + '</b></div>' +
+      (needLogin
+        ? '<button type="button" class="pe-btn pri" id="peLoginBtn">다시 로그인하기</button>' +
+          '<button type="button" class="pe-btn ghost" id="peRepickBtn">닫기</button>'
+        : (canRetry ? '<button type="button" class="pe-btn pri" id="peRetryBtn">같은 사진으로 다시 시도</button>' : '') +
+          '<button type="button" class="pe-btn ghost" id="peRepickBtn">다른 사진 찍기</button>');
+    if($("peRetryBtn")) $("peRetryBtn").onclick = function(){
+      if(PE.busy) return;
+      PE.retryCredit = Math.max(0, PE.retryCredit - 1);   /* 실패 시 같은 사진으로 광고 없이 1회 재시도 */
+      PE.discarded = false; PE.busy = true;
+      peTitle("사진 찍어 AI 해설", "AI 분석 중");
+      peLoading();
+      peFetch();
+      peWaitResult();
+    };
+    if($("peRepickBtn")) $("peRepickBtn").onclick = function(){ if(needLogin){ peReset(); closeSheet("photo"); lgShow(true); } else pePick(); };
+    if($("peLoginBtn")) $("peLoginBtn").onclick = function(){ peReset(); closeSheet("photo"); lgShow(true); };
+  }
+
+  /* ---------- ④ 상세 해설 결과 ---------- */
+  function peConfLabel(c){ return c === "high" ? "신뢰도 높음" : c === "medium" ? "신뢰도 보통" : "신뢰도 낮음"; }
+  function peShowResult(d, ms){
+    PE.stage = "result"; PE.busy = false;
+    var ans = String(d.predicted_answer || "판독불가");
+    var low = (d.confidence === "low") || ans === "판독불가";
+    /* 줄바꿈 기준으로 나누고, 한 줄 안에서 '문장이 끝난 뒤 ①②③④ 단계'가 이어지면 그 단계부터 새 문단으로 보여 준다(내용은 그대로).
+       보기 번호 참조(예: '보면, ③ …')는 문장이 끝난 뒤가 아니므로 자르지 않는다. */
+    var paras = [];
+    String(d.core_explanation || "").split(/\n+/).forEach(function(line){
+      line = line.trim();
+      if(!line) return;
+      var cur = "";
+      for(var ci = 0; ci < line.length; ci++){
+        var ch = line.charAt(ci);
+        if(/[①②③④⑤]/.test(ch) && cur.trim() && /[.。]\s*$/.test(cur)){ paras.push(cur.trim()); cur = ch; }
+        else cur += ch;
+      }
+      if(cur.trim()) paras.push(cur.trim());
+    });
+    var coreHTML = paras.length ? paras.map(function(s){ return '<p>' + esc(s) + '</p>'; }).join("") : '<p>해설이 비어 있어요. 다시 찍어 주세요.</p>';
+    var wrong = Array.isArray(d.wrong_choices) ? d.wrong_choices : [];
+    var wrongHTML = wrong.length ? wrong.map(function(w){
+      var ch = String(w.choice || "");
+      var mnum = /[①-⑤]/.exec(ch);
+      var num = mnum ? mnum[0] : ch.slice(0, 2);
+      var rest = ch.replace(num, "").trim();
+      return '<div class="pe-wc"><b>' + esc(num) + '</b><div>' + (rest ? '<strong>' + esc(rest) + '</strong> ' : '') + esc(w.reason || "") + '</div></div>';
+    }).join("") : '<div class="pe-wc none">보기별 오답 이유가 없어요. 사진을 다시 찍어 주세요.</div>';
+    var kps = Array.isArray(d.key_points) ? d.key_points : [];
+    var kpHTML = kps.map(function(k){ return '<span class="pe-kp">' + esc(k) + '</span>'; }).join("");
+    var secs = (ms != null && ms > 0) ? ' · ' + (ms / 1000).toFixed(1) + '초' : '';
+    var html =
+      '<div class="pe-sum"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>AI 판독 완료' + esc(secs) + '</span></div><button type="button" class="pe-again-mini" id="peAgainMini">다시 찍기</button></div>' +
+      '<div class="pe-ans' + (low ? ' low' : '') + '">' +
+        '<div class="pe-ans-big"><small>AI 정답</small><b>' + esc(ans) + '</b></div>' +
+        '<div class="pe-ans-tx"><span class="pe-conf">' + esc(peConfLabel(d.confidence)) + '</span>' +
+          '<p>' + esc(d.question_summary || "") + '</p></div>' +
+      '</div>' +
+      (low ? '<div class="pe-lowhint">사진이 흐리거나 확실하지 않아요. 밝은 곳에서 문제 한 개만 크게 다시 찍어 주세요.</div>' : '') +
+      '<div class="pe-sec"><h4><i>1</i> 왜 이게 정답일까요?</h4>' + coreHTML + '</div>' +
+      '<div class="pe-sec"><h4><i>2</i> 다른 보기는 왜 틀렸을까요?</h4>' + wrongHTML + '</div>' +
+      (kpHTML ? '<div class="pe-sec"><h4><i>3</i> 꼭 외울 포인트</h4><div class="pe-kps">' + kpHTML + '</div></div>' : '') +
+      '<p class="pe-multi">사진에 문제가 여러 개면 가장 위 문제 하나만 풀어요. 한 문제씩 찍어 주세요.</p>' +
+      '<p class="pe-disc">' + esc(d.disclaimer || "AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.") + '</p>' +
+      '<p class="pe-disc"><a href="mailto:jonghanan574@gmail.com?subject=' + encodeURIComponent("쪽집게 AI 사진 해설 오류 신고") + '">이 해설이 이상해요 · 오류 신고</a></p>' +
+      '<div class="pe-foot"><button type="button" class="pe-btn pri" id="peNewBtn">다른 문제 찍기</button><button type="button" class="pe-btn ghost" id="peCloseBtn">닫기</button></div>';
+    pePaint("result", html, "AI 사진 해설", "AI 판독 · 참고용");
+    $("peNewBtn").onclick = function(){ pePick(); };
+    $("peAgainMini").onclick = function(){ pePick(); };
+    $("peCloseBtn").onclick = function(){ closeSheet("photo"); };
+  }
+
+  /* 홈 카드 · 파일 입력 연결 */
+  (function(){
+    var card = $("photoCard");
+    if(card) card.addEventListener("click", peOpen);
+    var ci = $("peCamInput"), fi = $("peFileInput");
+    if(ci) ci.addEventListener("change", peOnFile);
+    if(fi) fi.addEventListener("change", peOnFile);
+  })();
+
   /* 시험 결과가 합격 기준(손해·제3 각 60점 이상)을 충족하면 구글 인앱 리뷰를 기기당 1회 요청 */
   var REVIEWKEY = "sonhae_review.v1";
   function adRequestReview(pct){
@@ -7713,6 +8156,7 @@ var PENTS78 = [
   }
   // Android의 버튼·제스처도 웹의 동일한 뒤로가기 경로를 사용한다.
   window.sonhaeBack = function(){
+    if($("photoSheet") && $("photoSheet").classList.contains("on")){ closeSheet("photo"); return true; }
     if(!navIndex && !leaveDialog.open && !solvingNow()) return false;
     goBackOne();
     return true;

@@ -11,7 +11,7 @@ BUNDLETOOL="$TC/dl/bundletool-all-1.18.3.jar"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 OUT="${SONHAE_OUT_DIR:-/workspace/downloads/sonhae_play_store}"
-VERSION="${SONHAE_VERSION:-1.0.2}"
+VERSION="${SONHAE_VERSION:-1.1.0}"
 AAB="$OUT/sonhae-exam-$VERSION.aab"
 APK="$OUT/sonhae-exam-$VERSION.apk"
 
@@ -49,7 +49,9 @@ print('DEX identical in APK/AAB:', sorted(dex_bytes.values()) == sorted(aab_byte
 blob = b'\n'.join(dex_bytes.values())
 for needle in [b'Lcom/ilhajob/sonhae/AndroidAdBridge;', b'Lcom/ilhajob/sonhae/MainActivity;',
                b'showInterstitial', b'showRewarded', b'showBanner', b'hideBanner', b'requestReview', b'__sonhaeAdClosed',
-               b'__sonhaeRewardedResult', b'sonhaeBack', b'SonhaeAndroid/1.0.2', b'sonhae-exam.pages.dev',
+               b'__sonhaeRewardedResult', b'sonhaeBack', b'SonhaeAndroid/1.1.0', b'sonhae-exam.pages.dev',
+               b'onShowFileChooser', b'Landroidx/core/content/FileProvider;',
+               b'android.media.action.IMAGE_CAPTURE', b'photo_explain',
                b'ca-app-pub-8027085294061970/8111625272',
                b'Lcom/google/android/gms/ads/rewarded/RewardedAd;',
                b'Lcom/google/android/gms/ads/MobileAds;',

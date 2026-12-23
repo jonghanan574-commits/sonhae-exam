@@ -42,6 +42,15 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
   PRIMARY KEY (day, metric)
 );
 
+-- AI 사진 해설 일일 이용 횟수 (2026-12-23 · 1.1.0): 사진·문제 원문·해설은 저장하지 않는다.
+CREATE TABLE IF NOT EXISTS photo_explain_usage (
+  uid TEXT NOT NULL,
+  day TEXT NOT NULL,                 -- KST YYYY-MM-DD
+  count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (uid, day)
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind, created_at);
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
