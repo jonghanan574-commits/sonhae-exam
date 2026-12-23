@@ -8998,7 +8998,7 @@ var PENTS78 = [
     if(!lightNetwork()) return;
     var l = document.getElementById("pdFontCss");
     if(l){ try{ l.media = "all"; }catch(e){} }
-  }, 150);
+  }, 500);
   idleLater(function(){
     if(!lightNetwork()) return;
     try{ partModule().then(function(mod){ return mod.prepareSubject(0); }).catch(function(){}); }catch(e){}
