@@ -30,8 +30,8 @@
 <title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 4,000문항)</title>
 <meta name="description" content="2026 손해보험·생명보험 설계사 모의고사 각 51회, 회당 손해보험 50문항·생명보험 40문항, 볼펜 필기와 보기 소거, 즉시 해설과 실전 채점, 나와 보험 사주팔자와 오늘의 타로 3장.">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e.error))});addEventListener("unhandledrejection",function(e){window.__errs.push("promise:"+String(e.reason))});</script>
-<script>/* 2026-12-23: 앱 1.0.0·1.0.1 은 네이티브가 시스템 바만큼 WebView를 패딩하므로 웹 인셋(var(--sat/--sab))을 0으로 */
-try{if(/SonhaeAndroid\/1\.0\.[01]\b/.test(navigator.userAgent))document.documentElement.classList.add("sonhae-inset-app");}catch(e){}</script>
+<script>/* 2026-12-23: 안드로이드 앱은 네이티브가 시스템 바만큼 WebView를 패딩하므로 웹 인셋(var(--sat/--sab))을 0으로(1.0.0~1.0.2 모두) */
+try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.classList.add("sonhae-inset-app");}catch(e){}</script>
 <style>
   /* ---------- splash · 1단계 금빛 체크 → 2단계 흰색 + (ㅡ→ㅣ) ---------- */
   .splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;
@@ -144,10 +144,10 @@ try{if(/SonhaeAndroid\/1\.0\.[01]\b/.test(navigator.userAgent))document.document
     --sh-l:0 16px 40px rgba(17,24,39,.16);
     --r:22px;
   }
-  /* 2026-12-23: 안드로이드 앱 1.0.0·1.0.1 전용 보정 — 네이티브(MainActivity)가 이미 상태바·내비게이션바만큼
+  /* 2026-12-23: 안드로이드 앱 보정(1.0.0~1.0.2) — 네이티브(MainActivity)가 이미 상태바·내비게이션바만큼
      WebView를 안쪽으로 패딩해 두었는데, edge-to-edge WebView가 창 인셋을 CSS env(safe-area-inset-*)로
      한 번 더 알려 줘서 위·아래 여백이 두 번 들어갔다(하단 탭바 아래 흰 여백). 이 버전에서는 웹 인셋을 0으로.
-     다음 앱 버전(네이티브 패딩 제거, UA SonhaeAndroid/1.0.2)부터는 이 클래스가 붙지 않는다. */
+     앱 UA(SonhaeAndroid/)를 쓰는 동안에는 이 클래스로 웹 인셋을 0으로 둔다. */
   html.sonhae-inset-app{--sat:0px;--sar:0px;--sab:0px;--sal:0px}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none !important}
