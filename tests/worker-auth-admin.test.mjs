@@ -191,6 +191,7 @@ console.log("[4b] metrics");
   }), env);
   eq((await jsonBody(await hit("uv_total"))).ok, true, "uv_total ok (no login)");
   await hit("ad_start"); await hit("ad_start"); await hit("ad_done"); await hit("ad_fallback");
+  await hit("reward_exam_done"); await hit("reward_exam_done"); await hit("reward_photo_done");
   const intr = await hit("ad_done", { uid: "secret-uid", ip: "1.2.3.4", email: "a@b.c", device: "dev-1" });
   eq((await jsonBody(intr)).ok, true, "metric ignores extra fields");
   eq((await hit("hack")).status, 400, "unknown metric rejected");
@@ -201,6 +202,8 @@ console.log("[4b] metrics");
   eq(m.ad_start, 2, "ad_start=2");
   eq(m.ad_done, 2, "ad_done=2");
   eq(m.ad_fallback, 1, "ad_fallback=1");
+  eq(m.reward_exam_done, 2, "reward_exam_done=2");
+  eq(m.reward_photo_done, 1, "reward_photo_done=1");
   eq(Object.keys(db.prepare("SELECT * FROM daily_metrics").get()).sort().join(","), "count,day,metric", "daily_metrics has no personal columns");
   ok(!JSON.stringify(db.prepare("SELECT * FROM daily_metrics").all()).includes("1.2.3.4"), "no ip stored");
 }
@@ -222,7 +225,9 @@ console.log("[5] admin");
   const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
   ok(page.includes("가입자 목록") && page.includes("최근 14일 추이"), "admin page shows dashboard when authed");
   ok(page.includes("오늘 전체 방문자") && page.includes("전면광고 재생 / 완료"), "admin page has visitor + interstitial cards");
+  ok(page.includes("보상형 광고 완료"), "admin page has rewarded-completion card");
   ok(page.includes("공식 클릭·수익금은 Google AdMob 콘솔 기준"), "admin page notes AdMob console for clicks/revenue");
+  ok(page.includes("실제 광고 완료 횟수 기준") && page.includes("시험 채점·사진 해설 횟수는 광고 완료가 아니므로"), "admin page explains estimate basis (actual ad completions only)");
   ok(page.includes("@media(max-width:760px)") && page.includes("white-space:nowrap"), "admin page has mobile header css");
   const stats = await jsonBody(await workerFetch(req("/api/admin/stats", { headers: { Cookie: adminCookie } }), env));
   eq(stats.ok, true, "stats ok");
@@ -234,6 +239,20 @@ console.log("[5] admin");
   eq(stats.summary.adDoneToday, 2, "stats adDoneToday=2");
   eq(stats.summary.adDoneTotal, 2, "stats adDoneTotal=2");
   eq(stats.summary.adFallbackToday, 1, "stats adFallbackToday=1");
+  eq(stats.summary.rewardExamDoneTotal, 2, "stats rewardExamDoneTotal=2");
+  eq(stats.summary.rewardPhotoDoneTotal, 1, "stats rewardPhotoDoneTotal=1");
+  eq(stats.summary.rewardDoneTotal, 3, "stats rewardDoneTotal=3");
+  eq(stats.summary.rewardDoneToday, 3, "stats rewardDoneToday=3");
+  /* 수익 추정은 실제 광고 완료만 반영: 전면 2×6 + 보상형 3×15 = 57원 (exam_result 이벤트 1건은 미포함) */
+  eq(stats.summary.estMonthKrw, 57, "estMonthKrw=57 (ad_done 2×6 + reward 3×15, no exam_result)");
+  eq(stats.summary.estTodayKrw, 57, "estTodayKrw=57");
+  eq(stats.summary.estMonth.adDone, 2, "estMonth.adDone=2");
+  eq(stats.summary.estMonth.rewardExamDone, 2, "estMonth.rewardExamDone=2");
+  eq(stats.summary.estMonth.rewardPhotoDone, 1, "estMonth.rewardPhotoDone=1");
+  eq(stats.summary.estMonth.rewardDone, 3, "estMonth.rewardDone=3");
+  eq(stats.summary.estMonth.total, 57, "estMonth.total=57");
+  eq(stats.summary.estRates.interstitial, 6, "estRates.interstitial=6");
+  eq(stats.summary.estRates.rewarded, 15, "estRates.rewarded=15");
   eq(stats.days[13].uv, 1, "today uv=1 in series");
   eq(stats.days[13].adStart, 2, "today adStart=2 in series");
   eq(stats.days[13].adDone, 2, "today adDone=2 in series");
@@ -281,7 +300,7 @@ console.log("[5b] admin self-exclusion");
   }), env);
 
   /* 1) 관리자 쿠키 → metrics/hit 미집계 */
-  for (const mk of ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback"]) {
+  for (const mk of ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done"]) {
     const r = await hitWith(mk, { Cookie: adminCookie });
     const d = await jsonBody(r);
     ok(r.status === 200 && d && d.ok === true && d.stored === false && d.ignored === "admin", "admin cookie metrics " + mk + " ignored", d);

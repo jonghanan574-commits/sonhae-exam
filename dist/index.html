@@ -7319,6 +7319,8 @@ var PENTS78 = [
   window.__sonhaeRewardedResult = function(reason, earned, shown){
     if(reason === "photo_explain"){ peOnRewarded(earned, shown); return; }
     if(reason !== "exam_result") return;
+    /* 2026-12-24: 실제 보상형 광고 완료(끝까지 시청)만 수익 추정 카운터로 기록한다. */
+    if(earned === true) metricHit("reward_exam_done");
     var st = examRewardState;
     if(!st || !st.active || !st.busy) return;
     if(st.timer){ clearTimeout(st.timer); st.timer = null; }
@@ -7762,6 +7764,8 @@ var PENTS78 = [
     }, PE_TIMEOUT_MS);
   }
   function peOnRewarded(earned, shown){
+    /* 2026-12-24: 실제 보상형 광고 완료(끝까지 시청)만 수익 추정 카운터로 기록한다. */
+    if(earned === true) metricHit("reward_photo_done");
     if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
     PE.active = false;
     if(PE.stage !== "confirm" && PE.stage !== "loading") return;

@@ -203,11 +203,15 @@ function addDaysDay(day, delta) {
 function kstDayIso(day) {
   return new Date(Date.parse(day + "T00:00:00+09:00")).toISOString();
 }
-/* 이달 예상 수익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-23)
- *  - 전면광고 완료 1회 ≈ 6원
- *  - 보상형(모의고사 채점 exam_result · 사진 해설 photo_explain/photo_explain_db) 완료 1회 ≈ 15원
- *  - 원가 차감 없음: 사진 해설도 이벤트 1건당 15원 전액으로 단순 계산한다. */
-const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15 };
+/* 이달 예상 수익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-24 보정)
+ *  - 전면광고 완료(daily_metrics.ad_done) 1회 ≈ 6원
+ *  - 보상형 광고 완료(daily_metrics.reward_exam_done + reward_photo_done) 1회 ≈ 15원
+ *  - 시험 채점(exam_result)·사진 해설(photo_explain/photo_explain_db) 이벤트는
+ *    광고를 끝까지 본 횟수가 아니므로(채점만 해도 기록됨) 수익 추정에 쓰지 않는다.
+ *  - 보상형 완료 카운터는 2026-12-24(1.1.2 웹 배포)부터 집계된다. */
+const EST_KRW = { interstitial: 6, rewarded: 15 };
+const REWARD_METRIC_KEYS = ["reward_exam_done", "reward_photo_done"];
+const REWARD_TRACK_SINCE = "2026-12-24";
 
 /* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
 async function dbRun(env, sql, params) {
@@ -506,7 +510,7 @@ async function postEvent(request, env) {
 /* ---------- 익명 일별 지표 (daily_metrics) ----------
  *  개인정보(IP·이메일·전화번호·기기 식별자)는 받지도 저장하지도 않는다.
  *  KST 날짜별 anonymous counter 만 1씩 증가한다. */
-const METRIC_KEYS = ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback"];
+const METRIC_KEYS = ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done"];
 let METRICS_TABLE_READY = false;
 async function ensureMetricsTable(env) {
   if (METRICS_TABLE_READY || !dbReady(env)) return;
@@ -835,7 +839,7 @@ async function adminStats(request, env) {
   /* 모든 읽기 쿼리를 한 번에 병렬 실행 — 직렬 20여 회 D1 왕복을 1회 왕복 시간으로 줄인다 (2026-12-23) */
   const [
     userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
-    metAgg, evAgg, newUserAgg, adDoneMonthRow, kindMonthRows, userRows, cntRows, evRows
+    metAgg, evAgg, newUserAgg, metricMonthRows, userRows, cntRows, evRows
   ] = await Promise.all([
     dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
     dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
@@ -847,8 +851,7 @@ async function adminStats(request, env) {
     dbAll(env, "SELECT day, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric = 'uv_total' GROUP BY day", [firstMonthDay]),
     dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]),
     dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]),
-    dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM daily_metrics WHERE day >= ? AND metric = 'ad_done'", [monthK + "-01"]),
-    dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain','photo_explain_db') GROUP BY kind", [monthStartIso]),
+    dbAll(env, "SELECT metric, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric IN ('ad_done','reward_exam_done','reward_photo_done') GROUP BY metric", [monthK + "-01"]),
     dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
       "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500"),
     dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind"),
@@ -875,8 +878,8 @@ async function adminStats(request, env) {
   }
 
   /* 익명 일별 지표 — 오늘/누적 */
-  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
-  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
+  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0 };
+  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0 };
   for (const r of (metricRows || [])) {
     if (metricTotals[r.metric] != null) { metricTotals[r.metric] = Number(r.n) || 0; metricTodays[r.metric] = Number(r.today) || 0; }
   }
@@ -924,13 +927,18 @@ async function adminStats(request, env) {
     if (mi != null) months[mi].newUsers++;
   }
 
-  /* 이달 예상 수익(추정) — KST 이번 달 광고 이벤트 × 추정 단가 (원가 차감 없음 · 공식 수익은 AdMob 콘솔) */
-  const monthCnt = { exam_result: 0, photo_explain: 0, photo_explain_db: 0 };
-  for (const r of (kindMonthRows || [])) if (monthCnt[r.kind] != null) monthCnt[r.kind] = Number(r.n) || 0;
-  const estMonth = { adDone: Number(adDoneMonthRow && adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain, photoDb: monthCnt.photo_explain_db };
-  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + (estMonth.photo + estMonth.photoDb) * EST_KRW.photoReward);
-  const estToday = { adDone: metricTodays.ad_done || 0, examRewarded: todays.exam_result || 0, photo: todays.photo_explain || 0, photoDb: todays.photo_explain_db || 0 };
-  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + (estToday.photo + estToday.photoDb) * EST_KRW.photoReward);
+  /* 이달 예상 수익(추정) — KST 이번 달 '실제 광고 완료' 카운터 × 추정 단가 (2026-12-24 보정)
+   *  - 전면광고 완료(ad_done) × 6원
+   *  - 보상형 광고 완료(reward_exam_done + reward_photo_done) × 15원
+   *  - 시험 채점·사진 해설 이벤트 횟수는 수익 계산에 쓰지 않는다(광고 미시청 건 포함). */
+  const monthMetrics = { ad_done: 0, reward_exam_done: 0, reward_photo_done: 0 };
+  for (const r of (metricMonthRows || [])) if (monthMetrics[r.metric] != null) monthMetrics[r.metric] = Number(r.n) || 0;
+  const estMonth = { adDone: monthMetrics.ad_done, rewardExamDone: monthMetrics.reward_exam_done, rewardPhotoDone: monthMetrics.reward_photo_done };
+  estMonth.rewardDone = estMonth.rewardExamDone + estMonth.rewardPhotoDone;
+  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.rewardDone * EST_KRW.rewarded);
+  const estToday = { adDone: metricTodays.ad_done || 0, rewardExamDone: metricTodays.reward_exam_done || 0, rewardPhotoDone: metricTodays.reward_photo_done || 0 };
+  estToday.rewardDone = estToday.rewardExamDone + estToday.rewardPhotoDone;
+  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.rewardDone * EST_KRW.rewarded);
 
   const perUid = {};
   for (const r of (cntRows || [])) {
@@ -969,6 +977,10 @@ async function adminStats(request, env) {
       adStartTotal: metricTotals.ad_start, adStartToday: metricTodays.ad_start,
       adDoneTotal: metricTotals.ad_done, adDoneToday: metricTodays.ad_done,
       adFallbackTotal: metricTotals.ad_fallback, adFallbackToday: metricTodays.ad_fallback,
+      rewardExamDoneTotal: metricTotals.reward_exam_done, rewardExamDoneToday: metricTodays.reward_exam_done,
+      rewardPhotoDoneTotal: metricTotals.reward_photo_done, rewardPhotoDoneToday: metricTodays.reward_photo_done,
+      rewardDoneTotal: metricTotals.reward_exam_done + metricTotals.reward_photo_done, rewardDoneToday: metricTodays.reward_exam_done + metricTodays.reward_photo_done,
+      rewardTrackSince: REWARD_TRACK_SINCE,
       estMonthKrw: estMonth.total, estTodayKrw: estToday.total,
       estMonth: estMonth, estToday: estToday, estRates: EST_KRW,
     },
@@ -1094,7 +1106,7 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 수익(추정)은 전면광고 완료 6원 · 보상형 15원 · 사진 해설 15원 기준 추정치이며, 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 수익(추정)은 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24부터 시작되어 그 이전 기간은 포함되지 않습니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1130,6 +1142,7 @@ function adminPage(authed) {
     " [\"오늘 전체 방문자\",num(s.uvToday),\"비로그인 포함 · 누적 \"+num(s.uvTotal)+\"명\",\"c-sky\"]," +
     " [\"오늘 접속\",num(s.activeToday),\"로그인 기준 · 최근 24시간\",\"c-mint\"]," +
     " [\"전면광고 재생 / 완료\",\"<span class=\\\"adpairv\\\"><em>\"+(s.adStartToday||0)+\"</em> / <em>\"+(s.adDoneToday||0)+\"</em></span>\",\"오늘 재생 / 완료 · 누적 \"+(s.adStartTotal||0)+\" / \"+(s.adDoneTotal||0)+((s.adStartTotal||0)>0?\" (\"+rate+\"%)\":\"\"),\"c-amber\"]," +
+    " [\"보상형 광고 완료\",num(s.rewardDoneToday||0),\"오늘 완료 · 누적 \"+num(s.rewardDoneTotal||0)+\"회 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0),\"c-mint\"]," +
     " [\"시험 채점\",num(s.examTotal),\"오늘 \"+(s.examToday||0)+\"회\",\"c-sky\"]," +
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
@@ -1138,12 +1151,12 @@ function adminPage(authed) {
     " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
-    " [\"이달 예상 수익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · 공식은 AdMob\",\"c-mint\"]" +
+    " [\"이달 예상 수익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"전면 \"+num((s.estMonth||{}).adDone||0)+\"×6원 + 보상형 \"+num((s.estMonth||{}).rewardDone||0)+\"×15원 · 오늘 \"+num(s.estTodayKrw||0)+\"원 · 공식은 AdMob\",\"c-mint\"]" +
     "];" +
     "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b><i>'+esc(c[2])+'</i></div>';}).join(\"\");" +
     "renderChart();" +
     "var pv=d.providers;$(\"provs\").innerHTML=[\"kakao\",\"google\",\"naver\",\"other\"].map(function(k){return '<div class=\"c\">'+(({kakao:\"카카오\",google:\"구글\",naver:\"네이버\",other:\"기타\"})[k])+'<b>'+pv[k]+'</b></div>';}).join(\"\");" +
-    "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"광고 완료\",s.adDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
+    "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"전면 완료\",s.adDoneToday||0],[\"보상형 완료\",s.rewardDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
     "$(\"uCount\").textContent=\"총 \"+d.users.length+\"명\";renderUsers();" +
     "var PARTN=[\"손해보험\",\"공통·법규\",\"제3보험\",\"생명보험\"];" +
     "function evSum(e){var d=null;try{d=e.detail?JSON.parse(e.detail):null;}catch(x){d=null;}if(!d||typeof d!==\"object\")return \"\";" +
@@ -1225,7 +1238,7 @@ async function handleApi(request, env, url) {
 }
 
 /* ---------- 일반 웹 브라우저 차단 — Google Play 앱 설치 안내(화이트·쿨그레이 미니멀) ----------
-   - 안드로이드 앱 WebView 1.0.0~1.1.1 은 모두 UA 끝에 "SonhaeAndroid/x.y.z" 를 붙이고 window.AndroidAd 브리지를 노출한다.
+   - 안드로이드 앱 WebView 1.0.0~1.1.2 은 모두 UA 끝에 "SonhaeAndroid/x.y.z" 를 붙이고 window.AndroidAd 브리지를 노출한다.
    - 서버에서 판별할 수 있는 것은 UA 뿐이므로 UA의 SonhaeAndroid/ 로 앱을 통과시킨다.
    - 일반 웹 통과 예외: /admin 에서 로그인한 관리자(서명 쿠키 sonhae_admin) · ?admin=1(30일 쿠키 sonhae_webpass=1).
    - /privacy.html · /app-ads.txt · /api/* · 이미지/JS/CSS/음성/JSON 등 정적 파일은 라우팅 자체가 다르므로 그대로 통과. */

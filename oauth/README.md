@@ -33,7 +33,13 @@
 | `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
 | `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
-| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`. 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
+| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`. 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
+
+### 이달 예상 수익(추정) 계산식 (2026-12-24 보정)
+- `/admin`의 `이달 예상 수익 (추정)` = **실제 광고 완료 카운터** 기준: 전면광고 완료(`daily_metrics.ad_done`) × 6원 + 보상형 광고 완료(`reward_exam_done` + `reward_photo_done`) × 15원.
+- `reward_exam_done`: 모의고사 상세 해설 보상형 광고를 끝까지 본 순간(`__sonhaeRewardedResult('exam_result', earned=true, …)`) 클라이언트가 기록.
+- `reward_photo_done`: 사진 해설 보상형 광고를 끝까지 본 순간(`peOnRewarded(earned=true)`) 클라이언트가 기록.
+- `exam_result`·`photo_explain`·`photo_explain_db` 이벤트(채점·해설 이용 기록)는 광고 미시청 건까지 포함되므로 수익 계산에 쓰지 않는다. 보상형 완료 집계는 2026-12-24(sw v20261224a)부터 시작되어 그 이전 기간은 포함되지 않는다.
 | `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
 | `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
