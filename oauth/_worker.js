@@ -188,6 +188,23 @@ function kstDayStart(offsetDays) {
   const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (offsetDays || 0)) - KST_OFFSET_MS;
   return new Date(start).toISOString();
 }
+/* KST 날짜 문자열(YYYY-MM-DD) 도우미 — 주별(월~일)·월별 추이 버킷용 (2026-12-23) */
+function kstWeekStartDay(day) {
+  const d = new Date(Date.parse(day + "T00:00:00+09:00") + KST_OFFSET_MS);
+  const dow = (d.getUTCDay() + 6) % 7; /* 0=월요일 */
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow)).toISOString().slice(0, 10);
+}
+function addDaysDay(day, delta) {
+  return new Date(Date.parse(day + "T00:00:00Z") + delta * 86400000).toISOString().slice(0, 10);
+}
+function kstDayIso(day) {
+  return new Date(Date.parse(day + "T00:00:00+09:00")).toISOString();
+}
+/* 이달 예상 순익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-23)
+ *  - 전면광고 완료 1회 ≈ 6원
+ *  - 보상형(모의고사 채점 exam_result) 완료 1회 ≈ 15원
+ *  - AI 사진 해설 1회 = 보상형 15원 − AI 원가 6.4원 = +8.6원 순마진 */
+const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15, photoCost: 6.4, photoMargin: 8.6 };
 
 /* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
 async function dbRun(env, sql, params) {
@@ -805,6 +822,60 @@ async function adminStats(request, env) {
     else if (r.metric === "ad_done") days[i].adDone = Number(r.count) || 0;
   }
 
+  /* 주별 8주 · 월별 12개월 추이 — KST 월~일 주 / 달력월 합산 (2026-12-23) */
+  const todayK = kstDay(Date.now());
+  const curWeekMon = kstWeekStartDay(todayK);
+  const weeksList = [];
+  for (let i = 7; i >= 0; i--) weeksList.push(addDaysDay(curWeekMon, -7 * i));
+  const weeks = weeksList.map((d) => ({ key: d, label: (+d.slice(5, 7)) + "/" + (+d.slice(8, 10)), uv: 0, exams: 0, newUsers: 0 }));
+  const monthsList = [];
+  {
+    const y = +todayK.slice(0, 4), m = +todayK.slice(5, 7);
+    for (let i = 11; i >= 0; i--) monthsList.push(new Date(Date.UTC(y, m - 1 - i, 1)).toISOString().slice(0, 7));
+  }
+  const months = monthsList.map((k) => ({ key: k, label: (+k.slice(5, 7)) + "월", uv: 0, exams: 0, newUsers: 0 }));
+  const weekIdx = {}, monthIdx = {};
+  weeks.forEach((w, i) => { weekIdx[w.key] = i; });
+  months.forEach((m, i) => { monthIdx[m.key] = i; });
+  const firstMonthDay = monthsList[0] + "-01";
+  const firstMonthIso = kstDayIso(firstMonthDay);
+  const metAgg = await dbAll(env, "SELECT day, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric = 'uv_total' GROUP BY day", [firstMonthDay]);
+  for (const r of metAgg) {
+    const n = Number(r.n) || 0;
+    const wi = weekIdx[kstWeekStartDay(r.day)];
+    if (wi != null) weeks[wi].uv += n;
+    const mi = monthIdx[String(r.day || "").slice(0, 7)];
+    if (mi != null) months[mi].uv += n;
+  }
+  const evAgg = await dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]);
+  for (const r of evAgg) {
+    const day = kstDay(r.created_at);
+    const wi = weekIdx[kstWeekStartDay(day)];
+    if (wi != null) weeks[wi].exams++;
+    const mi = monthIdx[day.slice(0, 7)];
+    if (mi != null) months[mi].exams++;
+  }
+  const newUserAgg = await dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]);
+  for (const r of newUserAgg) {
+    const day = kstDay(r.created_at);
+    const wi = weekIdx[kstWeekStartDay(day)];
+    if (wi != null) weeks[wi].newUsers++;
+    const mi = monthIdx[day.slice(0, 7)];
+    if (mi != null) months[mi].newUsers++;
+  }
+
+  /* 이달 예상 순익(추정) — KST 이번 달 광고/AI 이벤트 × 추정 단가 (공식 수익은 AdMob 콘솔) */
+  const monthK = todayK.slice(0, 7);
+  const monthStartIso = kstDayIso(monthK + "-01");
+  const adDoneMonthRow = (await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM daily_metrics WHERE day >= ? AND metric = 'ad_done'", [monthK + "-01"])) || { n: 0 };
+  const kindMonthRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain') GROUP BY kind", [monthStartIso]);
+  const monthCnt = { exam_result: 0, photo_explain: 0 };
+  for (const r of kindMonthRows) if (monthCnt[r.kind] != null) monthCnt[r.kind] = Number(r.n) || 0;
+  const estMonth = { adDone: Number(adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain };
+  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + estMonth.photo * EST_KRW.photoMargin);
+  const estToday = { adDone: metricTodays.ad_done || 0, examRewarded: todays.exam_result || 0, photo: todays.photo_explain || 0 };
+  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + estToday.photo * EST_KRW.photoMargin);
+
   const userRows = await dbAll(env,
     "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
     "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500");
@@ -846,9 +917,13 @@ async function adminStats(request, env) {
       adStartTotal: metricTotals.ad_start, adStartToday: metricTodays.ad_start,
       adDoneTotal: metricTotals.ad_done, adDoneToday: metricTodays.ad_done,
       adFallbackTotal: metricTotals.ad_fallback, adFallbackToday: metricTodays.ad_fallback,
+      estMonthKrw: estMonth.total, estTodayKrw: estToday.total,
+      estMonth: estMonth, estToday: estToday, estRates: EST_KRW,
     },
     providers: providers,
     days: days,
+    weeks: weeks,
+    months: months,
     users: users,
     events: events,
   });
@@ -890,6 +965,7 @@ function adminPage(authed) {
     ".note{font-size:10.5px;font-weight:700;color:#7C8798;margin:2px 2px 12px;line-height:1.5;word-break:keep-all}" +
     ".grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:12px}" +
     ".h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px}.h small{font-size:11px;color:#64748B;font-weight:700}" +
+    ".seg{display:inline-flex;margin-left:auto;background:#EEF2F7;border-radius:9px;padding:2px;gap:2px}.seg button{border:0;background:transparent;font-family:inherit;font-size:11px;font-weight:800;color:#64748B;padding:5px 10px;border-radius:7px;cursor:pointer;line-height:1}.seg button.on{background:#fff;color:#0F172A;box-shadow:0 1px 4px rgba(15,23,42,.14)}.seg button:focus-visible{outline:2px solid #0EA5E9;outline-offset:1px}" +
     ".bars{display:flex;align-items:flex-end;gap:3px;height:116px;padding-top:2px}" +
     ".col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0}" +
     ".col .bar{width:100%;max-width:18px;background:#0EA5E9;border-radius:4px 4px 2px 2px;min-height:2px;transition:height .3s}" +
@@ -949,9 +1025,9 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 순익(추정)은 전면광고 완료 6원 · 보상형(모의고사 채점) 15원 · AI 사진 해설 8.6원(보상형 15원 − AI 원가 6.4원) 기준의 추정치입니다.</p>" +
     "<div class=\"grid2\">" +
-    "<div class=\"card\"><h2 class=\"h\">최근 14일 추이 <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small></h2><div class=\"bars\" id=\"chart\"></div></div>" +
+    "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
     "<h2 class=\"h\" style=\"margin-top:14px\">오늘 이용</h2><div class=\"cols\" id=\"todayUse\"></div></div>" +
     "</div>" +
@@ -962,13 +1038,22 @@ function adminPage(authed) {
     "</div>" +
     '<script>' +
     "(function(){" +
-    "var DATA=null;var $=function(id){return document.getElementById(id);};" +
+    "var DATA=null;var CHM='d';var $=function(id){return document.getElementById(id);};" +
     "try{localStorage.setItem(\"sonhae_ignore_metrics\",\"1\");var ig=$(\"ignoreNote\");if(ig){ig.textContent=\"이 브라우저는 관리자 본인 기기로 집계에서 제외됩니다(방문자·광고·사주·타로·시험 기록 미저장). \";var iga=document.createElement(\"a\");iga.href=\"#\";iga.style.color=\"#0369A1\";iga.style.textDecoration=\"underline\";iga.textContent=\"집계 제외 해제\";iga.onclick=function(ev){ev.preventDefault();try{localStorage.removeItem(\"sonhae_ignore_metrics\");}catch(e){}ig.textContent=\"이 기기의 집계 제외를 해제했습니다. (관리자 화면을 다시 열면 다시 제외됩니다.)\";return false;};ig.appendChild(iga);}}catch(e){}" +
     "function esc(s){return String(s==null?\"\":s).replace(/[&<>\"]/g,function(c){return {\"&\":\"&amp;\",\"<\":\"&lt;\",\">\":\"&gt;\",\"\\\"\":\"&quot;\"}[c];});}" +
     "function dt(s){if(!s)return \"-\";var d=new Date(s);if(isNaN(d))return \"-\";var p=function(n){return (n<10?\"0\":\"\")+n;};return d.getFullYear()+\".\"+p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
     "var num=function(v){return Number(v||0).toLocaleString();};" +
     "var PK={kakao:\"k\",google:\"g\",naver:\"n\"};var PN={kakao:\"카카오\",google:\"구글\",naver:\"네이버\"};" +
     "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설\"};" +
+    "function renderChart(){if(!DATA)return;var rows,tit;if(CHM==='w'){rows=DATA.weeks||[];tit='최근 8주 추이';}else if(CHM==='m'){rows=DATA.months||[];tit='최근 12개월 추이';}else{rows=DATA.days||[];tit='최근 14일 추이';}" +
+    "$(\"chTitle\").textContent=tit;" +
+    "var maxE=1;rows.forEach(function(x){maxE=Math.max(maxE,x.uv||0,x.exams||0,x.newUsers||0);});" +
+    "$(\"chart\").innerHTML=rows.map(function(x,i){" +
+    "var hu=Math.round((x.uv||0)/maxE*44), he=Math.round((x.exams||0)/maxE*26), hn=Math.round((x.newUsers||0)/maxE*15);" +
+    "var lb=CHM==='d'?x.day.slice(5).replace(\"-\",\"/\"):(x.label||x.key||'');" +
+    "var tip=(x.key||x.day)+(CHM==='w'?' 주':'')+' · 방문 '+(x.uv||0)+' · 시험 '+(x.exams||0)+' · 신규 '+(x.newUsers||0);" +
+    "return '<div class=\"col\" title=\"'+tip+'\"><div class=\"bar\" style=\"height:'+hu+'px\"></div><div class=\"bar exam\" style=\"height:'+he+'px\"></div><div class=\"bar new\" style=\"height:'+hn+'px\"></div><div class=\"lb'+(CHM==='d'&&i%2===1?' hide':'')+'\">'+lb+'</div></div>';" +
+    "}).join(\"\");}" +
     "function render(d){DATA=d;var s=d.summary;" +
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var cards=[" +
@@ -982,14 +1067,11 @@ function adminPage(authed) {
     " [\"타로 조회\",num(s.tarotTotal),\"오늘 \"+(s.tarotToday||0)+\"회\",\"c-violet\"]," +
     " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설 열람\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
-    " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]" +
+    " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
+    " [\"이달 예상 순익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · AI 원가 차감 · 공식은 AdMob\",\"c-mint\"]" +
     "];" +
     "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b><i>'+esc(c[2])+'</i></div>';}).join(\"\");" +
-    "var maxE=1;d.days.forEach(function(x){maxE=Math.max(maxE,x.uv||0,x.exams||0,x.newUsers||0);});" +
-    "$(\"chart\").innerHTML=d.days.map(function(x,i){" +
-    "var hu=Math.round((x.uv||0)/maxE*44), he=Math.round((x.exams||0)/maxE*26), hn=Math.round((x.newUsers||0)/maxE*15);" +
-    "return '<div class=\"col\" title=\"'+x.day+' · 방문 '+(x.uv||0)+' · 시험 '+x.exams+' · 신규 '+x.newUsers+'\"><div class=\"bar\" style=\"height:'+hu+'px\"></div><div class=\"bar exam\" style=\"height:'+he+'px\"></div><div class=\"bar new\" style=\"height:'+hn+'px\"></div><div class=\"lb'+(i%2===1?'':' hide')+'\">'+x.day.slice(5).replace(\"-\",\"/\")+'</div></div>';" +
-    "}).join(\"\");" +
+    "renderChart();" +
     "var pv=d.providers;$(\"provs\").innerHTML=[\"kakao\",\"google\",\"naver\",\"other\"].map(function(k){return '<div class=\"c\">'+(({kakao:\"카카오\",google:\"구글\",naver:\"네이버\",other:\"기타\"})[k])+'<b>'+pv[k]+'</b></div>';}).join(\"\");" +
     "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"광고 완료\",s.adDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
     "$(\"uCount\").textContent=\"총 \"+d.users.length+\"명\";renderUsers();" +
@@ -1006,6 +1088,7 @@ function adminPage(authed) {
     "var rows=DATA.users.filter(function(u){return !q||(u.nick||\"\").toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
     "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){return '<tr><td class=\"u-nick\" data-l=\"닉네임\">'+esc(u.nick||\"수험생\")+'</td><td data-l=\"경로\"><span class=\"pill '+(PK[u.provider]||\"o\")+'\">'+esc(PN[u.provider]||u.provider)+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+dt(u.createdAt)+'</td><td class=\"num\" data-l=\"최근 접속\">'+dt(u.lastSeenAt)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num\" data-l=\"기록\">'+(u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\")+'</td></tr>';}).join(\"\"):'<tr><td colspan=\"11\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
     "function load(){fetch(\"/api/admin/stats\",{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +
+    "var seg=$(\"chSeg\");if(seg){seg.addEventListener(\"click\",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-m]'):null;if(!b)return;CHM=b.getAttribute('data-m')||'d';Array.prototype.forEach.call(seg.querySelectorAll('button'),function(x){var on=(x===b);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});renderChart();});}" +
     "$(\"usearch\").addEventListener(\"input\",renderUsers);$(\"arefresh\").onclick=load;" +
     "$(\"aout\").onclick=function(){fetch(\"/api/admin/logout\",{method:\"POST\",credentials:\"same-origin\"}).then(function(){location.reload();});};" +
     "load();setInterval(load,30000);" +
