@@ -29,6 +29,9 @@ const ADMIN_COOKIE = "sonhae_admin";
 const OAUTH_TTL_MS = 10 * 60 * 1000;
 const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const ADMIN_SECONDS = 12 * 60 * 60;
+/* 앱의 숨은 관리자 모드(● 관리자)는 기기에 고정되므로, 서버 비밀번호 검증을 통과한 기기에는
+ * remember:true 로 30일짜리 sonhae_admin 쿠키를 발급한다. 사용할 때마다 /api/admin/refresh 로 연장된다. */
+const ADMIN_REMEMBER_SECONDS = 30 * 24 * 60 * 60;
 const MAX_STATE_BYTES = 200000;
 const MAX_EVENT_DETAIL = 2000;
 const EVENT_KINDS = ["exam_result", "drill_result", "part_result", "saju", "tarot", "photo_explain", "photo_explain_db"];
@@ -635,12 +638,16 @@ function sanitizePhotoResult(out) {
 }
 
 async function photoExplain(request, env) {
-  const u = await currentUser(request, env);
-  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  /* 인증: 일반 회원은 OAuth 세션(sonhae_sid), 관리자는 서버가 비밀번호로 검증해 발급한
+   * 관리자 세션 쿠키(sonhae_admin)로 통과한다. 클라이언트 플래그만으로는 절대 우회할 수 없다.
+   * 관리자 세션은 로그인 요구·일일 횟수 제한·전체 상한·이용 기록 기록을 적용하지 않는다. */
+  const adminSess = await adminSession(request, env);
+  const u = adminSess ? null : await currentUser(request, env);
+  if (!adminSess && !u) return json({ ok: false, error: "login_required" }, null, 401);
   if (String(env.PHOTO_EXPLAIN_ENABLED || "0") !== "1") return json({ ok: false, error: "disabled" }, null, 503);
   const key = String(env.OPENAI_API_KEY || "").trim();
   if (!key) return json({ ok: false, error: "not_configured" }, null, 503);
-  if (!dbReady(env)) return json({ ok: false, error: "not_configured" }, null, 503);
+  if (!adminSess && !dbReady(env)) return json({ ok: false, error: "not_configured" }, null, 503);
 
   const clen = Number(request.headers.get("content-length") || 0);
   if (clen > PHOTO_MAX_BODY) return json({ ok: false, error: "image_too_large" }, null, 413);
@@ -655,21 +662,23 @@ async function photoExplain(request, env) {
   const bytes = Math.floor(m[2].length * 3 / 4) - (m[2].endsWith("==") ? 2 : m[2].endsWith("=") ? 1 : 0);
   if (bytes > PHOTO_MAX_BYTES) return json({ ok: false, error: "image_too_large" }, null, 413);
 
-  /* D1 일일 한도 — 사진·문제 원문은 절대 저장하지 않는다 (uid·날짜·횟수만) */
-  await ensurePhotoTable(env);
-  const day = kstDay(Date.now());
-  const cap = Number(env.PHOTO_DAILY_CAP || PHOTO_CAP_DEFAULT) || PHOTO_CAP_DEFAULT;
-  const limit = Number(env.PHOTO_DAILY_USER_LIMIT || PHOTO_USER_LIMIT_DEFAULT) || PHOTO_USER_LIMIT_DEFAULT;
-  const total = await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM photo_explain_usage WHERE day = ?", [day]);
-  if (Number(total && total.n) >= cap) return json({ ok: false, error: "daily_cap" }, null, 429);
-  const mine = await dbFirst(env, "SELECT count FROM photo_explain_usage WHERE uid = ? AND day = ?", [u.uid, day]);
-  if (Number(mine && mine.count) >= limit) {
-    return json({ ok: false, error: "limit_reached", limit, resetAt: new Date(Date.parse(kstDayStart(0)) + 86400000).toISOString() }, null, 429);
+  /* D1 일일 한도 — 사진·문제 원문은 절대 저장하지 않는다 (uid·날짜·횟수만). 관리자 세션은 한도 없음 */
+  if (!adminSess) {
+    await ensurePhotoTable(env);
+    const day = kstDay(Date.now());
+    const cap = Number(env.PHOTO_DAILY_CAP || PHOTO_CAP_DEFAULT) || PHOTO_CAP_DEFAULT;
+    const limit = Number(env.PHOTO_DAILY_USER_LIMIT || PHOTO_USER_LIMIT_DEFAULT) || PHOTO_USER_LIMIT_DEFAULT;
+    const total = await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM photo_explain_usage WHERE day = ?", [day]);
+    if (Number(total && total.n) >= cap) return json({ ok: false, error: "daily_cap" }, null, 429);
+    const mine = await dbFirst(env, "SELECT count FROM photo_explain_usage WHERE uid = ? AND day = ?", [u.uid, day]);
+    if (Number(mine && mine.count) >= limit) {
+      return json({ ok: false, error: "limit_reached", limit, resetAt: new Date(Date.parse(kstDayStart(0)) + 86400000).toISOString() }, null, 429);
+    }
+    await dbRun(env,
+      "INSERT INTO photo_explain_usage (uid, day, count, updated_at) VALUES (?,?,1,?) " +
+      "ON CONFLICT(uid, day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at",
+      [u.uid, day, isoNow()]);
   }
-  await dbRun(env,
-    "INSERT INTO photo_explain_usage (uid, day, count, updated_at) VALUES (?,?,1,?) " +
-    "ON CONFLICT(uid, day) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at",
-    [u.uid, day, isoNow()]);
 
   /* OpenAI 호출 — 이미지·결과를 로그/DB/캐시에 남기지 않는다 */
   const started = Date.now();
@@ -715,10 +724,9 @@ async function photoExplain(request, env) {
   const ms = Date.now() - started;
   const result = sanitizePhotoResult(out);
 
-  /* 이용 기록에는 신뢰도·응답 시간만 남긴다 (문제·해설·사진 없음). 관리자 본인 집계 제외 대상이면 남기지 않는다. */
+  /* 이용 기록에는 신뢰도·응답 시간만 남긴다 (문제·해설·사진 없음). 관리자 세션·집계 제외 대상은 남기지 않는다. */
   try {
-    const adminSess = await adminSession(request, env);
-    if (!adminSess && !ignoreMetricsRequested(request, body)) {
+    if (!adminSess && u && !ignoreMetricsRequested(request, body)) {
       await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)",
         [u.uid, "photo_explain", JSON.stringify({ confidence: result.confidence, ms }), isoNow()]);
       await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [isoNow(), u.uid]);
@@ -754,8 +762,21 @@ async function adminLogin(request, env) {
     return json({ ok: false, error: "invalid" }, null, 401);
   }
   ADMIN_FAILS.delete(ip);
-  const token = await sign({ a: 1, e: Date.now() + ADMIN_SECONDS * 1000 }, env.AUTH_SECRET);
-  return json({ ok: true }, [cookieHeader(ADMIN_COOKIE, token, "/", ADMIN_SECONDS)]);
+  /* remember:true — 앱의 숨은 관리자 모드에서 보낸 요청. 기기에 고정된 관리자 모드에 맞춰 30일 세션 */
+  const remember = !!(body && (body.remember === true || body.remember === 1 || body.remember === "1"));
+  const ttl = remember ? ADMIN_REMEMBER_SECONDS : ADMIN_SECONDS;
+  const token = await sign({ a: 1, e: Date.now() + ttl * 1000, rem: remember ? 1 : 0 }, env.AUTH_SECRET);
+  return json({ ok: true, remember }, [cookieHeader(ADMIN_COOKIE, token, "/", ttl)]);
+}
+/* 관리자 세션 슬라이딩 연장 — 유효한 sonhae_admin 쿠키가 있을 때만 같은 등급(12시간/기억 30일)으로 재발급 */
+async function adminRefresh(request, env) {
+  if (!env.AUTH_SECRET) return json({ ok: false, error: "setup" }, null, 503);
+  const s = await adminSession(request, env);
+  if (!s) return json({ ok: false, error: "admin_required" }, null, 401);
+  const remember = s.rem === 1;
+  const ttl = remember ? ADMIN_REMEMBER_SECONDS : ADMIN_SECONDS;
+  const token = await sign({ a: 1, e: Date.now() + ttl * 1000, rem: remember ? 1 : 0 }, env.AUTH_SECRET);
+  return json({ ok: true, remember, expiresAt: new Date(Date.now() + ttl * 1000).toISOString() }, [cookieHeader(ADMIN_COOKIE, token, "/", ttl)]);
 }
 function adminLogout() {
   return json({ ok: true }, [clearCookie(ADMIN_COOKIE, "/")]);
@@ -1171,6 +1192,7 @@ async function handleApi(request, env, url) {
     return json({ ok: false, error: "method_not_allowed" }, null, 405);
   }
   if (path === "/api/admin/login" && request.method === "POST") return adminLogin(request, env);
+  if (path === "/api/admin/refresh" && request.method === "POST") return adminRefresh(request, env);
   if (path === "/api/admin/logout" && request.method === "POST") return adminLogout();
   if (path === "/api/admin/stats" && request.method === "GET") return adminStats(request, env);
   if (path === "/api/admin/me" && request.method === "GET") {

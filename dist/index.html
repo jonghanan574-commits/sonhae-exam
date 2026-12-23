@@ -3321,7 +3321,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   }
   $("examBands").onclick=function(e){
     var b=e.target.closest("[data-band]");
-    if(b)selectBand(+b.dataset.band);
+    if(b){ var bd=+b.dataset.band; if(bd===41 && !lgGate()) return; selectBand(bd); }
   };
 
   function totals(){
@@ -3384,7 +3384,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     $("qResumeSub").textContent = sub0;
     $("qResume").onclick = function(){ openQ(r0, graded(r0) ? 0 : resumeQ); };
     $("quickType").textContent=shortName()+" · "+TOTAL+"문항";
-    $("qExam").onclick=function(){openExam(examKind,true);};
+    $("qExam").onclick=function(){ if(!lgGate()) return; openExam(examKind,true); };   /* 2026-12-23: 실전 모드(50문항)는 시작 전에 로그인 */
     $("qVod").onclick=openVodPicker;
 
     /* 오늘의 학습 — 과목 선택으로 진입 */
@@ -3465,6 +3465,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   }
   $("modeSeg").addEventListener("click", function(e){
     var b = e.target.closest("button[data-g]"); if(!b) return;
+    if(b.dataset.g==="exam" && !lgGate()) return;   /* 2026-12-23: 실전 모드 진입 전에 로그인 */
     selectBand(b.dataset.g==="exam"?41:lastStudyBand);
   });
   $("roundGrid").addEventListener("click", function(e){
@@ -3697,6 +3698,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   /* ================= solve ================= */
   var loadTok = 0;
   function openQ(r, qi){
+    if(isExam(r) && !lgGate()) return;   /* 2026-12-23: 실전 모드(41~51회)는 풀기 전에 로그인 */
     retrying = false;
     cur = r; qIdx = Math.max(0, Math.min(TOTAL-1, qi||0));
     state.last = cur; state.lastQ = qIdx; save();
@@ -4177,7 +4179,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       '<h3>제9조 (문의)</h3><p>서비스 문의와 오류 신고는 일하잡(ilhajob.com) 또는 이메일(jonghanan574@gmail.com)로 받습니다.</p>'+
       '<div class="mt">시행일: '+TODAY+' · 운영: 일하잡 · 문의: jonghanan574@gmail.com</div>' },
     privacy: {t:"개인정보처리방침", h:
-      "<p>보험설계사 쪽집게(이하 \"앱\")는 이용자의 개인정보를 최소한으로 다루며, 아래와 같이 처리합니다. (시행일 2026-12-22)</p><h3>1. 수집하는 정보</h3><ul><li><b>소셜 로그인</b>(카카오·Google·네이버): 제공자의 계정 고유 식별자를 일방향 해시(SHA-256)로 변환한 값, 제공자가 알려 준 <b>닉네임</b>(표시용), 약관 동의 여부. 이메일·전화번호·친구 목록·프로필 사진은 받지 않습니다.</li><li><b>자동 수집</b>: 가입 일시, 최근 접속 일시, 접속 횟수</li><li><b>학습 기록</b>(로그인 시 서버 보관): 회차별 답안·채점 결과·오답·북마크·필기·보기 소거, 파트별 OX 세트 기록, 사주 입력(생년월일·태어난 시·성별)과 풀이, 타로 선택 카드와 풀이</li><li><b>이용 기록</b>: 시험 채점 완료, OX·파트 세트 채점, 사주·타로 결과 조회의 횟수와 일시</li><li><b>광고(Google AdMob)</b>: 광고 제공을 위해 Google이 광고 식별자(Android 광고 ID), 기기 정보, IP 주소, 대략적 위치, 광고 노출·클릭 정보를 수집·이용할 수 있습니다.</li></ul><p>위치(GPS)·연락처·사진·통화 기록은 수집하지 않습니다. 로그인 없이 이용하는 경우 학습 기록은 이용자 기기(브라우저 저장소)에만 저장됩니다.</p><h3>2. 이용 목적</h3><p>회원 식별과 로그인 유지, 기기를 바꿔도 학습 진도·오답·사주·타로 기록을 이어서 제공, 서비스 이용 통계와 개선, 광고 게재.</p><h3>3. 보관 기간과 파기</h3><ul><li>계정 정보와 서버에 저장된 학습·이용 기록은 <b>회원 탈퇴 시 즉시 삭제</b>합니다(복구 불가).</li><li>로그인 세션 쿠키 <b>30일</b>, 로그인 진행 쿠키 10분, 관리자 로그인 12시간 뒤 자동 만료됩니다.</li><li>이용자 기기의 기록은 브라우저 저장소를 지우거나 회원 탈퇴하면 함께 삭제됩니다.</li><li>광고 정보의 보관 기간은 Google의 개인정보처리방침을 따릅니다.</li></ul><h3>4. 회원 탈퇴 · 데이터 삭제 방법</h3><ul><li><b>앱·웹에서 즉시 탈퇴</b>: 소셜 로그인 → 홈 오른쪽 위 사람 아이콘(내 계정) 또는 로그인 화면 → <b>회원 탈퇴</b> → 확인. 계정과 서버의 모든 기록이 즉시 삭제됩니다.</li><li><b>이메일 요청</b>: 로그인이 어렵다면 가입에 쓴 소셜 계정과 닉네임을 적어 <a href=\"mailto:jonghanan574@gmail.com\">jonghanan574@gmail.com</a> 으로 보내 주세요. 영업일 기준 3일 이내에 삭제합니다.</li><li>안내 페이지: <a href=\"https://sonhae-exam.pages.dev/privacy#delete\" target=\"_blank\" rel=\"noopener\">sonhae-exam.pages.dev/privacy#delete</a></li></ul><h3>5. 제3자 제공 및 처리위탁</h3><p>이용자의 개인정보를 판매하거나 광고주에게 제공하지 않습니다. 서비스 운영을 위해 아래에 처리를 맡깁니다.</p><ul><li><b>Cloudflare</b>: 사이트 호스팅 및 데이터베이스(D1) 보관</li><li><b>Google</b>: AdMob 광고 게재, Google OAuth 로그인</li><li><b>카카오·네이버</b>: 소셜 로그인</li></ul><h3>6. 광고(Google AdMob) 안내</h3><ul><li>앱은 무료 운영을 위해 Google AdMob을 사용합니다. AdMob 앱 ID: <b>ca-app-pub-8027085294061970~5869813195</b></li><li>광고 단위: 전면 <b>ca-app-pub-8027085294061970/8455100583</b>(시험 채점·사주·타로 결과 보기 전) · 배너 <b>ca-app-pub-8027085294061970/6031108065</b>(화면 하단)</li><li>시험 채점 결과·사주·타로 결과를 열기 전 <b>전면 광고</b>, 화면 아래 <b>배너 광고</b>가 표시될 수 있습니다.</li><li>Google은 맞춤형 광고 제공을 위해 광고 ID와 기기 정보를 이용할 수 있습니다. 맞춤 광고는 Android 설정 → Google → 광고(또는 설정 → 개인정보 → 광고)에서 끄거나 광고 ID를 재설정할 수 있습니다.</li><li>자세히: <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener\">Google 개인정보처리방침</a> · <a href=\"https://policies.google.com/technologies/ads\" target=\"_blank\" rel=\"noopener\">Google 광고 기술</a></li></ul><h3>7. 쿠키와 기기 저장소</h3><p>로그인 유지를 위해 쿠키 <b>sonhae_sid</b>(30일, HttpOnly·보안)와 로그인 진행용 <b>sonhae_oauth</b>(10분)를 사용합니다. 학습 기록과 설정은 기기 저장소(localStorage)에, 로그인 시에는 서버(D1)에도 저장됩니다.</p><h3>8. 이용자의 권리</h3><p>이용자는 언제든지 자신의 정보를 조회·정정하거나 회원 탈퇴로 삭제할 수 있고, 브라우저의 기기 저장소를 지울 수도 있습니다. 요청은 이메일로도 받습니다.</p><h3>9. 아동의 개인정보</h3><p>만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다.</p><h3>10. 안전성 확보</h3><p>모든 통신은 HTTPS로 암호화하며, 제공자 계정 식별자는 일방향 해시로만 저장하고, 서버 데이터는 운영자만 접근할 수 있습니다.</p><h3>11. 문의</h3><p>개인정보 관련 문의·요청: 일하잡(ilhajob.com) · <a href=\"mailto:jonghanan574@gmail.com\">jonghanan574@gmail.com</a></p><div class=\"mt\">시행일: 2026-12-22 · 운영: 일하잡 · 문의: jonghanan574@gmail.com</div>" },
+      "<p>보험설계사 쪽집게(이하 \"앱\")는 이용자의 개인정보를 최소한으로 다루며, 아래와 같이 처리합니다. (시행일 2026-12-22)</p><h3>1. 수집하는 정보</h3><ul><li><b>소셜 로그인</b>(카카오·Google·네이버): 제공자의 계정 고유 식별자를 일방향 해시(SHA-256)로 변환한 값, 제공자가 알려 준 <b>닉네임</b>(표시용), 약관 동의 여부. 이메일·전화번호·친구 목록·프로필 사진은 받지 않습니다.</li><li><b>자동 수집</b>: 가입 일시, 최근 접속 일시, 접속 횟수</li><li><b>학습 기록</b>(로그인 시 서버 보관): 회차별 답안·채점 결과·오답·북마크·필기·보기 소거, 파트별 OX 세트 기록, 사주 입력(생년월일·태어난 시·성별)과 풀이, 타로 선택 카드와 풀이</li><li><b>이용 기록</b>: 시험 채점 완료, OX·파트 세트 채점, 사주·타로 결과 조회의 횟수와 일시</li><li><b>광고(Google AdMob)</b>: 광고 제공을 위해 Google이 광고 식별자(Android 광고 ID), 기기 정보, IP 주소, 대략적 위치, 광고 노출·클릭 정보를 수집·이용할 수 있습니다.</li></ul><p>위치(GPS)·연락처·사진·통화 기록은 수집하지 않습니다. 로그인 없이 이용하는 경우 학습 기록은 이용자 기기(브라우저 저장소)에만 저장됩니다.</p><h3>2. 이용 목적</h3><p>회원 식별과 로그인 유지, 기기를 바꿔도 학습 진도·오답·사주·타로 기록을 이어서 제공, 서비스 이용 통계와 개선, 광고 게재.</p><h3>3. 보관 기간과 파기</h3><ul><li>계정 정보와 서버에 저장된 학습·이용 기록은 <b>회원 탈퇴 시 즉시 삭제</b>합니다(복구 불가).</li><li>로그인 세션 쿠키 <b>30일</b>, 로그인 진행 쿠키 10분, 관리자 로그인 12시간(앱 관리자 모드로 인증한 기기는 30일·사용할 때마다 연장) 뒤 자동 만료됩니다.</li><li>이용자 기기의 기록은 브라우저 저장소를 지우거나 회원 탈퇴하면 함께 삭제됩니다.</li><li>광고 정보의 보관 기간은 Google의 개인정보처리방침을 따릅니다.</li></ul><h3>4. 회원 탈퇴 · 데이터 삭제 방법</h3><ul><li><b>앱·웹에서 즉시 탈퇴</b>: 소셜 로그인 → 홈 오른쪽 위 사람 아이콘(내 계정) 또는 로그인 화면 → <b>회원 탈퇴</b> → 확인. 계정과 서버의 모든 기록이 즉시 삭제됩니다.</li><li><b>이메일 요청</b>: 로그인이 어렵다면 가입에 쓴 소셜 계정과 닉네임을 적어 <a href=\"mailto:jonghanan574@gmail.com\">jonghanan574@gmail.com</a> 으로 보내 주세요. 영업일 기준 3일 이내에 삭제합니다.</li><li>안내 페이지: <a href=\"https://sonhae-exam.pages.dev/privacy#delete\" target=\"_blank\" rel=\"noopener\">sonhae-exam.pages.dev/privacy#delete</a></li></ul><h3>5. 제3자 제공 및 처리위탁</h3><p>이용자의 개인정보를 판매하거나 광고주에게 제공하지 않습니다. 서비스 운영을 위해 아래에 처리를 맡깁니다.</p><ul><li><b>Cloudflare</b>: 사이트 호스팅 및 데이터베이스(D1) 보관</li><li><b>Google</b>: AdMob 광고 게재, Google OAuth 로그인</li><li><b>카카오·네이버</b>: 소셜 로그인</li></ul><h3>6. 광고(Google AdMob) 안내</h3><ul><li>앱은 무료 운영을 위해 Google AdMob을 사용합니다. AdMob 앱 ID: <b>ca-app-pub-8027085294061970~5869813195</b></li><li>광고 단위: 전면 <b>ca-app-pub-8027085294061970/8455100583</b>(시험 채점·사주·타로 결과 보기 전) · 배너 <b>ca-app-pub-8027085294061970/6031108065</b>(화면 하단)</li><li>시험 채점 결과·사주·타로 결과를 열기 전 <b>전면 광고</b>, 화면 아래 <b>배너 광고</b>가 표시될 수 있습니다.</li><li>Google은 맞춤형 광고 제공을 위해 광고 ID와 기기 정보를 이용할 수 있습니다. 맞춤 광고는 Android 설정 → Google → 광고(또는 설정 → 개인정보 → 광고)에서 끄거나 광고 ID를 재설정할 수 있습니다.</li><li>자세히: <a href=\"https://policies.google.com/privacy\" target=\"_blank\" rel=\"noopener\">Google 개인정보처리방침</a> · <a href=\"https://policies.google.com/technologies/ads\" target=\"_blank\" rel=\"noopener\">Google 광고 기술</a></li></ul><h3>7. 쿠키와 기기 저장소</h3><p>로그인 유지를 위해 쿠키 <b>sonhae_sid</b>(30일, HttpOnly·보안)와 로그인 진행용 <b>sonhae_oauth</b>(10분)를 사용합니다. 학습 기록과 설정은 기기 저장소(localStorage)에, 로그인 시에는 서버(D1)에도 저장됩니다.</p><h3>8. 이용자의 권리</h3><p>이용자는 언제든지 자신의 정보를 조회·정정하거나 회원 탈퇴로 삭제할 수 있고, 브라우저의 기기 저장소를 지울 수도 있습니다. 요청은 이메일로도 받습니다.</p><h3>9. 아동의 개인정보</h3><p>만 14세 미만 아동의 개인정보를 의도적으로 수집하지 않습니다.</p><h3>10. 안전성 확보</h3><p>모든 통신은 HTTPS로 암호화하며, 제공자 계정 식별자는 일방향 해시로만 저장하고, 서버 데이터는 운영자만 접근할 수 있습니다.</p><h3>11. 문의</h3><p>개인정보 관련 문의·요청: 일하잡(ilhajob.com) · <a href=\"mailto:jonghanan574@gmail.com\">jonghanan574@gmail.com</a></p><div class=\"mt\">시행일: 2026-12-22 · 운영: 일하잡 · 문의: jonghanan574@gmail.com</div>" },
     about: {t:"앱 정보", h:
       '<p><b>보험설계사 쪽집게</b> · 2026 손해·생명보험 설계사 자격시험 대비</p>'+
       '<h3>수록 범위</h3><ul><li>1~40회 · 학습 모드 (보기를 고르면 즉시 해설)</li><li>41~51회 · 실전 모드 (제출 후 채점)</li><li>손해보험 51회 × 50문항 · 생명보험 51회 × 40문항</li><li>생명보험 모의고사는 파트별 문제를 조합했으며 49~51회에 공통 복습 문항이 포함됩니다.</li></ul>'+
@@ -6925,6 +6927,8 @@ var PENTS78 = [
   }
   function adHasBridge(){ return !!adBridge(); }
   function adGate(reason, done){
+    /* 2026-12-23: 관리자 모드(● 관리자) — 광고 잠금 없이 바로 결과로 (광고 집계도 보내지 않는다) */
+    try{ if(lgIsAdmin()){ done(); return; } }catch(e){}
     var br = adBridge();
     if(!br){ metricHit("ad_fallback"); done(); return; }   /* 브릿지 없는 웹은 광고 대신 바로 전환 */
     if(AD_BUSY){ done(); return; }
@@ -6977,7 +6981,8 @@ var PENTS78 = [
     try{ var o = JSON.parse(localStorage.getItem(EXAM_UNLOCK_KEY) || "{}"); if(o && typeof o === "object") examUnlockMap = o; }catch(e){}
     return examUnlockMap;
   }
-  function examExplainUnlocked(key){ return !!examUnlockLoad()[key]; }
+  /* 관리자 모드(● 관리자)는 보상형 광고 잠금 없이 문항별 상세 해설을 바로 본다 (2026-12-23) */
+  function examExplainUnlocked(key){ if(lgIsAdmin()) return true; return !!examUnlockLoad()[key]; }
   function examExplainUnlock(key){
     var m = examUnlockLoad(); m[key] = 1;
     try{ localStorage.setItem(EXAM_UNLOCK_KEY, JSON.stringify(m)); }catch(e){}
@@ -7040,6 +7045,8 @@ var PENTS78 = [
     examRewardState = null;
   }
   function examRewardBegin(key){
+    if(!lgGate()) return;   /* 2026-12-23: 보상형 광고 재생 전에 로그인 확인 — 광고 본 뒤 로그인 요구 금지 */
+    if(lgIsAdmin()){ examRewardApplied(key); return; }   /* 관리자: 광고 잠금 없이 문항별 상세 해설 바로 열림 */
     if(examRewardState && examRewardState.busy) return;
     if(examRewardState && examRewardState.timer){ clearTimeout(examRewardState.timer); }
     examRewardState = { key: key, busy: false, timer: null, active: true };
@@ -7181,12 +7188,24 @@ var PENTS78 = [
     if(!v) return true;                                    /* 모바일·데스크톱 웹: input file 동작 */
     return v[0] > 1 || (v[0] === 1 && v[1] >= 1);            /* 1.1.0 이상: onShowFileChooser 지원 */
   }
+  /* 2026-12-23: 사진 찍어 AI 해설 진입 게이트
+     - 카메라·앨범·보상형 광고·API 어느 것도 시작하기 전에 여기서 먼저 로그인/관리자 모드를 확인한다.
+     - 일반 회원은 소셜 로그인(social)만 통과. 게스트·구버전(legacy)은 로그인 시트를 띄우고 카메라를 열지 않는다.
+     - 관리자(● 관리자)는 로컬 OCR 기출 매칭 즉시, AI 폴백은 서버 관리자 세션(sonhae_admin)으로 통과한다. */
+  function peAllowed(){
+    if(lgIsAdmin()) return true;
+    return !!(lgRec && lgRec.mode === "social");
+  }
   function peOpen(){
     if(!peSupported()){
       toast("최신 앱에서 카메라 촬영이 지원됩니다", "플레이 스토어에서 쪽집게 1.1.0 업데이트 후 이용할 수 있어요");
       return;
     }
-    if(!lgGate()) return;   /* 소프트 로그인 게이트 — 로그인한 수험생만 AI 호출 가능 */
+    if(!peAllowed()){
+      try{ toast("사진 찍어 AI 해설은 로그인 후 이용할 수 있어요", "3초 로그인하면 바로 문제를 찍을 수 있어요"); }catch(e){}
+      lgShow(true);
+      return;
+    }
     peReset();
     pePick();
     openSheet("photoSheet");
@@ -7397,11 +7416,78 @@ var PENTS78 = [
     PE.promise = p;
     return p;
   }
+  /* ---------- 2026-12-23: 광고 전 세션 확인 · 관리자 우회 도우미 ---------- */
+  function peCheckSession(cb){
+    var done = false;
+    function fin(ok){ if(done) return; done = true; cb(!!ok); }
+    try{
+      fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store"})
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok && d.uid && d.provider); }); })
+        .then(fin, function(){ fin(false); });
+    }catch(e){ fin(false); }
+  }
+  function peSessionExpired(){
+    PE.busy = false; PE.active = false;
+    if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
+    try{ if(lgRec && lgRec.mode === "social"){ lgRec = null; localStorage.removeItem(LKEY); lgRenderHeader(); } }catch(e){}
+    peReset(); closeSheet("photo");
+    try{ toast("로그인 세션이 만료됐어요", "다시 로그인하면 광고 없이 바로 이용할 수 있어요"); }catch(e){}
+    lgShow(true);
+  }
+  function peAdminGo(){
+    /* 관리자: 보상형 광고 없이 바로. AndroidOcr(1.1.1)이 있으면 기기 안 기출 DB 매칭을 먼저 기다리고,
+       없으면 서버 관리자 세션으로 AI 폴백을 호출한다. */
+    peTapButtonReset();
+    PE.revealed = true;
+    PE.adRunning = false;
+    var ocr = PE.ocr;
+    if(ocr && ocr.status === "running"){
+      peOcrLoading();
+      ocr.promise.then(function(){ if(!PE.discarded && PE.revealed && !PE.routed) peRouteAfterOcr(); });
+      return;
+    }
+    peRouteAfterOcr();
+  }
+  function peAdminAi(){
+    /* 서버 관리자 세션(sonhae_admin, HttpOnly 쿠키)이 유효할 때만 AI 폴백 호출. 만료 시 광고·로그인 없이 관리자 재인증 안내 */
+    try{
+      fetch("/api/admin/refresh", {method:"POST", credentials:"same-origin", cache:"no-store"})
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok); }); })
+        .then(function(ok){ lgAdmSrv = !!ok; if(ok){ peStartApi(); peWaitApi(); } else peAdminReauth(); },
+              function(){ peAdminReauth(); });
+    }catch(e){ peAdminReauth(); }
+  }
+  function peAdminReauth(){
+    PE.busy = false; PE.active = false;
+    if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
+    pePaint("error",
+      '<div class="pe-load err"><div class="pe-err-ic" aria-hidden="true">!</div><b>관리자 서버 인증이 만료됐어요.<br>관리자 비밀번호를 다시 입력해 주세요.</b></div>' +
+      '<button type="button" class="pe-btn pri" id="peAdmReauthBtn">관리자 다시 인증</button>' +
+      '<button type="button" class="pe-btn ghost" id="peRepickBtn">닫기</button>',
+      "사진 찍어 AI 해설", "관리자 인증 필요");
+    if($("peAdmReauthBtn")) $("peAdmReauthBtn").onclick = function(){ peReset(); closeSheet("photo"); lgAdminRender(true); lgShOpen("adminSheet"); };
+    if($("peRepickBtn")) $("peRepickBtn").onclick = function(){ peReset(); closeSheet("photo"); };
+  }
+  function peTapButtonReset(){
+    var go = $("peGoBtn");
+    if(go){ go.classList.remove("busy"); var s = go.querySelector(".pe-btn-sub"); if(s) s.textContent = "🎬 광고 보고"; }
+  }
   function peTap(){
     if(PE.busy || PE.stage !== "confirm") return;
-    var br = examRewardBridge();   /* showInterstitial + showRewarded 둘 다 있는 AndroidAd(1.0.2+) */
     PE.busy = true;
     PE.discarded = false; PE.revealed = false; PE.routed = false; PE.adRunning = false;
+    var go = $("peGoBtn");
+    if(go){ go.classList.add("busy"); var sub = go.querySelector(".pe-btn-sub"); if(sub) sub.textContent = "광고 준비 중…"; }
+    /* 2026-12-23: 관리자 — 광고·로그인 요구·일일 한도 없이 바로 해설 */
+    if(lgIsAdmin()){ peAdminGo(); return; }
+    /* 2026-12-23: 광고 재생 직전에 서버 로그인 세션을 확인한다. 만료면 광고를 띄우지 않고 로그인 시트로 */
+    peCheckSession(function(ok){
+      if(!ok){ peSessionExpired(); return; }
+      peTapAfterAuth();
+    });
+  }
+  function peTapAfterAuth(){
+    var br = examRewardBridge();   /* showInterstitial + showRewarded 둘 다 있는 AndroidAd(1.0.2+) */
     var go = $("peGoBtn");
     if(go){ go.classList.add("busy"); var sub = go.querySelector(".pe-btn-sub"); if(sub) sub.textContent = "광고 준비 중…"; }
     if(!br){
@@ -7457,7 +7543,7 @@ var PENTS78 = [
     if(PE.discarded) return;
     PE.revealed = true;
     var ocr = PE.ocr;
-    if(!ocr){ peStartApi(); peWaitApi(); return; }
+    if(!ocr){ if(lgIsAdmin()){ peAdminAi(); return; } peStartApi(); peWaitApi(); return; }
     if(ocr.status === "running"){
       peOcrLoading();
       ocr.promise.then(function(){ if(!PE.discarded && PE.revealed && !PE.routed) peRouteAfterOcr(); });
@@ -7477,6 +7563,7 @@ var PENTS78 = [
       adTrack("photo_explain_db", { source: "local_db", confidence: "high", ms: ocr.ms });
       return;
     }
+    if(lgIsAdmin()){ peAdminAi(); return; }
     peStartApi();
     peWaitApi();
   }
@@ -7501,6 +7588,8 @@ var PENTS78 = [
       if(PE.discarded || PE.stage !== "loading") return;
       if(res && res.status === 200 && res.data && res.data.ok){ PE.busy = false; peShowResult(res.data, res.ms); return; }
       PE.busy = false;
+      /* 2026-12-23: 관리자 세션이 만료된 채 401이 오면 ‘로그인이 필요해요’ 대신 관리자 재인증 안내 */
+      if(res && res.status === 401 && lgIsAdmin()){ peAdminReauth(); return; }
       var err = (res && res.data && res.data.error) || "";
       var retry = (err === "ai_timeout" || err === "ai_error" || err === "ai_busy" || err === "ai_bad_output");
       peError(peErrMsg(res), res && res.status === 401, retry);
@@ -7772,6 +7861,7 @@ var PENTS78 = [
   /* SHA-256("...") — 비밀번호 평문은 코드에 두지 않는다. 바꿀 때는 해시만 교체. */
   var ADMIN_HASH = "51711ab93caeb3f244f5614c83aa488610abf156924dc2df27db992da24b92ec";
   var lgRec = null, lgConsent = false, lgFromHome = false;
+  var lgAdmSrv = null;   /* 2026-12-23: 서버 관리자 세션(sonhae_admin) 상태 — null 확인 중 · true 유효 · false 만료 */
   var lgTap = 0, lgTapT = null;
 
   function lgLoad(){
@@ -8005,24 +8095,32 @@ var PENTS78 = [
   }
 
   /* ---- 관리자 ---- */
-  function lgAdminRender(){
+  function lgAdminRender(forceLogin){
     var body = $("admBody"); if(!body) return;
     var tt = $("admTitle"), ss = $("admSub");
-    if(tt) tt.textContent = lgIsAdmin() ? "관리자 모드" : "관리자 로그인";
-    if(ss) ss.innerHTML = lgIsAdmin()
+    var asAdmin = lgIsAdmin() && !forceLogin;
+    if(tt) tt.textContent = asAdmin ? "관리자 모드" : (lgIsAdmin() ? "관리자 다시 인증" : "관리자 로그인");
+    if(ss) ss.innerHTML = asAdmin
       ? "이 기기에서 <b>관리자 모드</b>가 켜져 있어요."
-      : "관리자 계정으로 로그인하면 <b>기기 인증 및 관리 모드</b>로 전환됩니다.";
-    if(lgIsAdmin()){
+      : (lgIsAdmin() ? "서버 관리자 인증을 다시 받으면 <b>사진 해설·대시보드</b>가 바로 열립니다."
+                     : "관리자 계정으로 로그인하면 <b>기기 인증 및 관리 모드</b>로 전환됩니다.");
+    if(asAdmin){
+      var srvTxt = lgAdmSrv === true ? "서버 인증됨" : (lgAdmSrv === false ? "서버 인증 만료 · 다시 인증 필요" : "서버 인증 확인 중");
       body.innerHTML =
-        '<div class="adm-on"><span class="dot"></span><div><b>관리자 모드 사용 중</b><span>기기 인증됨 · 이 기기에 고정됨</span></div></div>'+
+        '<div class="adm-on"><span class="dot"></span><div><b>관리자 모드 사용 중</b><span>기기 인증됨 · 이 기기에 고정됨 · ' + srvTxt + '</span></div></div>'+
+        '<button type="button" class="sh-sec" id="admReauth">🔐 서버 관리자 인증 ' + (lgAdmSrv === false ? '다시 하기' : '갱신') + '</button>'+
         '<button type="button" class="sh-sec" id="admOff">관리자 모드 해제</button>'+
         '<a class="sh-sec" href="/admin" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:8px">📊 관리자 대시보드 열기 (/admin)</a>'+
         '<p class="adm-note">관리자 모드는 로고를 더 눌러도 꺼지지 않습니다.<br>해제하려면 위 <b>관리자 모드 해제</b> 버튼을 눌러 주세요.</p>';
+      var re = $("admReauth"); if(re) re.onclick = function(){ lgAdminRender(true); };
       var off = $("admOff"); if(off) off.onclick = function(){
         var back = null;
         try{ var p = localStorage.getItem(LPREV); if(p){ back = JSON.parse(p); } localStorage.removeItem(LPREV); }catch(e){}
         lgRec = (back && back.mode && back.mode !== "admin") ? back : {mode:"guest", provider:"guest", at:new Date().toISOString()};
         try{ localStorage.setItem(LKEY, JSON.stringify(lgRec)); }catch(e){}
+        /* 2026-12-23: 관리자 모드를 끄면 서버 관리자 세션 쿠키도 함께 지운다 */
+        try{ fetch("/api/admin/logout", {method:"POST", credentials:"same-origin", cache:"no-store"}).catch(function(){}); }catch(e){}
+        lgAdmSrv = null;
         if(user && user.provider==="admin"){ user = {}; saveMap(UKEY, user); }
         try{ renderAccount(); }catch(e){}
         lgRenderHeader(); lgShClose("admin");
@@ -8037,7 +8135,7 @@ var PENTS78 = [
       '<label class="fld"><span>비밀번호</span><input id="admPw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>'+
       '<div class="sh-err" id="admErr"></div>'+
       '<button type="button" class="sh-pri" id="admGo">관리자 로그인</button>'+
-      '<p class="adm-note">비밀번호는 이 기기에서 해시로 비교되며 서버로 전송되지 않습니다.</p>';
+      '<p class="adm-note">비밀번호는 이 기기에서 해시로 먼저 대조하고, 서버 관리자 세션(30일)을 받기 위해 같은 사이트의 /api/admin/login 으로만 전송됩니다.</p>';
     var go = $("admGo"); if(go) go.onclick = lgAdminTry;
     ["admId","admPw"].forEach(function(id){
       var el = $(id); if(!el) return;
@@ -8049,6 +8147,32 @@ var PENTS78 = [
     var e = $("admErr"); if(!e) return;
     e.textContent = msg; e.classList.add("on");
   }
+  /* 2026-12-23: 서버 관리자 세션 슬라이딩 연장 — 유효한 sonhae_admin 쿠키가 있을 때만 서버가 재발급한다 */
+  function lgAdminRefresh(cb){
+    var done = function(ok){
+      lgAdmSrv = !!ok;
+      try{ if(lgIsAdmin() && $("adminSheet") && $("adminSheet").classList.contains("on")) lgAdminRender(); }catch(e){}
+      if(cb) try{ cb(lgAdmSrv); }catch(e){}
+    };
+    try{
+      fetch("/api/admin/refresh", {method:"POST", credentials:"same-origin", cache:"no-store"})
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok); }); })
+        .then(done, function(){ done(false); });
+    }catch(e){ done(false); }
+  }
+  function lgEnterAdminMode(srvOk){
+    var now = new Date().toISOString();
+    lgAdmSrv = !!srvOk;
+    try{ var pv = localStorage.getItem(LKEY); if(pv){ var po = JSON.parse(pv); if(po && po.mode && po.mode !== "admin") localStorage.setItem(LPREV, pv); } }catch(e){}
+    lgRec = {mode:"admin", provider:"admin", admin:true, agreed:true, at:now};
+    try{ localStorage.setItem(LKEY, JSON.stringify(lgRec)); }catch(e){}
+    var go = $("admGo"); if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
+    lgRenderHeader(); lgShClose("admin");
+    if($("login") && $("login").classList.contains("on")) lgHide();
+    try{ renderAccount(); }catch(e2){}
+    goTab("home");
+    toast("관리자 모드로 전환되었습니다", srvOk ? "이 기기에 고정됐어요 · 서버 인증 완료" : "서버 인증은 연결될 때 다시 시도해 주세요");
+  }
   function lgAdminTry(){
     var idEl = $("admId"), pwEl = $("admPw"), go = $("admGo");
     if(!idEl || !pwEl) return;
@@ -8057,21 +8181,19 @@ var PENTS78 = [
     if(!id || !pw){ lgAdminErr("아이디와 비밀번호를 모두 입력해 주세요."); return; }
     if(go){ go.disabled = true; go.textContent = "확인 중…"; }
     lgDigest(pw, function(h){
-      if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
       if(id === ADMIN_ID && h === ADMIN_HASH){
-        var now = new Date().toISOString();
-        try{ var pv = localStorage.getItem(LKEY); if(pv){ var po = JSON.parse(pv); if(po && po.mode && po.mode !== "admin") localStorage.setItem(LPREV, pv); } }catch(e){}
-        lgRec = {mode:"admin", provider:"admin", admin:true, agreed:true, at:now};
-        try{ localStorage.setItem(LKEY, JSON.stringify(lgRec)); }catch(e){}
-        lgRenderHeader(); lgShClose("admin");
-        if($("login") && $("login").classList.contains("on")) lgHide();
-        try{ renderAccount(); }catch(e2){}
-        goTab("home");
-        toast("관리자 모드로 전환되었습니다", "이 기기에 고정됐어요 · 해제는 관리자 메뉴에서");
-      } else {
-        lgAdminErr("아이디 또는 비밀번호가 맞지 않습니다.");
-        if(pwEl){ pwEl.value = ""; try{ pwEl.focus(); }catch(e){} }
+        /* 2026-12-23: 로컬 해시 일치 → 같은 비밀번호로 서버 /api/admin/login(remember)에도 인증해
+           sonhae_admin 쿠키(30일)를 받는다. 서버 API(사진 해설 등)는 이 서버 검증 쿠키로만 통과한다. */
+        fetch("/api/admin/login", {method:"POST", credentials:"same-origin", cache:"no-store",
+          headers:{"Content-Type":"application/json"}, body: JSON.stringify({id:id, password:pw, remember:true})})
+          .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok); }); })
+          .then(function(ok){ lgEnterAdminMode(!!ok); },
+                function(){ lgEnterAdminMode(false); });
+        return;
       }
+      if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
+      lgAdminErr("아이디 또는 비밀번호가 맞지 않습니다.");
+      if(pwEl){ pwEl.value = ""; try{ pwEl.focus(); }catch(e){} }
     });
   }
 
@@ -8099,6 +8221,7 @@ var PENTS78 = [
       lgRenderHeader();
       if(!oauthBack) lgHide();
       if($("login")) $("login").setAttribute("aria-hidden","true");
+      lgAdminRefresh();   /* 2026-12-23: 서버 관리자 세션(30일) 슬라이딩 연장 */
       return;
     }
     lgRenderHeader();
@@ -8171,6 +8294,7 @@ var PENTS78 = [
         lgTap = 0; clearTimeout(lgTapT);
         try{ if(navigator.vibrate) navigator.vibrate(18); }catch(e){}
         lgAdminRender(); lgShOpen("adminSheet");
+        if(lgIsAdmin()) lgAdminRefresh();
       }
     }
     var mk = $("lgMark"); if(mk) mk.addEventListener("click", tapAdmin);
@@ -8184,7 +8308,7 @@ var PENTS78 = [
       if(t){ lgDocTab = t.getAttribute("data-doc-tab"); lgDocRender(); }
     });
     var eb = $("lgEntry"); if(eb) eb.onclick = function(){ lgShow(true); };
-    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdminRender(); lgShOpen("adminSheet"); };
+    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdminRender(); lgShOpen("adminSheet"); if(lgIsAdmin()) lgAdminRefresh(); };
   })();
 
   /* 뒤로가기는 화면의 위치만 복원한다. 채점·오답·필기 데이터는 항상 최신 기록을 사용한다.

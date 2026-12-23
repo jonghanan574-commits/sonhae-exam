@@ -34,11 +34,12 @@
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
 | `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
 | `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`. 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
-| `POST /api/admin/login` | `{id, password}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(12시간) |
+| `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
+| `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
 | `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록·최근 기록 |
 | `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
-| `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수. `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
+| `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수(OAuth 세션 또는 서버 검증 관리자 세션 `sonhae_admin`). `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). 일반 회원은 D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. **관리자 세션은 로그인 요구·일일 한도·이용 기록 없이 통과**(클라이언트 플래그 아님 · 서버가 비밀번호로 발급한 쿠키만). 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
 
 ## 관리자 본인 기기 집계 제외 (2026-12-23)
 - `/admin`을 로그인 상태로 열면 브라우저 `localStorage.sonhae_ignore_metrics = "1"` 설정(로그아웃 후 유지). 관리자 페이지의 1줄 안내에서 해제 가능.
@@ -47,7 +48,7 @@
 - 과거에 이미 쌓인 `daily_metrics`·`events` 수치는 건드리지 않음.
 
 ## 기기에 남는 것
-- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, `/api/admin/login` 시)
+- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, 앱 관리자 모드 `remember:true`는 30일, `/api/admin/login`·`/api/admin/refresh` 시)
 - `localStorage`: `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}` · `sonhae_sync.v1` `{uid, updatedAt}` · 학습 기록 `sonhae_*` / `partExam.v1.*` · `sonhae_review.v1`(리뷰 1회 표시)
 - 제공자 고유 ID는 `SHA-256(JSON.stringify([provider, clientId, id]))` 해시로만 저장. **이메일·이름·토큰은 저장하지 않음**(닉네임만 표시용으로 저장).
 
