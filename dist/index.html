@@ -353,10 +353,7 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .note .nh .bm{margin-left:auto;color:#E0A100;font-size:12px}
   .note .nt{font-size:13.5px;font-weight:700;line-height:1.55;letter-spacing:-.02em;color:#16203C;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
-  .note .na{font-size:11px;font-weight:700;color:var(--sub);display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .note .na b{color:var(--green)}
-  .note .na s{color:#8C96AD;text-decoration:none}
-  .note .na .rt{margin-left:auto;font-size:10px;font-weight:900;color:var(--brand);background:var(--soft);border-radius:7px;padding:3px 8px}
+  /* 2026-12-24: 목록 카드에서 내 답·정답·[다시 풀기] 버튼 제거 (스포일러 방지) — 카드 전체 탭으로 다시 풀기 진입 */
   /* 2026-12-23: 문제별 오답 횟수 배지 (정답 스포일러 대신 표시) */
   .note .nh .wc{border-radius:999px;padding:2px 7px;font-size:9.5px;font-weight:900;letter-spacing:-.01em;white-space:nowrap;line-height:1.4}
   .note .nh .wc.w1{background:#EEF2F7;color:#475569}
@@ -3648,16 +3645,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     var h = "", max = Math.min(items.length, 200);
     for(var n=0;n<max;n++){
       var it = items[n];
-      var mineTxt = it.mine===null ? "미응답" : (LETTER[it.mine] + " " + it.q.o[it.mine]);
       var si = it.q.s|0, wcN = it.wc || 1, wcCls = wcN >= 3 ? "w3" : (wcN === 2 ? "w2" : "w1");
-      h += '<div class="note" data-r="'+it.r+'" data-q="'+it.qi+'">'+
+      /* 2026-12-24: 내 답·정답·파란 [다시 풀기] 버튼을 카드에서 뺀다. 카드 전체를 탭하면 백지 다시 풀기로 연다. */
+      h += '<div class="note" data-r="'+it.r+'" data-q="'+it.qi+'" role="button" tabindex="0">'+
         '<div class="nh"><span class="rid">'+it.r+'회 '+it.q.n+'번</span><span class="sj s'+si+'">'+SUBJ[si]+'</span>'+
         (noteTab==="wrong" ? '<span class="wc '+wcCls+'">'+wcN+'번 틀림</span>' : '')+
         (bms[it.r] && bms[it.r][it.qi] ? '<span class="bm">★</span>' : '')+'</div>'+
-        '<div class="nt">'+esc(String(it.q.q).split("\n")[0])+'</div>'+
-        '<div class="na"><s>내 답 '+esc(mineTxt)+'</s>'+
-        (noteTab==="bm" ? '<b>'+(!revealed(it.r,it.qi)?'제출 전':'정답 '+LETTER[it.q.a])+'</b>' : '')+
-        (noteTab==="bm"?'': '<span class="rt">다시 풀기</span>')+'</div></div>';
+        '<div class="nt">'+esc(String(it.q.q).split("\n")[0])+'</div></div>';
     }
     if(items.length>max) h += '<div class="tips">외 '+ (items.length-max) +'문제가 더 있습니다. 회차를 열어 확인해 주세요.</div>';
     host.innerHTML = h;
