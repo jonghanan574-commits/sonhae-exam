@@ -28,7 +28,6 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -50,6 +49,7 @@ import java.util.Set;
  * 앨범 선택(ACTION_GET_CONTENT)을 지원한다 — '사진 찍어 AI 해설'의 <input type=file accept=image/* capture> 입력용.
  * 1.1.1(versionCode 6): window.AndroidOcr 브리지(OcrBridge — ML Kit Korean 온디바이스 OCR)를 추가해
  * 사진 글자를 기기 안에서 읽고 51회 기출 DB와 0원 매칭한다(일치 시 서버 호출 없음).
+ * 1.1.2(versionCode 7): 화면 위를 가리던 상단 파란 진행 바(ProgressBar)를 제거했다.
  * 카메라·저장소 권한은 선언하지 않는다(시스템 카메라 Intent + Photo Picker/GET_CONTENT).
  */
 public final class MainActivity extends Activity {
@@ -81,7 +81,6 @@ public final class MainActivity extends Activity {
     private FrameLayout webFrame;
     private WebView web;
     private FrameLayout bannerHost;
-    private ProgressBar progress;
     private View errorView;
     private AndroidAdBridge bridge;
     private OcrBridge ocrBridge;
@@ -136,11 +135,6 @@ public final class MainActivity extends Activity {
         configureWeb(web);
         webFrame.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(100);
-        webFrame.addView(progress, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, dp(3), Gravity.TOP));
 
         bridge = new AndroidAdBridge(this, web, bannerHost);
         web.addJavascriptInterface(bridge, "AndroidAd");
@@ -202,12 +196,10 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
                 if (url != null && isHome(Uri.parse(url))) lastUrl = url;
-                if (progress != null) progress.setVisibility(View.VISIBLE);
             }
 
             @Override
             public void onPageFinished(WebView v, String url) {
-                if (progress != null) progress.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
             }
 
@@ -218,11 +210,6 @@ public final class MainActivity extends Activity {
         });
 
         view.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public void onProgressChanged(WebView v, int newProgress) {
-                if (progress != null) progress.setProgress(newProgress);
-            }
-
             /** 1.1.0: 기본 WebChromeClient 는 모든 파일 요청을 취소하므로 직접 구현한다.
              *  capture="environment" 를 단 입력(params.isCaptureEnabled())이면 시스템 카메라 Intent 를
              *  chooser 의 첫 항목(EXTRA_INITIAL_INTENTS)으로 붙이고, 아니면 갤러리(GET_CONTENT)만 연다. */
@@ -361,13 +348,12 @@ public final class MainActivity extends Activity {
         if (ua.isEmpty()) {
             ua = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
         }
-        return ua + " SonhaeAndroid/1.1.1";
+        return ua + " SonhaeAndroid/1.1.2";
     }
 
     private void showError() {
         if (errorShowing) return;
         errorShowing = true;
-        if (progress != null) progress.setVisibility(View.GONE);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
@@ -411,7 +397,6 @@ public final class MainActivity extends Activity {
             (webFrame != null ? webFrame : root).removeView(errorView);
             errorView = null;
         }
-        if (progress != null) progress.setVisibility(View.VISIBLE);
     }
 
     private void lightBars() {

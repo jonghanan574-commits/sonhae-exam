@@ -6,7 +6,7 @@
 |---|---|
 | 패키지명 | `com.ilhajob.sonhae` |
 | 앱 이름 | 보험설계사 쪽집게 |
-| versionCode / versionName | `5` / `1.1.0` |
+| versionCode / versionName | `7` / `1.1.2` |
 | minSdk / targetSdk / compileSdk | `24` / `36` / `36` |
 | 앱 아이콘 | `downloads/sonhae_play_store/app_icon_512x512.png` → `res/mipmap-*` (레거시·원형·adaptive icon) |
 | AdMob 앱 ID | `ca-app-pub-8027085294061970~5869813195` |
@@ -18,7 +18,8 @@
 
 - `app/src/main/java/com/ilhajob/sonhae/MainActivity.java` — WebView 호스트
   - JS, DOM Storage, CookieManager(서드파티 쿠키 포함, `setAcceptThirdPartyCookies(true)`) 활성화.
-  - User-Agent에서 `; wv` 와 `Version/4.0` 토큰을 제거해 Google OAuth `disallowed_useragent` 차단을 피하고 ` SonhaeAndroid/1.1.0` 을 붙임.
+  - User-Agent에서 `; wv` 와 `Version/4.0` 토큰을 제거해 Google OAuth `disallowed_useragent` 차단을 피하고 ` SonhaeAndroid/1.1.2` 을 붙임.
+  - **1.1.2: 상단 파란 진행 바(ProgressBar) 제거** — 페이지 로딩 중 화면 위를 가리던 3dp 가로 ProgressBar 를 없앴다.
   - **1.1.0: `WebChromeClient.onShowFileChooser` 구현** — 웹의 `<input type=file accept="image/*">`(‘사진 찍어 AI 해설’)이 동작한다. `capture="environment"`(`FileChooserParams.isCaptureEnabled()`)면 시스템 카메라 Intent(`ACTION_IMAGE_CAPTURE` · FileProvider `com.ilhajob.sonhae.fileprovider` · `cache/photo_explain/capture.jpg` · URI 임시 쓰기 권한)를 chooser 첫 항목으로 붙이고, 아니면 `ACTION_GET_CONTENT`("image/*")로 앨범을 연다. `onActivityResult`에서 촬영/선택 URI를 돌려준다. **CAMERA·READ_MEDIA_IMAGES 권한은 선언하지 않는다.** WebView `setAllowContentAccess(true)`(content:// 업로드용, `setAllowFileAccess(false)`는 유지). `AndroidManifest.xml`에 `androidx.core.content.FileProvider` 프로바이더와 `res/xml/file_paths.xml` 추가.
   - `shouldOverrideUrlLoading`: `https://sonhae-exam.pages.dev` 와 OAuth 호스트(Google·카카오·네이버 계정 도메인)는 WebView 안에서, 그 밖의 `https` 링크(law.go.kr, fss.or.kr 등)는 외부 브라우저로, `intent://` 는 `Intent.parseUri` 로, `kakaotalk://`·`tel:`·`mailto:`·`sms:`·`market://` 는 해당 앱으로 넘김.
   - 뒤로가기 키: 웹의 단일 뒤로가기 경로 `window.sonhaeBack()` 을 먼저 호출(웹이 `history.back()`/`popstate` 로 화면 복원, 풀이 중이면 중단 확인창). `true`=웹 처리, `false`=웹 첫 화면 → 앱 종료, 함수가 없는 구버전 캐시 웹은 `WebView.canGoBack()`/`goBack()` 폴백. 메인 프레임 오류 시 "다시 시도" 화면.
@@ -57,6 +58,6 @@ bash verify.sh   # jarsigner/apksigner/bundletool validate/aapt2 badging/DEX 검
 
 ## 출시 참고
 
-- Play Console 업로드용 산출물: `downloads/sonhae_play_store/sonhae-exam-1.1.0.aab`
-- 기기 설치 테스트용: `downloads/sonhae_play_store/sonhae-exam-1.1.0.apk`
+- Play Console 업로드용 산출물: `downloads/sonhae_play_store/sonhae-exam-1.1.2.aab`
+- 기기 설치 테스트용: `downloads/sonhae_play_store/sonhae-exam-1.1.2.apk`
 - 업로드 키 인증서 SHA-256: `06:5A:A7:CE:1E:88:91:E1:54:F2:A5:0B:70:84:B5:CD:BE:AE:DD:81:69:A4:81:5D:64:E6:42:48:F5:10:73:99` (CN=Ilhajob, OU=Sonhae Exam, O=Ilhajob, L=Daegu, C=KR, RSA 4096)
