@@ -383,5 +383,43 @@ console.log("[8] naver not configured");
   ok(r.headers.get("location").includes("oauth_error=setup"), "naver setup error code");
 }
 
+/* ---------- 9. 자동화·봇 UA 는 방문자 집계에서 제외 (2026-12-23) ---------- */
+console.log("[9] bot UA metrics excluded");
+{
+  const hitUA = (ua) => workerFetch(req("/api/metrics/hit", {
+    method: "POST", headers: { "Content-Type": "application/json", "User-Agent": ua },
+    body: JSON.stringify({ metric: "uv_total" }),
+  }), env);
+  const snap = () => Object.fromEntries(db.prepare("SELECT metric, count FROM daily_metrics ORDER BY metric").all().map(r => [r.metric, r.count]));
+  const before = snap();
+  const bots = [
+    "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 HeadlessChrome/131.0.0.0 SonhaeAndroid/1.1.1",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
+    "Mozilla/5.0 Playwright/1.49",
+    "Mozilla/5.0 Puppeteer/23",
+    "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 Lighthouse",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (compatible; bingbot/2.0)",
+    "Mozilla/5.0 (compatible; AhrefsBot/7.0)",
+    "SomeCrawler/1.0",
+    "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)",
+  ];
+  for (const ua of bots) {
+    const r = await hitUA(ua);
+    const d = await jsonBody(r);
+    ok(r.status === 200 && d && d.ok === true && d.stored === false && d.ignored === "bot", "bot UA ignored: " + ua.slice(-34), d);
+  }
+  eq(JSON.stringify(snap()), JSON.stringify(before), "daily_metrics unchanged by bot hits");
+  /* 앱 WebView · 일반 모바일 브라우저 UA 는 그대로 집계 */
+  for (const ua of [
+    "Mozilla/5.0 (Linux; Android 14; SM-S918N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 SonhaeAndroid/1.1.1",
+    "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  ]) {
+    const d = await jsonBody(await hitUA(ua));
+    ok(d && d.ok === true && d.stored === true && !d.ignored, "human UA still stored: " + ua.slice(-30), d);
+  }
+  eq(snap().uv_total, before.uv_total + 2, "uv_total +2 for app/web UA");
+}
+
 console.log("\nRESULT pass=" + pass + " fail=" + fail);
 process.exit(fail ? 1 : 0);

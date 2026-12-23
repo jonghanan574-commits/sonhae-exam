@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261223m";
+const VERSION = "sonhae-cbt-v20261223n";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -24,7 +24,6 @@ const CLEAN_EXAM = /^\/speech-v2\/vod-(?:m7-\d{2}|(?:m7-unit|s8)-\d+-\d+-\d+)\.m
 const CLEAN_PART = /^\/speech-p2\/\d+-\d+-\d+\.mp3$/;
 const CASE_ASSET = /^\/cases\/[a-z]+\.(?:mp4|webp)$/;
 const CORE_ASSETS = [
-  "/",
   "/index.html",
   "/fortune-readings.js",
   "/vod-openings.js?v=20261221e",
@@ -50,7 +49,9 @@ self.addEventListener("install", (event) => {
       // 하나가 실패해도 설치 자체는 진행
       Promise.all(
         CORE_ASSETS.map((url) =>
-          cache.add(new Request(url, { cache: "reload" })).catch(() => null)
+          // 2026-12-23: cache:"reload" 는 방금 받아 둔 문서·이미지까지 통째로 다시 내려받았다.
+          // 기본 캐시 모드(ETag 재검증 포함)로 시드해 설치 중복 다운로드를 없앤다.
+          cache.add(url).catch(() => null)
         )
       )
     ).catch(() => null).then(() => self.skipWaiting())   // 캐시 실패와 무관하게 새 워커를 즉시 대기 해제
@@ -91,7 +92,9 @@ async function networkFirst(event, cacheName, fallbackUrl) {
     (cacheName !== DATA || /application\/json/i.test(res.headers.get("content-type") || ""));
   // 첫 화면은 HTTP 캐시를 재검증한다. 느린 연결에서는 저장본을 먼저 열고
   // 네트워크 응답이 도착하면 다음 실행에 쓸 캐시까지 갱신한다.
-  const network = fetch(request, fallbackUrl ? {cache:"no-cache"} : {}).catch(() => null);
+  /* 2026-12-23: cache:"no-cache" 강제 재검증을 제거한다. 배포 헤더(max-age=0, must-revalidate)와
+     ETag 조건부 요청이 그대로 최신성을 보장한다. */
+  const network = fetch(request).catch(() => null);
   event.waitUntil(network.then(res => {
     if (!valid(res)) return;
     const copy = res.clone();
@@ -105,9 +108,9 @@ async function networkFirst(event, cacheName, fallbackUrl) {
   }).catch(() => null);
   // 2026-12-23: HTML 문서(navigate·/·/index.html)는 온라인이면 항상 네트워크 최신본을 먼저 쓴다.
   // 예전에는 launch 에서 100ms 안에 응답이 없으면 캐시를 먼저 돌려줘 새 배포가 1~2번 늦게 반영됐다.
-  // 문서는 네트워크 응답을 기다리고(최대 8초), 실패·무응답일 때만 저장본으로 폴백한다.
+  // 문서는 네트워크 응답을 기다리되, 2초를 넘기면 저장본으로 먼저 열고 네트워크 응답으로 캐시를 갱신한다.
   // 문제 데이터(b*.json)는 기존처럼 1.2초 뒤 저장본을 먼저 쓸 수 있다(풀이 속도 유지).
-  const waitMs = fallbackUrl ? 8000 : 1200;
+  const waitMs = fallbackUrl ? 2000 : 1200;
   let timer;
   try {
     const res = await Promise.race([
@@ -230,7 +233,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (req.mode === "navigate" || path === "/" || path.endsWith("/index.html")) {
-    event.respondWith(networkFirst(event, CORE, "/"));
+    event.respondWith(networkFirst(event, CORE, "/index.html"));
     return;
   }
 

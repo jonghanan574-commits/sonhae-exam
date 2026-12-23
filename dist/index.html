@@ -23,7 +23,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="preload" as="image" href="/knight.webp" fetchpriority="high">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" id="pdFontCss" media="print" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
@@ -36,30 +36,30 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   /* ---------- splash · 1단계 금빛 체크 → 2단계 흰색 + (ㅡ→ㅣ) ---------- */
   .splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;
     line-height:1.5;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Arial,sans-serif;
-    will-change:opacity;animation:splashOut .42s cubic-bezier(.4,0,.6,1) 2.72s forwards}
+    will-change:opacity;animation:splashOut .34s cubic-bezier(.4,0,.6,1) .76s forwards}
   .splash.waiting{opacity:1!important;visibility:visible!important}
   .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
-  .splash .sp-ck{opacity:0;animation:spCkStage 1.30s cubic-bezier(.32,.5,.3,1) forwards}
+  .splash .sp-ck{opacity:0;animation:spCkStage .42s cubic-bezier(.32,.5,.3,1) forwards}
   /* 2026-12-23: 금빛 v(체크)와 흰색 +(플러스) 아이콘 중심을 화면 정중앙 같은 점에 맞춘다.
      두 svg 를 같은 108px 로 두고(sp-stage 가 각 svg 하나만 가운데 정렬), 안내 문구 2줄은
      절대 배치(.sp-bn/.sp-bs)로 빼서 아이콘 중심 계산에 끼지 않게 한다. */
   .splash .sp-ck svg,.splash .sp-pl svg{width:108px;height:108px;overflow:visible;display:block;margin:0 auto}
   .splash .sp-ck path{fill:none;stroke:#fff0ad;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
     stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-ck .k1{animation:spDraw .30s cubic-bezier(.42,.02,.32,1) .16s forwards}
-  .splash .sp-ck .k2{animation:spDraw .46s cubic-bezier(.42,.02,.32,1) .46s forwards}
+  .splash .sp-ck .k1{animation:spDraw .14s cubic-bezier(.42,.02,.32,1) .03s forwards}
+  .splash .sp-ck .k2{animation:spDraw .20s cubic-bezier(.42,.02,.32,1) .10s forwards}
   .splash .sp-pl{opacity:0;transform:scale(.92);
-    animation:spPlIn .46s cubic-bezier(.2,.7,.3,1) 1.28s forwards, spPlOut .50s cubic-bezier(.4,0,.55,1) 2.30s forwards}
+    animation:spPlIn .20s cubic-bezier(.2,.7,.3,1) .26s forwards, spPlOut .24s cubic-bezier(.4,0,.55,1) .62s forwards}
   .splash .sp-pl path{fill:none;stroke:#fff;stroke-width:16;stroke-linecap:round;
     stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-pl .h{animation:spDraw .38s cubic-bezier(.35,.08,.28,1) 1.42s forwards}
-  .splash .sp-pl .v{animation:spDraw .34s cubic-bezier(.35,.08,.28,1) 1.82s forwards}
+  .splash .sp-pl .h{animation:spDraw .15s cubic-bezier(.35,.08,.28,1) .30s forwards}
+  .splash .sp-pl .v{animation:spDraw .14s cubic-bezier(.35,.08,.28,1) .38s forwards}
   .splash .sp-bn{position:absolute;left:0;right:0;top:calc(50% + 68px);margin:0;text-align:center;font-size:21px;font-weight:900;letter-spacing:-.045em;color:white;opacity:0;
-    animation:spUp .40s ease 1.98s forwards}
+    animation:spUp .18s ease .42s forwards}
   .splash .sp-bn em{font-style:normal;color:#ffe46e;margin-left:4px}
   .splash .sp-bs{position:absolute;left:0;right:0;top:calc(50% + 104px);margin:0;text-align:center;font-size:13px;font-weight:800;color:#dbdeff;letter-spacing:-.01em;opacity:0;
-    animation:spUp .40s ease 2.06s forwards}
+    animation:spUp .18s ease .46s forwards}
   @keyframes spDraw{to{stroke-dashoffset:0}}
   @keyframes spUp{to{opacity:1;transform:none}}
   @keyframes spCkStage{0%{opacity:0;transform:scale(.94)}12%{opacity:1;transform:scale(1)}72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
@@ -99,18 +99,24 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 (function(){
   var sp = document.getElementById("splash");
   var theme = document.querySelector('meta[name="theme-color"]');
-  var ready = false, ended = false, fallback;
+  var ready = false, ended = false, skipWanted = false, fallback;
+  var born = performance.now();
+  /* 2026-12-23: 인위적 2.72s 대기를 없앤다 — 앱 준비(sonhae-ready)가 끝나면 최소 0.55초만 보여 주고 부드럽게 페이드 아웃. */
+  var MIN_VISIBLE = 550;
   function finish(){
     ended = true;
     clearTimeout(fallback);
-    if(!ready) return;
-    sp.remove();
+    if(!ready && !skipWanted) return;
+    if(sp && sp.parentNode) sp.remove();
     document.documentElement.classList.remove("launch");
-    theme.content = "#F6F6FF";
+    if(theme) theme.content = "#F6F6FF";
   }
   function skip(){
-    if(!ready){ finish(); return; }
+    if(ended) return;
+    if(!ready){ skipWanted = true; return; }
+    if(!sp || !sp.parentNode){ finish(); return; }
     if(sp.classList.contains("skip")) return;
+    sp.classList.remove("waiting");
     sp.classList.add("skip");
     clearTimeout(fallback);
     fallback = setTimeout(finish, 200);
@@ -122,12 +128,12 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   });
   document.addEventListener("sonhae-ready", function(){
     ready = true;
-    if(ended || matchMedia("(prefers-reduced-motion: reduce)").matches) finish();
-    else {
-      sp.classList.remove("waiting");
-      // The animation clock starts at first paint. Keep the timeout as recovery only.
-      fallback = setTimeout(finish, 4200);
-    }
+    if(ended || skipWanted || matchMedia("(prefers-reduced-motion: reduce)").matches){ finish(); return; }
+    sp.classList.remove("waiting");
+    // The animation clock starts at first paint. Keep the timeout as recovery only.
+    var left = MIN_VISIBLE - (performance.now() - born);
+    if(left > 0) fallback = setTimeout(skip, left);
+    else skip();
   }, {once:true});
 })();
 </script>
@@ -4231,7 +4237,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   function loadLifePlayer(){
     if(!lifeModules)import("/case-media.js?v=20261221e").catch(function(){});
     if(!lifeModules)lifeModules=Promise.all([
-      import("./part-study.js?v=20261223m"), import("./part-lesson.js?v=20261221e")
+      import("./part-study.js?v=20261223n"), import("./part-lesson.js?v=20261221e")
     ]).then(function(mods){
       lifeStudy=mods[0]; lifeLesson=mods[1]; return mods;
     }).catch(function(error){lifeModules=null;throw error;});
@@ -4836,13 +4842,20 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     /* 오프라인 대비: 6개 문제 묶음을 뒤에서 조용히 받아둔다 */
     function warmData(){
       var i = 1;
-      (function next(){
+      function grab(){
+        fetch("b" + i + ".json", {priority:"low"}).catch(function(){}).then(function(){ i++; setTimeout(next, 800); });
+      }
+      function next(){
         if(i > 6 || !navigator.onLine) return;
         if(stores.damage.loaded[i]||stores.damage.pending[i]){i++;next();return;}
-        fetch("b" + i + ".json", {cache:"no-cache",priority:"low"})
-          .catch(function(){})
-          .then(function(){ i++; setTimeout(next, 800); });
-      })();
+        /* 2026-12-23: SW 문제 캐시(DATA)에 이미 받아 둔 묶음은 다시 내려받지 않는다. */
+        if(window.caches && caches.match){
+          caches.match("/b" + i + ".json").then(function(hit){
+            if(hit){ i++; setTimeout(next, 40); } else grab();
+          }).catch(grab);
+        } else grab();
+      }
+      next();
     }
     try{
       navigator.serviceWorker.ready.then(function(){ setTimeout(warmData, 2500); }).catch(function(){});
@@ -4935,15 +4948,32 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
     return a;
   }
+  /* 2026-12-23: 과목 선택 화면·홈 유휴 시간에 미리 받아 두고, 진행 중인 요청은 그대로 이어받는다. */
+  var DLPRE = {};
+  function dlLoad(mode, si){
+    var key = mode + si;
+    if(DLBANK[key]) return Promise.resolve(DLBANK[key]);
+    if(!DLPRE[key]){
+      DLPRE[key] = fetch("d/" + (mode==="ox" ? "ox" : "bl") + si + ".json")
+        .then(function(r){ if(!r.ok) throw new Error("http"); return r.json(); })
+        .then(function(a){ DLBANK[key] = a; delete DLPRE[key]; return a; })
+        .catch(function(e){ delete DLPRE[key]; throw e; });
+    }
+    return DLPRE[key];
+  }
+  function dlWarm(mode){
+    var c = navigator.connection;
+    if(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""))) return;
+    for(var si = 0; si < 4; si++) dlLoad(mode, si).catch(function(){});
+  }
   function dlBank(mode, si, cb){
-    var key = mode + si, run = DL.run;
-    if(DLBANK[key]) return cb(DLBANK[key]);
-    fetch("d/" + (mode==="ox" ? "ox" : "bl") + si + ".json")
-      .then(function(r){ if(!r.ok) throw new Error("http"); return r.json(); })
-      .then(function(a){ DLBANK[key] = a; cb(a); })
-      .catch(function(){ if(DL.phase !== "load" || DL.run !== run) return;
-        DL.phase = "pick"; DL.si = -1; dlRender();
-        toast("문제를 불러오지 못했어요", "잠시 후 다시 시도해 주세요"); });
+    var run = DL.run;
+    dlLoad(mode, si).then(function(a){
+      if(DL.phase !== "load" || DL.run !== run || DL.mode !== mode || DL.si !== si) return;
+      cb(a);
+    }).catch(function(){ if(DL.phase !== "load" || DL.run !== run) return;
+      DL.phase = "pick"; DL.si = -1; dlRender();
+      toast("문제를 불러오지 못했어요", "잠시 후 다시 시도해 주세요"); });
   }
   function dlPickSet(bank, si){
     var st = dlSubjectState(DL.mode + si);
@@ -4976,6 +5006,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     if(!DLMETA){
       fetch("d/meta.json").then(function(r){ return r.json(); }).then(function(m){ DLMETA = m; if(DL.phase==="pick") dlRender(); }).catch(function(){});
     }
+    setTimeout(function(){ if(DL.phase === "pick") dlWarm(DL.mode); }, 0);
   }
   // OX·핵심카드는 무작위 세트이므로 같은 과목을 다시 열 때 문항 순서도 복구한다.
   function saveDrillProgress(){
@@ -5206,6 +5237,10 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     if(a === "pick"){ dlOpenPick(DL.mode); return; }
     if(a === "home"){ goTab("home"); return; }
   }
+  $("drPick").addEventListener("pointerdown", function(e){
+    var b = e.target.closest(".pk-c[data-si]"); if(!b) return;
+    try{ dlLoad(DL.mode, parseInt(b.getAttribute("data-si"), 10)).catch(function(){}); }catch(err){}
+  }, {passive:true});
   $("drPick").addEventListener("click", function(e){
     var b = e.target.closest(".pk-c"); if(!b) return;
     dlStart(parseInt(b.getAttribute("data-si"), 10));
@@ -5712,7 +5747,7 @@ var PENTS78 = [
      사주팔자·타로 결과를 보기 전에 짧은 보상형 광고를 거는 자리.
      버튼은 하나만 쓴다 — 위 작은 줄 “🎬 광고 보고”, 아래 굵은 줄에 결과 이름.
      관리자 모드에서도 일반 사용자와 똑같은 버튼·흐름을 보여 준다.
-     아직 AdMob 미연동이라 브릿지가 없으면 짧은 전환(0.85초) 후 바로 결과를 연다.
+     아직 AdMob 미연동이라 브릿지가 없으면 짧은 전환(0.12초) 후 바로 결과를 연다. (2026-12-23: 0.85→0.12초)
      나중에 안드로이드 WebView 에서 실제 광고를 붙일 때는 아래 두 가지만 연결하면
      이 파일을 다시 고치지 않아도 된다.
        window.AndroidReward.showRewarded(kind)   // 광고 재생 (kind: "saju" | "tarot")
@@ -5801,7 +5836,7 @@ var PENTS78 = [
     if (sub) sub.textContent = "결과 준비 중…";
     if (note) note.textContent = "잠시만 기다려 주세요";
     metricHit("ad_fallback");
-    setTimeout(function () { rwMark(kind); if (btn) btn.classList.remove("busy"); adTrack(kind, {}); done(); }, 850);
+    setTimeout(function () { rwMark(kind); if (btn) btn.classList.remove("busy"); adTrack(kind, {}); done(); }, 120);
   }
   function rwRenderSaju() {
     rwSync("saju", $("sjGo"));
@@ -7022,7 +7057,7 @@ var PENTS78 = [
     partUI.render(page);
   }
   function partModule(){
-    return import("./part-study.js?v=20261223m");
+    return import("./part-study.js?v=20261223n");
   }
   var partRequest=0;
   $("partGrid").addEventListener("pointerdown",function(e){
@@ -7086,7 +7121,16 @@ var PENTS78 = [
     var m = d.getUTCMonth() + 1, dd = d.getUTCDate();
     return d.getUTCFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
   }
+  function metricsBot(){
+    try{
+      var ua = navigator.userAgent || "";
+      if(/HeadlessChrome|Playwright|Puppeteer|Lighthouse|PhantomJS|Selenium|WebDriver|googlebot|bingbot|yandexbot|baiduspider|slurp|crawler|spider|\bbot\b|bot\//i.test(ua)) return true;
+      if(navigator.webdriver === true) return true;
+    }catch(e){}
+    return false;
+  }
   function metricsIgnored(){
+    try{ if(metricsBot()) return true; }catch(e){}
     try{ return localStorage.getItem("sonhae_ignore_metrics") === "1"; }catch(e){ return false; }
   }
   function metricHit(metric){
@@ -8931,6 +8975,35 @@ var PENTS78 = [
   // 로그인과 홈이 준비된 뒤에만 인트로 아래의 화면을 드러낸다.
   document.dispatchEvent(new Event("sonhae-ready"));
   startNavigation();
+
+  /* ================= 2026-12-23: 첫 화면 뒤 유휴 프리페치 =================
+     - Pretendard 동적 subset(woff2 15개 ≈ 400KB)는 첫 화면이 뜬 뒤에 적용한다.
+     - 파트별 공략 모듈·1과목 문제(part-study.js, part-0.json)와 OX 손해보험 문제은행은
+       홈이 유휴할 때 미리 받아 둔다. (데이터 세이버·2G 는 건너뜀) */
+  function idleLater(fn, delay){
+    function arm(){
+      setTimeout(function(){
+        if(window.requestIdleCallback) requestIdleCallback(fn, {timeout:1500});
+        else fn();
+      }, delay || 0);
+    }
+    if(document.readyState === "complete") arm();
+    else window.addEventListener("load", arm, {once:true});
+  }
+  function lightNetwork(){
+    var c = navigator.connection;
+    return !(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || "")));
+  }
+  idleLater(function(){
+    if(!lightNetwork()) return;
+    var l = document.getElementById("pdFontCss");
+    if(l){ try{ l.media = "all"; }catch(e){} }
+  }, 150);
+  idleLater(function(){
+    if(!lightNetwork()) return;
+    try{ partModule().then(function(mod){ return mod.prepareSubject(0); }).catch(function(){}); }catch(e){}
+    try{ dlLoad("ox", 0).catch(function(){}); dlLoad("blank", 0).catch(function(){}); }catch(e){}
+  }, 400);
 })();
 </script>
 <!-- ================= VOD JS ================= -->

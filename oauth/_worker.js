@@ -524,10 +524,19 @@ function ignoreMetricsRequested(request, body) {
   if (body && (body.ignore_metrics === 1 || body.ignore_metrics === true || body.ignoreMetrics === 1 || body.ignoreMetrics === true)) return true;
   return false;
 }
+/* 자동화·테스트·검색 봇 UA 는 방문자 집계에서 제외 (2026-12-23)
+ *  - HeadlessChrome / Playwright / Puppeteer / Lighthouse / Selenium / WebDriver / 크롤러·봇.
+ *  - 앱 WebView UA(SonhaeAndroid/x.y.z) 와 일반 모바일 브라우저 UA 는 그대로 집계한다. */
+const BOT_UA_RE = /HeadlessChrome|Playwright|Puppeteer|Lighthouse|PhantomJS|Selenium|WebDriver|googlebot|bingbot|yandexbot|duckduckbot|baiduspider|applebot|slurp|crawler|spider|yeti\/|\bbot\b|bot\//i;
+function isBotUserAgent(request) {
+  const ua = request.headers.get("user-agent") || "";
+  return BOT_UA_RE.test(ua);
+}
 async function metricsHit(request, env) {
   const body = await readJson(request);
   const metric = body && typeof body.metric === "string" ? body.metric : "";
   if (METRIC_KEYS.indexOf(metric) < 0) return json({ ok: false, error: "bad_request" }, null, 400);
+  if (isBotUserAgent(request)) return json({ ok: true, stored: false, ignored: "bot" });
   const adminSess = await adminSession(request, env);
   if (adminSess || ignoreMetricsRequested(request, body)) return json({ ok: true, stored: false, ignored: "admin" });
   if (!dbReady(env)) return json({ ok: true, stored: false });

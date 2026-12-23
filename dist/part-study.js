@@ -10,7 +10,8 @@ const symbols = '①②③④';
 const esc = text => String(text).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const bank = new Map(), cache=[];
 export function prepareSubject(s) {
-  if(!navigator.connection?.saveData)loadLesson().catch(()=>{});
+  /* 2026-12-23: 과목 진입 때 해석 영상(part-lesson/voice)까지 미리 받지 않는다.
+     해석 영상은 [해석 영상 보기]를 누를 때(또는 첫 문제가 그려진 뒤) 불러온다. */
   if (!bank.has(s)) {
     const pending = fetch(`./part-${s}.json`).then(async res => {
       if (!res.ok) throw Error('load');
@@ -236,8 +237,8 @@ export function createParts(el,subjects,read,save,go,back,home) {
       });
       return;
     }
-    loadLesson().catch(()=>{});
     question();
+    loadLesson().catch(()=>{});
   }
   function question(fresh=false){
     const {s,set,i}=state, q=questions[i], chosen=record.answers[i], answered=correctIndex(chosen);
