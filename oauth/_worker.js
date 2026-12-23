@@ -200,11 +200,11 @@ function addDaysDay(day, delta) {
 function kstDayIso(day) {
   return new Date(Date.parse(day + "T00:00:00+09:00")).toISOString();
 }
-/* 이달 예상 순익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-23)
- *  - 전면광고 완료 1회 ≈ 6원 · 보상형(모의고사 채점 exam_result) 완료 1회 ≈ 15원
- *  - 기출 DB 매칭(photo_explain_db, 기기 OCR 0원) 1회 = 보상형 15원 전액 = +15원
- *  - AI 사진 해설 폴백(photo_explain, OpenAI 호출) 1회 = 보상형 15원 − AI 원가 6.4원 = +8.6원 */
-const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15, photoCost: 6.4, photoMargin: 8.6, photoDbMargin: 15 };
+/* 이달 예상 수익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-23)
+ *  - 전면광고 완료 1회 ≈ 6원
+ *  - 보상형(모의고사 채점 exam_result · 사진 해설 photo_explain/photo_explain_db) 완료 1회 ≈ 15원
+ *  - 원가 차감 없음: 사진 해설도 이벤트 1건당 15원 전액으로 단순 계산한다. */
+const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15 };
 
 /* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
 async function dbRun(env, sql, params) {
@@ -761,69 +761,28 @@ function adminLogout() {
   return json({ ok: true }, [clearCookie(ADMIN_COOKIE, "/")]);
 }
 
+let ADMIN_STATS_CACHE = { at: 0, data: null };
+const ADMIN_STATS_TTL_MS = 15000;   /* 짧은 인메모리 캐시 — 새로고침(?refresh=1)은 우회 */
 async function adminStats(request, env) {
   const sess = await adminSession(request, env);
   if (!sess) return json({ ok: false, error: "admin_required" }, null, 401);
   if (!dbReady(env)) return json({ ok: false, error: "db_not_configured" }, null, 503);
+  let force = false;
+  try { force = new URL(request.url).searchParams.get("refresh") === "1"; } catch (e) {}
+  if (!force && ADMIN_STATS_CACHE.data && Date.now() - ADMIN_STATS_CACHE.at < ADMIN_STATS_TTL_MS) {
+    return json(Object.assign({}, ADMIN_STATS_CACHE.data, { cached: true, cacheAgeMs: Date.now() - ADMIN_STATS_CACHE.at }));
+  }
   const now = isoNow();
   await ensureMetricsTable(env);
   const todayStart = kstDayStart(0);
   const start14 = kstDayStart(13);
+  const todayK = kstDay(Date.now());
   const daysList = [];
   for (let i = 13; i >= 0; i--) daysList.push(kstDay(Date.parse(kstDayStart(i)) + 1000));
   const dayIndex = {};
   const days = daysList.map((d, i) => { const o = { day: d, newUsers: 0, active: 0, exams: 0, saju: 0, tarot: 0, uv: 0, adStart: 0, adDone: 0 }; dayIndex[d] = i; return o; });
 
-  const totalUsers = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users")) || { n: 0 };
-  const newToday = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users WHERE created_at >= ?", [todayStart])) || { n: 0 };
-  const activeToday = (await dbFirst(env, "SELECT COUNT(*) AS n FROM users WHERE last_seen_at >= ?", [todayStart])) || { n: 0 };
-  const stateUsers = (await dbFirst(env, "SELECT COUNT(*) AS n FROM user_state")) || { n: 0 };
-  const provRows = await dbAll(env, "SELECT provider, COUNT(*) AS n FROM users GROUP BY provider");
-  const providers = { kakao: 0, google: 0, naver: 0, other: 0 };
-  for (const r of provRows) {
-    if (providers[r.provider] != null) providers[r.provider] = Number(r.n) || 0;
-    else providers.other += Number(r.n) || 0;
-  }
-  const kindRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events GROUP BY kind");
-  const kindTodayRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? GROUP BY kind", [todayStart]);
-  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
-  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
-  for (const r of kindRows) if (totals[r.kind] != null) totals[r.kind] = Number(r.n) || 0;
-  for (const r of kindTodayRows) if (todays[r.kind] != null) todays[r.kind] = Number(r.n) || 0;
-
-  /* 익명 일별 지표 — 오늘/누적 + 최근 14일 추이 */
-  const metricRows = await dbAll(env, "SELECT metric, SUM(count) AS n FROM daily_metrics GROUP BY metric");
-  const metricTodayRows = await dbAll(env, "SELECT metric, SUM(count) AS n FROM daily_metrics WHERE day = ? GROUP BY metric", [kstDay(Date.now())]);
-  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
-  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
-  for (const r of metricRows) if (metricTotals[r.metric] != null) metricTotals[r.metric] = Number(r.n) || 0;
-  for (const r of metricTodayRows) if (metricTodays[r.metric] != null) metricTodays[r.metric] = Number(r.n) || 0;
-
-  /* 최근 14일 추이 — KST 날짜로 버킷 */
-  const userRows14 = await dbAll(env, "SELECT created_at, last_seen_at FROM users WHERE created_at >= ? OR last_seen_at >= ?", [start14, start14]);
-  for (const r of userRows14) {
-    if (r.created_at >= start14) { const i = dayIndex[kstDay(r.created_at)]; if (i != null) days[i].newUsers++; }
-    if (r.last_seen_at >= start14) { const i = dayIndex[kstDay(r.last_seen_at)]; if (i != null) days[i].active++; }
-  }
-  const ev14 = await dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind IN ('exam_result','saju','tarot')", [start14]);
-  for (const r of ev14) {
-    const i = dayIndex[kstDay(r.created_at)];
-    if (i == null) continue;
-    if (r.kind === "exam_result") days[i].exams++;
-    else if (r.kind === "saju") days[i].saju++;
-    else if (r.kind === "tarot") days[i].tarot++;
-  }
-  const met14 = await dbAll(env, "SELECT day, metric, count FROM daily_metrics WHERE day >= ?", [daysList[0]]);
-  for (const r of met14) {
-    const i = dayIndex[r.day];
-    if (i == null) continue;
-    if (r.metric === "uv_total") days[i].uv = Number(r.count) || 0;
-    else if (r.metric === "ad_start") days[i].adStart = Number(r.count) || 0;
-    else if (r.metric === "ad_done") days[i].adDone = Number(r.count) || 0;
-  }
-
   /* 주별 8주 · 월별 12개월 추이 — KST 월~일 주 / 달력월 합산 (2026-12-23) */
-  const todayK = kstDay(Date.now());
   const curWeekMon = kstWeekStartDay(todayK);
   const weeksList = [];
   for (let i = 7; i >= 0; i--) weeksList.push(addDaysDay(curWeekMon, -7 * i));
@@ -839,24 +798,94 @@ async function adminStats(request, env) {
   months.forEach((m, i) => { monthIdx[m.key] = i; });
   const firstMonthDay = monthsList[0] + "-01";
   const firstMonthIso = kstDayIso(firstMonthDay);
-  const metAgg = await dbAll(env, "SELECT day, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric = 'uv_total' GROUP BY day", [firstMonthDay]);
-  for (const r of metAgg) {
+  const monthK = todayK.slice(0, 7);
+  const monthStartIso = kstDayIso(monthK + "-01");
+
+  /* 모든 읽기 쿼리를 한 번에 병렬 실행 — 직렬 20여 회 D1 왕복을 1회 왕복 시간으로 줄인다 (2026-12-23) */
+  const [
+    userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
+    metAgg, evAgg, newUserAgg, adDoneMonthRow, kindMonthRows, userRows, cntRows, evRows
+  ] = await Promise.all([
+    dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
+    dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
+    dbAll(env, "SELECT kind, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today FROM events GROUP BY kind", [todayStart]),
+    dbAll(env, "SELECT metric, SUM(count) AS n, SUM(CASE WHEN day = ? THEN count ELSE 0 END) AS today FROM daily_metrics GROUP BY metric", [todayK]),
+    dbAll(env, "SELECT created_at, last_seen_at FROM users WHERE created_at >= ? OR last_seen_at >= ?", [start14, start14]),
+    dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind IN ('exam_result','saju','tarot')", [start14]),
+    dbAll(env, "SELECT day, metric, count FROM daily_metrics WHERE day >= ?", [daysList[0]]),
+    dbAll(env, "SELECT day, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric = 'uv_total' GROUP BY day", [firstMonthDay]),
+    dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]),
+    dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]),
+    dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM daily_metrics WHERE day >= ? AND metric = 'ad_done'", [monthK + "-01"]),
+    dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain','photo_explain_db') GROUP BY kind", [monthStartIso]),
+    dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
+      "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500"),
+    dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind"),
+    dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60")
+  ]);
+
+  let totalUserCount = 0, newTodayCount = 0, activeTodayCount = 0;
+  const providers = { kakao: 0, google: 0, naver: 0, other: 0 };
+  for (const r of (userAggRows || [])) {
+    const n = Number(r.n) || 0;
+    totalUserCount += n; newTodayCount += Number(r.new_today) || 0; activeTodayCount += Number(r.active_today) || 0;
+    if (providers[r.provider] != null) providers[r.provider] = n;
+    else providers.other += n;
+  }
+  const totalUsers = { n: totalUserCount };
+  const newToday = { n: newTodayCount };
+  const activeToday = { n: activeTodayCount };
+  const stateUsers = stateUsersRow || { n: 0 };
+
+  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
+  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
+  for (const r of (kindRows || [])) {
+    if (totals[r.kind] != null) { totals[r.kind] = Number(r.n) || 0; todays[r.kind] = Number(r.today) || 0; }
+  }
+
+  /* 익명 일별 지표 — 오늘/누적 */
+  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
+  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0 };
+  for (const r of (metricRows || [])) {
+    if (metricTotals[r.metric] != null) { metricTotals[r.metric] = Number(r.n) || 0; metricTodays[r.metric] = Number(r.today) || 0; }
+  }
+
+  /* 최근 14일 추이 — KST 날짜로 버킷 */
+  for (const r of (userRows14 || [])) {
+    if (r.created_at >= start14) { const i = dayIndex[kstDay(r.created_at)]; if (i != null) days[i].newUsers++; }
+    if (r.last_seen_at >= start14) { const i = dayIndex[kstDay(r.last_seen_at)]; if (i != null) days[i].active++; }
+  }
+  for (const r of (ev14 || [])) {
+    const i = dayIndex[kstDay(r.created_at)];
+    if (i == null) continue;
+    if (r.kind === "exam_result") days[i].exams++;
+    else if (r.kind === "saju") days[i].saju++;
+    else if (r.kind === "tarot") days[i].tarot++;
+  }
+  for (const r of (met14 || [])) {
+    const i = dayIndex[r.day];
+    if (i == null) continue;
+    if (r.metric === "uv_total") days[i].uv = Number(r.count) || 0;
+    else if (r.metric === "ad_start") days[i].adStart = Number(r.count) || 0;
+    else if (r.metric === "ad_done") days[i].adDone = Number(r.count) || 0;
+  }
+
+  /* 주별 8주 · 월별 12개월 버킷 */
+  for (const r of (metAgg || [])) {
     const n = Number(r.n) || 0;
     const wi = weekIdx[kstWeekStartDay(r.day)];
     if (wi != null) weeks[wi].uv += n;
     const mi = monthIdx[String(r.day || "").slice(0, 7)];
     if (mi != null) months[mi].uv += n;
   }
-  const evAgg = await dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]);
-  for (const r of evAgg) {
+  for (const r of (evAgg || [])) {
     const day = kstDay(r.created_at);
     const wi = weekIdx[kstWeekStartDay(day)];
     if (wi != null) weeks[wi].exams++;
     const mi = monthIdx[day.slice(0, 7)];
     if (mi != null) months[mi].exams++;
   }
-  const newUserAgg = await dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]);
-  for (const r of newUserAgg) {
+  for (const r of (newUserAgg || [])) {
     const day = kstDay(r.created_at);
     const wi = weekIdx[kstWeekStartDay(day)];
     if (wi != null) weeks[wi].newUsers++;
@@ -864,29 +893,20 @@ async function adminStats(request, env) {
     if (mi != null) months[mi].newUsers++;
   }
 
-  /* 이달 예상 순익(추정) — KST 이번 달 광고/AI 이벤트 × 추정 단가 (공식 수익은 AdMob 콘솔) */
-  const monthK = todayK.slice(0, 7);
-  const monthStartIso = kstDayIso(monthK + "-01");
-  const adDoneMonthRow = (await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM daily_metrics WHERE day >= ? AND metric = 'ad_done'", [monthK + "-01"])) || { n: 0 };
-  /* AI 폴백(photo_explain)만 원가 6.4원 차감(8.6원)·기출 DB 매칭(photo_explain_db, 0원 OCR)은 보상형 15원 전액 */
-  const kindMonthRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain','photo_explain_db') GROUP BY kind", [monthStartIso]);
+  /* 이달 예상 수익(추정) — KST 이번 달 광고 이벤트 × 추정 단가 (원가 차감 없음 · 공식 수익은 AdMob 콘솔) */
   const monthCnt = { exam_result: 0, photo_explain: 0, photo_explain_db: 0 };
-  for (const r of kindMonthRows) if (monthCnt[r.kind] != null) monthCnt[r.kind] = Number(r.n) || 0;
-  const estMonth = { adDone: Number(adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain, photoDb: monthCnt.photo_explain_db };
-  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + estMonth.photo * EST_KRW.photoMargin + estMonth.photoDb * EST_KRW.photoDbMargin);
+  for (const r of (kindMonthRows || [])) if (monthCnt[r.kind] != null) monthCnt[r.kind] = Number(r.n) || 0;
+  const estMonth = { adDone: Number(adDoneMonthRow && adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain, photoDb: monthCnt.photo_explain_db };
+  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + (estMonth.photo + estMonth.photoDb) * EST_KRW.photoReward);
   const estToday = { adDone: metricTodays.ad_done || 0, examRewarded: todays.exam_result || 0, photo: todays.photo_explain || 0, photoDb: todays.photo_explain_db || 0 };
-  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + estToday.photo * EST_KRW.photoMargin + estToday.photoDb * EST_KRW.photoDbMargin);
+  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + (estToday.photo + estToday.photoDb) * EST_KRW.photoReward);
 
-  const userRows = await dbAll(env,
-    "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
-    "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500");
   const perUid = {};
-  const cntRows = await dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind");
-  for (const r of cntRows) {
+  for (const r of (cntRows || [])) {
     const o = perUid[r.uid] || (perUid[r.uid] = {});
     o[r.kind] = Number(r.n) || 0;
   }
-  const users = userRows.map((r) => {
+  const users = (userRows || []).map((r) => {
     const c = perUid[r.uid] || {};
     return {
       uid: r.uid, uid8: String(r.uid || "").slice(0, 8),
@@ -899,10 +919,9 @@ async function adminStats(request, env) {
   });
   const nickOf = {};
   for (const u of users) nickOf[u.uid] = u.nick;
-  const evRows = await dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60");
-  const events = evRows.map((r) => ({ ts: r.created_at, uid8: String(r.uid || "").slice(0, 8), nick: nickOf[r.uid] || "", kind: r.kind, detail: r.detail || "" }));
+  const events = (evRows || []).map((r) => ({ ts: r.created_at, uid8: String(r.uid || "").slice(0, 8), nick: nickOf[r.uid] || "", kind: r.kind, detail: r.detail || "" }));
 
-  return json({
+  const payload = {
     ok: true, generatedAt: now,
     summary: {
       users: Number(totalUsers.n) || 0, newToday: Number(newToday.n) || 0, activeToday: Number(activeToday.n) || 0,
@@ -928,7 +947,9 @@ async function adminStats(request, env) {
     months: months,
     users: users,
     events: events,
-  });
+  };
+  ADMIN_STATS_CACHE = { at: Date.now(), data: payload };
+  return json(payload);
 }
 
 /* ---------- admin page (서버에서 인증 확인 후에만 대시보드 HTML) ---------- */
@@ -937,52 +958,55 @@ function adminPage(authed) {
     '<meta name="robots" content="noindex,nofollow"><title>보험설계사 쪽집게 · 관리자</title>' +
     '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">' +
     '<style>' +
-    "*{box-sizing:border-box}body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;letter-spacing:-.02em}" +
-    ".wrap{max-width:1120px;margin:0 auto;padding:18px 14px 76px}" +
-    ".top{display:flex;align-items:center;gap:12px;margin-bottom:14px}" +
+    "*,*:before,*:after{box-sizing:border-box}html,body{max-width:100%;width:100%;overflow-x:hidden;overscroll-behavior-x:none}" +
+    "body{margin:0;background:#F1F5F9;color:#0F172A;font-family:Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;letter-spacing:-.02em}" +
+    "img{max-width:100%}" +
+    ".wrap{width:100%;max-width:1120px;min-width:0;margin:0 auto;padding:18px 14px 76px}" +
+    ".top{display:flex;align-items:center;gap:12px;margin-bottom:14px;max-width:100%;min-width:0}" +
     ".brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}" +
     ".brand img{width:36px;height:36px;border-radius:11px;flex:0 0 auto}" +
-    ".brand .tt{min-width:0}.brand .ttl{display:flex;align-items:center;gap:6px;white-space:nowrap}" +
-    ".brand .ttl b{font-size:17px;font-weight:900;letter-spacing:-.03em;white-space:nowrap}" +
+    ".brand .tt{min-width:0;max-width:100%;overflow:hidden}.brand .ttl{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}" +
+    ".brand .ttl b{font-size:17px;font-weight:900;letter-spacing:-.03em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}" +
     ".brand .badge{display:inline-block;font-size:10px;font-weight:900;color:#0369A1;background:#E0F2FE;border:1px solid #BAE6FD;border-radius:99px;padding:2px 7px;line-height:1.25;white-space:nowrap}" +
     ".brand .sub{display:block;font-size:11px;color:#64748B;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
-    ".topbtns{display:flex;gap:6px;align-items:center;flex:0 0 auto}" +
-    ".btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #D5DFEA;background:#fff;border-radius:10px;padding:0 12px;height:36px;font-size:12.5px;font-weight:800;color:#334155;cursor:pointer;text-decoration:none;white-space:nowrap;font-family:inherit;line-height:1}" +
+    ".topbtns{display:flex;gap:6px;align-items:center;flex:0 0 auto;max-width:100%;min-width:0}" +
+    ".btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #D5DFEA;background:#fff;border-radius:10px;padding:0 12px;height:36px;font-size:12.5px;font-weight:800;color:#334155;cursor:pointer;text-decoration:none;white-space:nowrap;font-family:inherit;line-height:1;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}" +
     ".btn:active{background:#F1F5F9}" +
     ".btn.pri{background:#0F172A;color:#fff;border-color:#0F172A}" +
-    ".card{background:#fff;border:1px solid #E5ECF4;border-radius:16px;padding:15px;box-shadow:0 3px 12px rgba(15,23,42,.045)}" +
+    ".card{background:#fff;border:1px solid #E5ECF4;border-radius:16px;padding:15px;box-shadow:0 3px 12px rgba(15,23,42,.045);width:100%;max-width:100%;min-width:0}" +
     ".login{max-width:380px;margin:9vh auto 0}.login h1{margin:0 0 4px;font-size:21px;font-weight:800}" +
     ".login p{margin:0 0 16px;font-size:12.5px;color:#64748B;line-height:1.6}" +
     ".fld{display:block;margin-bottom:11px}.fld span{display:block;font-size:11.5px;font-weight:800;color:#475569;margin-bottom:5px}" +
     ".fld input{width:100%;height:46px;border:1.4px solid #CBD5E1;border-radius:12px;padding:0 13px;font-size:15px;font-weight:700}" +
     ".err{min-height:18px;color:#DC2626;font-size:12px;font-weight:800;margin-bottom:8px}" +
-    ".stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:6px}" +
-    ".st{position:relative;background:#fff;border:1px solid #E5ECF4;border-radius:14px;padding:13px 13px 11px;box-shadow:0 2px 8px rgba(15,23,42,.035);overflow:hidden}" +
+    ".stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:6px;width:100%;max-width:100%;min-width:0}" +
+    ".st{position:relative;background:#fff;border:1px solid #E5ECF4;border-radius:14px;padding:13px 13px 11px;box-shadow:0 2px 8px rgba(15,23,42,.035);overflow:hidden;min-width:0;max-width:100%}" +
     ".st:before{content:\"\";position:absolute;left:0;right:0;top:0;height:3px;background:#E2E8F0}" +
     ".st.c-sky:before{background:#0EA5E9}.st.c-mint:before{background:#10B981}.st.c-violet:before{background:#7C3AED}.st.c-amber:before{background:#F59E0B}" +
     ".st small{display:block;font-size:11.5px;font-weight:800;color:#64748B;line-height:1.3}" +
-    ".st b{display:block;font-size:23px;font-weight:900;line-height:1.12;margin-top:5px;font-variant-numeric:tabular-nums;letter-spacing:-.04em}" +
+    ".st b{display:block;font-size:23px;font-weight:900;line-height:1.12;margin-top:5px;font-variant-numeric:tabular-nums;letter-spacing:-.04em;overflow-wrap:anywhere;min-width:0}" +
     ".st b.adpair{display:flex;align-items:baseline;gap:4px;font-size:21px}.st b.adpair em{font-style:normal}" +
     ".st i{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#64748B;margin-top:4px;line-height:1.45;word-break:keep-all}" +
-    ".note{font-size:10.5px;font-weight:700;color:#7C8798;margin:2px 2px 12px;line-height:1.5;word-break:keep-all}" +
-    ".grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:12px}" +
-    ".h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px}.h small{font-size:11px;color:#64748B;font-weight:700}" +
+    ".st.sk b{width:72%;height:22px;border-radius:6px;background:#E2E8F0;animation:skp 1.1s ease-in-out infinite}.st.sk i{color:#CBD5E1}@keyframes skp{50%{opacity:.45}}" +
+    ".note{font-size:10.5px;font-weight:700;color:#7C8798;margin:2px 2px 12px;line-height:1.5;word-break:keep-all;max-width:100%;overflow-wrap:anywhere}" +
+    ".grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:12px;width:100%;max-width:100%;min-width:0}" +
+    ".h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px;max-width:100%;min-width:0}.h small{font-size:11px;color:#64748B;font-weight:700;min-width:0}" +
     ".seg{display:inline-flex;margin-left:auto;background:#EEF2F7;border-radius:9px;padding:2px;gap:2px}.seg button{border:0;background:transparent;font-family:inherit;font-size:11px;font-weight:800;color:#64748B;padding:5px 10px;border-radius:7px;cursor:pointer;line-height:1}.seg button.on{background:#fff;color:#0F172A;box-shadow:0 1px 4px rgba(15,23,42,.14)}.seg button:focus-visible{outline:2px solid #0EA5E9;outline-offset:1px}" +
-    ".bars{display:flex;align-items:flex-end;gap:3px;height:116px;padding-top:2px}" +
+    ".bars{display:flex;align-items:flex-end;gap:3px;height:116px;padding-top:2px;width:100%;max-width:100%;min-width:0;overflow:hidden}" +
     ".col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0}" +
     ".col .bar{width:100%;max-width:18px;background:#0EA5E9;border-radius:4px 4px 2px 2px;min-height:2px;transition:height .3s}" +
     ".col .bar.exam{background:#7C3AED}.col .bar.new{background:#F59E0B}" +
     ".col .lb{font-size:8.5px;color:#94A3B8;font-weight:700;white-space:nowrap;line-height:1.2;height:11px}" +
     ".col .lb.hide{visibility:hidden}" +
-    ".cols{display:flex;gap:4px}.cols .c{flex:1;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 4px;background:#F8FAFC;border-radius:8px}.cols .c b{display:block;font-size:14px;color:#0F172A}" +
-    ".tbl{width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;padding:8px 6px;font-size:10.5px;color:#64748B;border-bottom:1px solid #E2E8F0;white-space:nowrap}" +
+    ".cols{display:flex;gap:4px;max-width:100%;min-width:0}.cols .c{flex:1;min-width:0;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 4px;background:#F8FAFC;border-radius:8px;overflow:hidden}.cols .c b{display:block;font-size:14px;color:#0F172A;overflow-wrap:anywhere}" +
+    ".tbl{width:100%;max-width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;padding:8px 6px;font-size:10.5px;color:#64748B;border-bottom:1px solid #E2E8F0;white-space:nowrap}" +
     ".tbl td{padding:8px 6px;border-bottom:1px solid #F1F5F9;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}" +
     ".tbl tr:hover td{background:#F8FAFC}.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900}" +
     ".k{background:#FEE500;color:#3C1E1E}.g{background:#E0F2FE;color:#0369A1}.n{background:#DCFCE7;color:#166534}.o{background:#E2E8F0;color:#334155}" +
     ".num{font-variant-numeric:tabular-nums}.muted{color:#94A3B8;font-weight:700}" +
     ".search{width:240px;height:34px;border:1px solid #CBD5E1;border-radius:10px;padding:0 10px;font-size:12px;font-weight:700;margin-left:auto}" +
-    ".scroll{max-height:420px;overflow:auto;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}" +
-    ".ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:9px 0;border-bottom:1px solid #F1F5F9;font-size:12px;font-weight:700;color:#334155;min-width:0}" +
+    ".scroll{max-width:100%;min-width:0;max-height:420px;overflow:auto;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}" +
+    ".ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:9px 0;border-bottom:1px solid #F1F5F9;font-size:12px;font-weight:700;color:#334155;min-width:0;max-width:100%}" +
     ".ev .ev-main{flex:1 1 auto;min-width:0;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.4}" +
     ".ev time{flex:0 0 auto;margin-left:auto;color:#94A3B8;font-weight:700;font-size:10.5px;white-space:nowrap;font-variant-numeric:tabular-nums}" +
     ".ev .ev-sum{flex:1 1 100%;min-width:0;font-size:11.5px;font-weight:700;color:#64748B;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45}" +
@@ -990,7 +1014,7 @@ function adminPage(authed) {
     "@media(max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}" +
     "@media(max-width:760px){.wrap{padding:14px 12px 76px}.top{flex-wrap:wrap;gap:10px;margin-bottom:12px}.brand{flex:1 1 100%}.topbtns{flex:1 1 100%}.topbtns .btn{flex:1 1 0;height:36px;padding:0 6px;font-size:12.5px}.stats{gap:8px}.st{padding:12px 12px 10px}.st small{font-size:11px}.st b{font-size:22px}.st b.adpair{font-size:20px}.st i{font-size:10px}.card{padding:13px}.h{flex-wrap:wrap;gap:4px 8px}.search{width:100%;margin-left:0}.bars{height:116px;gap:2px}.col .bar{max-width:14px}" +
     ".tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}" +
-    ".tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;padding:11px 2px;border-bottom:1px solid #E2E8F0}" +
+    ".tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;padding:11px 2px;border-bottom:1px solid #E2E8F0;width:100%;max-width:100%;min-width:0}" +
     ".tbl td{max-width:none;overflow:visible;text-overflow:clip;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;border:0;padding:0;font-size:11.5px;line-height:1.35;min-width:0}" +
     ".tbl td::before{content:attr(data-l);display:block;font-size:9.5px;font-weight:800;color:#94A3B8;margin-bottom:1px;letter-spacing:-.01em}" +
     ".tbl td.u-nick{grid-column:span 2;font-size:13px;color:#0F172A}.tbl td.u-nick::before{display:none}" +
@@ -1027,7 +1051,7 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 순익(추정)은 전면광고 완료 6원 · 보상형(모의고사 채점) 15원 · DB 매칭 15원(0원 OCR) · AI 폴백 8.6원(보상형 15원 - AI 원가 6.4원) 기준의 추정치입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 수익(추정)은 전면광고 완료 6원 · 보상형 15원 · 사진 해설 15원 기준 추정치이며, 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1046,7 +1070,7 @@ function adminPage(authed) {
     "function dt(s){if(!s)return \"-\";var d=new Date(s);if(isNaN(d))return \"-\";var p=function(n){return (n<10?\"0\":\"\")+n;};return d.getFullYear()+\".\"+p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
     "var num=function(v){return Number(v||0).toLocaleString();};" +
     "var PK={kakao:\"k\",google:\"g\",naver:\"n\"};var PN={kakao:\"카카오\",google:\"구글\",naver:\"네이버\"};" +
-    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설 (OpenAI)\",photo_explain_db:\"기출 DB 해설 (0원)\"};" +
+    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설\",photo_explain_db:\"기출 DB 해설\"};" +
     "function renderChart(){if(!DATA)return;var rows,tit;if(CHM==='w'){rows=DATA.weeks||[];tit='최근 8주 추이';}else if(CHM==='m'){rows=DATA.months||[];tit='최근 12개월 추이';}else{rows=DATA.days||[];tit='최근 14일 추이';}" +
     "$(\"chTitle\").textContent=tit;" +
     "var maxE=1;rows.forEach(function(x){maxE=Math.max(maxE,x.uv||0,x.exams||0,x.newUsers||0);});" +
@@ -1056,7 +1080,7 @@ function adminPage(authed) {
     "var tip=(x.key||x.day)+(CHM==='w'?' 주':'')+' · 방문 '+(x.uv||0)+' · 시험 '+(x.exams||0)+' · 신규 '+(x.newUsers||0);" +
     "return '<div class=\"col\" title=\"'+tip+'\"><div class=\"bar\" style=\"height:'+hu+'px\"></div><div class=\"bar exam\" style=\"height:'+he+'px\"></div><div class=\"bar new\" style=\"height:'+hn+'px\"></div><div class=\"lb'+(CHM==='d'&&i%2===1?' hide':'')+'\">'+lb+'</div></div>';" +
     "}).join(\"\");}" +
-    "function render(d){DATA=d;var s=d.summary;" +
+    "function render(d){DATA=d;var s=d.summary;try{if(!d.cached)localStorage.setItem(\"sonhae_admin_stats.v1\",JSON.stringify(d));}catch(e){}" +
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var cards=[" +
     " [\"총 가입자\",num(s.users),\"오늘 신규 \"+(s.newToday||0)+\"명\",\"c-violet\"]," +
@@ -1067,11 +1091,11 @@ function adminPage(authed) {
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
     " [\"타로 조회\",num(s.tarotTotal),\"오늘 \"+(s.tarotToday||0)+\"회\",\"c-violet\"]," +
-    " [\"기출 DB 해설 (0원)\",num(s.photoDbTotal),\"오늘 \"+(s.photoDbToday||0)+\"회 · 기기 OCR 매칭 · 무제한\",\"c-mint\"]," +
-    " [\"AI 사진 해설 (OpenAI 폴백)\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 기출 DB 미일치만\",\"c-violet\"]," +
+    " [\"기출 DB 해설\",num(s.photoDbTotal),\"오늘 \"+(s.photoDbToday||0)+\"회 · 기기 OCR 매칭\",\"c-mint\"]," +
+    " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
-    " [\"이달 예상 순익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · 0원 DB 매칭 반영 · AI 폴백만 원가 차감 · 공식은 AdMob\",\"c-mint\"]" +
+    " [\"이달 예상 수익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · 공식은 AdMob\",\"c-mint\"]" +
     "];" +
     "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b><i>'+esc(c[2])+'</i></div>';}).join(\"\");" +
     "renderChart();" +
@@ -1084,18 +1108,20 @@ function adminPage(authed) {
     "if(e.kind===\"drill_result\"){var m=d.mode===\"blank\"?\"핵심카드\":\"OX\";return m+(d.total!=null&&d.right!=null?\" \"+d.right+\"/\"+d.total+\" 정답\":\"\");}" +
     "if(e.kind===\"part_result\"){var pn=PARTN[d.part]||\"파트\";return pn+(d.set!=null?\" \"+(d.set+1)+\"세트\":\"\");}" +
     "if(e.kind===\"saju\")return \"사주팔자 풀이\";if(e.kind===\"tarot\")return \"타로 3장 운세\";" +
-    "if(e.kind===\"photo_explain\"){var cf=d.confidence===\"high\"?\"신뢰도 높음\":d.confidence===\"medium\"?\"신뢰도 보통\":\"신뢰도 낮음\";return \"사진 AI 해설 · \"+cf+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
-    "if(e.kind===\"photo_explain_db\"){return \"기출 DB 일치 · 정확도 높음 · 0원\"+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
+    "if(e.kind===\"photo_explain\"){var cf=d.confidence===\"high\"?\"신뢰도 높음\":d.confidence===\"medium\"?\"신뢰도 보통\":\"신뢰도 낮음\";return \"사진 AI 해설 · \"+cf+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}" +
+    "if(e.kind===\"photo_explain_db\"){return \"기출 DB 일치 · 정확도 높음\"+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
     "var rows=DATA.users.filter(function(u){return !q||(u.nick||\"\").toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
     "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){return '<tr><td class=\"u-nick\" data-l=\"닉네임\">'+esc(u.nick||\"수험생\")+'</td><td data-l=\"경로\"><span class=\"pill '+(PK[u.provider]||\"o\")+'\">'+esc(PN[u.provider]||u.provider)+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+dt(u.createdAt)+'</td><td class=\"num\" data-l=\"최근 접속\">'+dt(u.lastSeenAt)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num\" data-l=\"기록\">'+(u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\")+'</td></tr>';}).join(\"\"):'<tr><td colspan=\"11\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
-    "function load(){fetch(\"/api/admin/stats\",{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +
+    "var CACHE_KEY=\"sonhae_admin_stats.v1\";function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY)||\"null\");return (o&&o.ok)?o:null;}catch(e){return null;}}" +
+    "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
+    "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +
     "var seg=$(\"chSeg\");if(seg){seg.addEventListener(\"click\",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-m]'):null;if(!b)return;CHM=b.getAttribute('data-m')||'d';Array.prototype.forEach.call(seg.querySelectorAll('button'),function(x){var on=(x===b);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});renderChart();});}" +
-    "$(\"usearch\").addEventListener(\"input\",renderUsers);$(\"arefresh\").onclick=load;" +
+    "$(\"usearch\").addEventListener(\"input\",renderUsers);$(\"arefresh\").onclick=function(){load(true);};" +
     "$(\"aout\").onclick=function(){fetch(\"/api/admin/logout\",{method:\"POST\",credentials:\"same-origin\"}).then(function(){location.reload();});};" +
-    "load();setInterval(load,30000);" +
+    "var cached=cacheGet();if(cached){render(cached);$(\"genAt\").textContent=\"저장된 값을 먼저 표시 · 최신 데이터 불러오는 중…\";}else{skeleton();}load(false);setInterval(function(){load(false);},30000);" +
     "})();" +
     '</script></body></html>';
 }
