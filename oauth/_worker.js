@@ -1204,6 +1204,53 @@ async function handleApi(request, env, url) {
   return json({ ok: false, error: "not_found" }, null, 404);
 }
 
+/* ---------- 일반 웹 브라우저 차단 — Google Play 앱 설치 안내(화이트·쿨그레이 미니멀) ----------
+   - 안드로이드 앱 WebView 1.0.0~1.1.1 은 모두 UA 끝에 "SonhaeAndroid/x.y.z" 를 붙이고 window.AndroidAd 브리지를 노출한다.
+   - 서버에서 판별할 수 있는 것은 UA 뿐이므로 UA의 SonhaeAndroid/ 로 앱을 통과시킨다.
+   - 일반 웹 통과 예외: /admin 에서 로그인한 관리자(서명 쿠키 sonhae_admin) · ?admin=1(30일 쿠키 sonhae_webpass=1).
+   - /privacy.html · /app-ads.txt · /api/* · 이미지/JS/CSS/음성/JSON 등 정적 파일은 라우팅 자체가 다르므로 그대로 통과. */
+const WEB_APPS_GO = "https://play.google.com/store/apps/details?id=com.ilhajob.sonhae";
+function isAppWebView(request) {
+  const ua = request.headers.get("user-agent") || "";
+  return /SonhaeAndroid\/\d/i.test(ua);
+}
+function hasWebpassCookie(request) {
+  const c = request.headers.get("cookie") || "";
+  return /(?:^|;\s*)sonhae_webpass=1(?:;|$)/.test(c);
+}
+function webBlockedPage() {
+  const playIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3.2c0-.9 1-1.5 1.8-1L19.6 11c.7.4.7 1.5 0 1.9L5.8 21.8c-.8.5-1.8-.1-1.8-1V3.2Z"/></svg>';
+  return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+    '<meta name="robots" content="noindex,nofollow"><title>보험설계사 쪽집게 · 앱 설치 안내</title>' +
+    '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">' +
+    '<style>' +
+    "*,*:before,*:after{box-sizing:border-box}" +
+    "html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;background:#F3F5F9;color:#0F172A;-webkit-text-size-adjust:100%}" +
+    "body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;font-family:Pretendard,-apple-system,BlinkMacSystemFont,\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;letter-spacing:-.02em}" +
+    ".wrap{width:100%;max-width:440px;padding:28px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:18px}" +
+    ".card{width:100%;background:#fff;border:1px solid #E4E9F1;border-radius:24px;padding:34px 22px 26px;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,.05)}" +
+    ".ic{width:88px;height:88px;border-radius:23px;display:block;margin:0 auto 16px;box-shadow:0 8px 22px rgba(15,23,42,.12)}" +
+    "h1{margin:0;font-size:22px;font-weight:900;letter-spacing:-.04em}" +
+    ".lead{margin:10px 0 0;font-size:14.5px;line-height:1.68;color:#5B6577;font-weight:600;word-break:keep-all}" +
+    ".play{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:58px;margin-top:24px;padding:0 14px;border-radius:16px;background:#111827;color:#fff;text-decoration:none;font-size:16px;font-weight:900;letter-spacing:-.03em;box-shadow:0 8px 20px rgba(17,24,39,.2)}" +
+    ".play:active{transform:translateY(1px);background:#1F2937}.play svg{flex:0 0 auto}" +
+    ".hint{margin:12px 0 0;font-size:11.5px;color:#94A3B8;font-weight:700}" +
+    ".foot{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:700;color:#8A94A6}" +
+    ".foot a{color:#64748B;text-decoration:none;padding:6px 4px}.foot i{width:1px;height:10px;background:#CBD5E1}" +
+    "@media(max-width:359px){.card{padding:28px 16px 22px}.play{font-size:15px}}" +
+    '</style></head><body>' +
+    '<main class="wrap">' +
+    '<section class="card">' +
+    '<img class="ic" src="/icons/icon-192.png" alt="보험설계사 쪽집게 앱 아이콘">' +
+    '<h1>보험설계사 쪽집게</h1>' +
+    '<p class="lead">기출문제 풀이·오답노트·AI 사진 해설은<br>Google Play 공식 앱에서 무료로 이용할 수 있어요.</p>' +
+    '<a class="play" id="playInstall" href="' + WEB_APPS_GO + '" target="_blank" rel="noopener">' + playIcon + '<span>Google Play에서 무료 설치</span></a>' +
+    '<p class="hint">이미 앱을 설치하셨다면 앱을 열어 주세요.</p>' +
+    '</section>' +
+    '<nav class="foot"><a href="/privacy.html">개인정보처리방침</a><i></i><a href="/admin">관리자</a></nav>' +
+    '</main></body></html>';
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1211,6 +1258,21 @@ export default {
     if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html") {
       const sess = await adminSession(request, env);
       return html(adminPage(!!sess));
+    }
+    /* 일반 웹 브라우저는 앱 첫 화면(/)·index.html 대신 앱 설치 안내만 본다. 앱 WebView·관리자는 통과. */
+    if ((url.pathname === "/" || url.pathname === "/index.html") && (request.method === "GET" || request.method === "HEAD")) {
+      const adminParam = url.searchParams.get("admin") === "1";
+      if (!isAppWebView(request) && !hasWebpassCookie(request) && !adminParam) {
+        const sess = await adminSession(request, env);
+        if (!sess) return html(webBlockedPage());
+      }
+      const res = await env.ASSETS.fetch(request);
+      if (adminParam) {
+        const headers = new Headers(res.headers);
+        headers.append("Set-Cookie", "sonhae_webpass=1; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure");
+        return new Response(res.body, { status: res.status, headers });
+      }
+      return res;
     }
     return env.ASSETS.fetch(request);
   },

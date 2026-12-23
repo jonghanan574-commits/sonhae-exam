@@ -78,7 +78,9 @@ console.log("[0] providers · static");
   eq(d && d.google, true, "google enabled");
   eq(d && d.naver, false, "naver not configured");
   const st = await workerFetch(req("/"), env);
-  eq(await bodyText(st), "ASSET:/", "static pass-through");
+  ok((await bodyText(st)).includes("Google Play에서 무료 설치"), "general browser GET / → install landing");
+  const stApp = await workerFetch(req("/", { headers: { "user-agent": "Mozilla/5.0 SonhaeAndroid/1.1.1" } }), env);
+  eq(await bodyText(stApp), "ASSET:/", "app WebView GET / → static pass-through");
   const nf = await workerFetch(req("/api/nope"), env);
   eq(nf.status, 404, "unknown api 404");
 }
