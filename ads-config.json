@@ -1,7 +1,7 @@
 {
   "app": "보험설계사 쪽집게",
   "package": "com.ilhajob.sonhae",
-  "updatedAt": "2026-12-22",
+  "updatedAt": "2026-12-23",
   "admob": {
     "appId": "ca-app-pub-8027085294061970~5869813195",
     "interstitial": {
@@ -9,6 +9,16 @@
       "unitId": "ca-app-pub-8027085294061970/8455100583",
       "format": "interstitial",
       "reasons": ["exam_result", "drill_result", "part_result", "saju", "tarot"]
+    },
+    "rewarded": {
+      "name": "채점_보상형",
+      "unitId": "ca-app-pub-8027085294061970/8111625272",
+      "format": "rewarded",
+      "rewardAmount": 1,
+      "rewardItem": "result",
+      "reasons": ["exam_result", "drill_result", "part_result", "saju", "tarot"],
+      "optIn": "사용자가 '광고 보고 결과·해설 보기' 버튼을 직접 눌렀을 때만 호출한다(AdMob 보상형 정책). 1.0.2(versionCode 4)부터 지원.",
+      "fallback": "미로드/표시 실패(shown=false)면 전면광고(showInterstitial) 또는 결과 바로 열기로 폴백한다. 중도 닫기(earned=false)면 보상(해설)을 열지 않는다."
     },
     "banner": {
       "name": "하단_고정_배너",
@@ -19,6 +29,7 @@
   "androidBridge": {
     "object": "window.AndroidAd",
     "showInterstitial": "window.AndroidAd.showInterstitial(reason) — reason: exam_result | drill_result | part_result | saju | tarot. 광고가 닫히면 네이티브에서 window.__sonhaeAdClosed(reason) 호출(또는 Promise 반환). 웹에는 브릿지가 없어 즉시 결과가 열린다.",
+    "showRewarded": "window.AndroidAd.showRewarded(reason) — reason: exam_result | drill_result | part_result | saju | tarot. 반환값 true=보상형 광고를 띄우고 결과를 window.__sonhaeRewardedResult(reason, earned, shown) 로 알려 준다. false=지금 띄울 수 없음(미로드·다른 광고 표시 중·구버전) → 웹은 전면광고 또는 결과 바로 열기로 폴백. earned=true 는 끝까지 보고 보상을 받음, shown=false 는 표시 실패.",
     "requestReview": "window.AndroidAd.requestReview() — 시험 결과가 합격 기준(60점 이상)을 충족하면 기기당 1회 호출. Google Play In-App Review API에 연결.",
     "showBanner": "window.AndroidAd.showBanner(unitId) — 홈, 모의고사 목록, 오답노트, 합격통계에서 표시. 배너 위치와 여백은 Android에서 관리한다.",
     "hideBanner": "window.AndroidAd.hideBanner() — 문제 풀이와 전체 화면에서 배너를 숨긴다."

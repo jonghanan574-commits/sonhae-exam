@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">보험설계사 쪽집게</string>
+    <string name="offline_title">보험설계사 쪽집게에 연결할 수 없어요</string>
+    <string name="offline_body">인터넷 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="retry">다시 시도</string>
+</resources>

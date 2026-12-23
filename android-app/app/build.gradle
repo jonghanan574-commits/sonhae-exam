@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Signing material lives outside the repository (/workspace/sonhae-exam-signing by default).
+// Passwords are never stored here: build.sh exports them from the private password files.
+def keystorePath = System.getenv('SONHAE_KEYSTORE') ?: '/workspace/sonhae-exam-signing/sonhae-release.jks'
+def keystorePassword = System.getenv('SONHAE_STORE_PASSWORD') ?: ''
+def keyAliasName = System.getenv('SONHAE_KEY_ALIAS') ?: 'sonhae'
+def keyPasswordValue = System.getenv('SONHAE_KEY_PASSWORD') ?: keystorePassword
+
+android {
+    namespace 'com.ilhajob.sonhae'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.ilhajob.sonhae'
+        minSdk 24
+        targetSdk 36
+        versionCode 4
+        versionName '1.0.2'
+        resConfigs 'ko', 'en'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(keystorePath)
+            storePassword keystorePassword
+            keyAlias keyAliasName
+            keyPassword keyPasswordValue
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
+            enableV4Signing false
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*']
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:24.5.0'
+    implementation 'com.google.android.play:review:2.0.2'
+}
