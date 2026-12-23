@@ -54,7 +54,10 @@ self.addEventListener("install", (event) => {
           cache.add(url).catch(() => null)
         )
       )
-    ).catch(() => null).then(() => self.skipWaiting())   // 캐시 실패와 무관하게 새 워커를 즉시 대기 해제
+    ).catch(() => null).then(() => { self.skipWaiting(); })   // 캐시 실패와 무관하게 새 워커를 즉시 대기 해제
+    /* 2026-12-23 o: skipWaiting()의 프라미스를 install waitUntil 에서 기다리면
+       '설치 완료 → 활성화' 순서가 서로를 기다리는 교착이 생겨 새 워커가 waiting 에 머문다.
+       호출만 하고 반환하지 않아 설치가 끝나는 즉시 활성화(clients.claim → controllerchange)되게 한다. */
   );
 });
 
