@@ -36,30 +36,30 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   /* ---------- splash · 1단계 금빛 체크 → 2단계 흰색 + (ㅡ→ㅣ) ---------- */
   .splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;
     line-height:1.5;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Arial,sans-serif;
-    will-change:opacity;animation:splashOut .34s cubic-bezier(.4,0,.6,1) .76s forwards}
+    will-change:opacity;animation:splashOut .32s cubic-bezier(.4,0,.6,1) .66s forwards}
   .splash.waiting{opacity:1!important;visibility:visible!important}
   .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
-  .splash .sp-ck{opacity:0;animation:spCkStage .42s cubic-bezier(.32,.5,.3,1) forwards}
+  .splash .sp-ck{opacity:0;animation:spCkStage .36s cubic-bezier(.32,.5,.3,1) forwards}
   /* 2026-12-23: 금빛 v(체크)와 흰색 +(플러스) 아이콘 중심을 화면 정중앙 같은 점에 맞춘다.
      두 svg 를 같은 108px 로 두고(sp-stage 가 각 svg 하나만 가운데 정렬), 안내 문구 2줄은
      절대 배치(.sp-bn/.sp-bs)로 빼서 아이콘 중심 계산에 끼지 않게 한다. */
   .splash .sp-ck svg,.splash .sp-pl svg{width:108px;height:108px;overflow:visible;display:block;margin:0 auto}
   .splash .sp-ck path{fill:none;stroke:#fff0ad;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
     stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-ck .k1{animation:spDraw .14s cubic-bezier(.42,.02,.32,1) .03s forwards}
-  .splash .sp-ck .k2{animation:spDraw .20s cubic-bezier(.42,.02,.32,1) .10s forwards}
+  .splash .sp-ck .k1{animation:spDraw .12s cubic-bezier(.42,.02,.32,1) .03s forwards}
+  .splash .sp-ck .k2{animation:spDraw .16s cubic-bezier(.42,.02,.32,1) .09s forwards}
   .splash .sp-pl{opacity:0;transform:scale(.92);
-    animation:spPlIn .20s cubic-bezier(.2,.7,.3,1) .26s forwards, spPlOut .24s cubic-bezier(.4,0,.55,1) .62s forwards}
+    animation:spPlIn .18s cubic-bezier(.2,.7,.3,1) .22s forwards, spPlOut .22s cubic-bezier(.4,0,.55,1) .54s forwards}
   .splash .sp-pl path{fill:none;stroke:#fff;stroke-width:16;stroke-linecap:round;
     stroke-dasharray:1;stroke-dashoffset:1}
-  .splash .sp-pl .h{animation:spDraw .15s cubic-bezier(.35,.08,.28,1) .30s forwards}
-  .splash .sp-pl .v{animation:spDraw .14s cubic-bezier(.35,.08,.28,1) .38s forwards}
+  .splash .sp-pl .h{animation:spDraw .13s cubic-bezier(.35,.08,.28,1) .26s forwards}
+  .splash .sp-pl .v{animation:spDraw .12s cubic-bezier(.35,.08,.28,1) .32s forwards}
   .splash .sp-bn{position:absolute;left:0;right:0;top:calc(50% + 68px);margin:0;text-align:center;font-size:21px;font-weight:900;letter-spacing:-.045em;color:white;opacity:0;
-    animation:spUp .18s ease .42s forwards}
+    animation:spUp .16s ease .36s forwards}
   .splash .sp-bn em{font-style:normal;color:#ffe46e;margin-left:4px}
   .splash .sp-bs{position:absolute;left:0;right:0;top:calc(50% + 104px);margin:0;text-align:center;font-size:13px;font-weight:800;color:#dbdeff;letter-spacing:-.01em;opacity:0;
-    animation:spUp .18s ease .46s forwards}
+    animation:spUp .16s ease .40s forwards}
   @keyframes spDraw{to{stroke-dashoffset:0}}
   @keyframes spUp{to{opacity:1;transform:none}}
   @keyframes spCkStage{0%{opacity:0;transform:scale(.94)}12%{opacity:1;transform:scale(1)}72%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.03)}}
@@ -101,8 +101,8 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   var theme = document.querySelector('meta[name="theme-color"]');
   var ready = false, ended = false, skipWanted = false, fallback;
   var born = performance.now();
-  /* 2026-12-23: 인위적 2.72s 대기를 없앤다 — 앱 준비(sonhae-ready)가 끝나면 최소 0.55초만 보여 주고 부드럽게 페이드 아웃. */
-  var MIN_VISIBLE = 550;
+  /* 2026-12-23: 인위적 2.72s 대기를 없앤다 — 앱 준비(sonhae-ready)가 끝나면 최소 0.6초만 보여 주고 부드럽게 페이드 아웃. */
+  var MIN_VISIBLE = 600;
   function finish(){
     ended = true;
     clearTimeout(fallback);
@@ -7124,7 +7124,7 @@ var PENTS78 = [
   function metricsBot(){
     try{
       var ua = navigator.userAgent || "";
-      if(/HeadlessChrome|Playwright|Puppeteer|Lighthouse|PhantomJS|Selenium|WebDriver|googlebot|bingbot|yandexbot|baiduspider|slurp|crawler|spider|\bbot\b|bot\//i.test(ua)) return true;
+      if(/HeadlessChrome|Playwright|Puppeteer|Lighthouse|PhantomJS|Selenium|WebDriver|googlebot|bingbot|yandexbot|baiduspider|slurp|crawler|spider|yeti\/|\bbot\b|bot\//i.test(ua)) return true;
       if(navigator.webdriver === true) return true;
     }catch(e){}
     return false;
