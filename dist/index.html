@@ -2063,6 +2063,13 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 .pe-conf.low{background:rgba(255,255,255,.18)}
 .pe-ans-tx p{margin:5px 0 0;font-size:11.5px;font-weight:700;line-height:1.45;word-break:keep-all}
 .pe-lowhint{margin:8px 2px 0;font-size:11px;font-weight:800;color:#9A5B00;background:#FFFBEB;border:1px solid #FDE68A;border-radius:11px;padding:8px 10px;line-height:1.5;word-break:keep-all}
+.pe-unread{margin-top:9px;background:#fff;border:1px solid #F3D7AE;border-radius:18px;padding:17px 15px 15px;text-align:center;box-shadow:0 10px 24px rgba(180,83,9,.08)}
+.pe-unread-badge{display:inline-flex;align-items:center;gap:6px;height:28px;max-width:100%;padding:0 13px;border-radius:99px;background:linear-gradient(120deg,#B45309 0%,#D97706 100%);color:#fff;font-size:12px;font-weight:900;letter-spacing:-.01em;white-space:nowrap;line-height:1;flex:0 0 auto}
+.pe-unread-badge::before{content:"";flex:0 0 auto;width:6px;height:6px;border-radius:99px;background:#FCD34D}
+.pe-unread-t{display:block;margin:12px 0 0;font-size:15px;font-weight:900;letter-spacing:-.03em;color:#1F2937;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+.pe-unread-g{margin:7px 0 0;font-size:12.5px;font-weight:700;color:#6B7280;line-height:1.55;word-break:keep-all}
+.pe-unread .pe-retry{margin-top:15px;min-height:54px;font-size:15.5px;letter-spacing:-.03em}
+.pe-unread .pe-retry::after{content:"사진 선택으로 돌아가기";display:block;font-size:10px;font-weight:800;opacity:.9;margin-top:2px}
 .pe-sec{margin-top:9px;background:#fff;border:1px solid #E1E7F0;border-radius:15px;padding:11px 12px}
 .pe-sec h4{margin:0 0 7px;font-size:13px;font-weight:900;letter-spacing:-.035em;color:#0F172A;display:flex;align-items:center;gap:6px}
 .pe-sec h4 i{flex:0 0 auto;font-style:normal;width:18px;height:18px;border-radius:6px;background:#E2E8F0;color:#334155;font-size:10px;font-weight:900;display:grid;place-items:center}
@@ -4017,7 +4024,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     var id = k==="res" ? "resultSheet" : (k==="inst" ? "installSheet" : (k==="photo" ? "photoSheet" : "omrSheet"));
     var el = $(id); if(el) el.classList.remove("on");
     if(k === "res"){ cancelExamReward(); examWebGateOn = false; }   /* 보상형 게이트를 닫으면 대기 중 타임아웃·콜백을 정리한다 */
-    if(k === "photo") peReset();          /* 닫으면 진행 중인 AI 요청 취소·사진 메모리 폐기 */
+    if(k === "photo"){ peReset(); photoEnsureCardVisible(); }   /* 닫으면 진행 중인 AI 요청 취소·사진 메모리 폐기 + 홈의 사진 카드가 화면에 보이게 */
   }
   document.addEventListener("click", function(e){
     var c = e.target.closest("[data-close]");
@@ -7644,8 +7651,13 @@ var PENTS78 = [
   function peShowResult(d, ms){
     PE.stage = "result"; PE.busy = false;
     var isDb = (d && d.source === "local_db");
-    var ans = String(d.predicted_answer || "판독불가");
-    var low = (d.confidence === "low") || ans === "판독불가";
+    var ans = String(d.predicted_answer || "판독불가").trim() || "판독불가";
+    var conf = d && d.confidence;
+    /* 판독 불가: 정답 번호(1~5·①~⑤)가 없거나 신뢰도가 낮아 문제를 제대로 읽지 못한 경우.
+       이때는 1·2·3 해설 카드를 모두 숨기고 짧은 안내 + 다시 찍기 버튼 하나만 보여 준다. */
+    var hasAns = /[1-5①-⑤]/.test(ans) && ans.indexOf("판독") < 0;
+    var unreadable = !isDb && (ans === "판독불가" || !hasAns || conf === "low");
+    var low = (conf === "low") || ans === "판독불가";
     /* 줄바꿈 기준으로 나누고, 한 줄 안에서 '문장이 끝난 뒤 ①②③④ 단계'가 이어지면 그 단계부터 새 문단으로 보여 준다(내용은 그대로).
        보기 번호 참조(예: '보면, ③ …')는 문장이 끝난 뒤가 아니므로 자르지 않는다. */
     var paras = [];
@@ -7676,8 +7688,29 @@ var PENTS78 = [
     var dbBadge = isDb
       ? '<div class="pe-dbbadge"><b>✓ 기출 DB 일치 · 정확도 높음</b><span>' + esc((d.db && d.db.subject) || "") + (d.db && d.db.roundLabel ? ' · ' + esc(d.db.roundLabel) : '') + '</span></div>'
       : '';
+    var sumHTML = '<div class="pe-sum"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>' + (isDb ? '기기 OCR · 기출 DB 즉시 일치' : 'AI 판독 완료') + esc(secs) + '</span></div>' +
+      (unreadable ? '' : '<button type="button" class="pe-again-mini" id="peAgainMini">다시 찍기</button>') + '</div>';
+    var discHTML =
+      '<p class="pe-disc">' + esc(d.disclaimer || "AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.") + '</p>' +
+      '<p class="pe-disc"><a href="mailto:jonghanan574@gmail.com?subject=' + encodeURIComponent(isDb ? "쪽집게 기출 DB 해설 오류 신고" : "쪽집게 AI 사진 해설 오류 신고") + '">이 해설이 이상해요 · 오류 신고</a></p>';
+    if(unreadable){
+      var reason = String(d.question_summary || "").trim() || "시험 문제가 보이지 않아요.";
+      var htmlU = sumHTML + dbBadge +
+        '<div class="pe-unread" role="status">' +
+          '<span class="pe-unread-badge">판독 불가</span>' +
+          '<b class="pe-unread-t">' + esc(reason) + '</b>' +
+          '<p class="pe-unread-g">밝은 곳에서 문제와 보기가 모두 보이게 다시 찍어 주세요.</p>' +
+          '<button type="button" class="pe-btn pri pe-retry" id="peNewBtn">다시 찍기</button>' +
+        '</div>' +
+        discHTML +
+        '<div class="pe-foot"><button type="button" class="pe-btn ghost" id="peCloseBtn">닫기</button></div>';
+      pePaint("result", htmlU, "AI 사진 해설", "AI 판독 · 참고용");
+      $("peNewBtn").onclick = function(){ pePick(); };
+      $("peCloseBtn").onclick = function(){ closeSheet("photo"); };
+      return;
+    }
     var html =
-      '<div class="pe-sum"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>' + (isDb ? '기기 OCR · 기출 DB 즉시 일치' : 'AI 판독 완료') + esc(secs) + '</span></div><button type="button" class="pe-again-mini" id="peAgainMini">다시 찍기</button></div>' +
+      sumHTML +
       dbBadge +
       '<div class="pe-ans' + (low ? ' low' : '') + '">' +
         '<div class="pe-ans-big"><small>' + (isDb ? '기출 정답' : 'AI 정답') + '</small><b>' + esc(ans) + '</b></div>' +
@@ -7689,13 +7722,42 @@ var PENTS78 = [
       '<div class="pe-sec"><h4><i>2</i> ' + (isDb ? '다른 보기 (정답 제외)' : '다른 보기는 왜 틀렸을까요?') + '</h4>' + wrongHTML + '</div>' +
       (kpHTML ? '<div class="pe-sec"><h4><i>3</i> 꼭 외울 포인트</h4><div class="pe-kps">' + kpHTML + '</div></div>' : '') +
       (isDb ? '' : '<p class="pe-multi">사진에 문제가 여러 개면 가장 위 문제 하나만 풀어요. 한 문제씩 찍어 주세요.</p>') +
-      '<p class="pe-disc">' + esc(d.disclaimer || "AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.") + '</p>' +
-      '<p class="pe-disc"><a href="mailto:jonghanan574@gmail.com?subject=' + encodeURIComponent(isDb ? "쪽집게 기출 DB 해설 오류 신고" : "쪽집게 AI 사진 해설 오류 신고") + '">이 해설이 이상해요 · 오류 신고</a></p>' +
+      discHTML +
       '<div class="pe-foot"><button type="button" class="pe-btn pri" id="peNewBtn">다른 문제 찍기</button><button type="button" class="pe-btn ghost" id="peCloseBtn">닫기</button></div>';
     pePaint("result", html, isDb ? "기출 DB 해설" : "AI 사진 해설", isDb ? "51회 기출 일치 · 0원" : "AI 판독 · 참고용");
     $("peNewBtn").onclick = function(){ pePick(); };
     $("peAgainMini").onclick = function(){ pePick(); };
     $("peCloseBtn").onclick = function(){ closeSheet("photo"); };
+  }
+
+  /* 사진 해설 시트가 열린 채로 뒤로가기:
+     - 결과·확인·분석 중이면 시트를 통째로 닫아 결과를 날리지 않고 '다시 찍기'(사진 선택) 단계로 되돌린다.
+     - 사진 선택 단계면 시트만 닫고, 홈의 '사진 찍어 AI 해설' 카드가 바로 보이게 홈을 맞춘다. */
+  function photoBack(){
+    if(PE.stage === "result" || PE.stage === "confirm" || PE.stage === "loading" || PE.stage === "error"){ pePick(); return true; }
+    closeSheet("photo");
+    photoEnsureCardVisible();
+    return true;
+  }
+  /* 홈의 #photoCard가 화면(고정 헤더 아래)에 확실히 보이게 한다. 사라졌으면 홈을 다시 그린다. */
+  function photoEnsureCardVisible(){
+    try{
+      if(!navOn("scrHome")) return;
+      var sc = $("scrHome"), c = $("photoCard"); if(!sc || !c) return;
+      var cs = getComputedStyle(c), r = c.getBoundingClientRect();
+      if(!document.body.contains(c) || cs.display === "none" || cs.visibility === "hidden" || r.height === 0){
+        try{ renderHome(); }catch(e){}
+        r = c.getBoundingClientRect();
+      }
+      if(r.height === 0) return;
+      var topSafe = 84, botSafe = Math.max(120, window.innerHeight * 0.14);
+      if(r.top < topSafe || r.bottom > window.innerHeight - botSafe){
+        var want = Math.max(96, Math.round((window.innerHeight - r.height) * 0.34));
+        sc.scrollTop = Math.max(0, sc.scrollTop + r.top - want);
+      }
+      var v = navFrames[navIndex];
+      if(v && v.scroller === sc) v.top = sc.scrollTop;
+    }catch(e){}
   }
 
   /* 홈 카드 · 파일 입력 연결 */
@@ -8315,7 +8377,7 @@ var PENTS78 = [
      브라우저에는 현재 페이지의 식별자와 순번만 넣고, 새로고침 전 기록은 재사용하지 않는다. */
   var navSession = Date.now().toString(36), navFrames = [], navIndex = 0, navFloor = 0;
   var navRestoring = false, navQueued = false, navClosing = null, navNative = false;
-  var navDialogs = ["lifeVod","omrSheet","resultSheet","installSheet","modal","lkFull","vod","login","adminSheet","docSheet"];
+  var navDialogs = ["lifeVod","omrSheet","resultSheet","installSheet","modal","lkFull","vod","login","adminSheet","docSheet","photoSheet"];
   function navOn(id){ return $(id).classList.contains("on"); }
   function navView(){
     var screen = SCR.find(navOn), layers = [];
@@ -8392,6 +8454,9 @@ var PENTS78 = [
       writePosition(false);
     }
   }
+  function plainTabView(v){
+    return !!v && v.layers.length === 0 && (v.screen === "scrHome" || v.screen === "scrNotes" || v.screen === "scrStats");
+  }
   function recordView(){
     var v = navView(), old = navFrames[navIndex];
     if(v.key === old.key){ navFrames[navIndex] = v; return; }
@@ -8407,6 +8472,24 @@ var PENTS78 = [
           return;
         }
       }
+    }
+    // 탭(홈·오답노트·합격통계) 사이 이동은 히스토리에 중간 탭을 쌓지 않는다.
+    // 탭에서 뒤로가기는 항상 홈 탭으로, 홈 탭에서만 앱 종료(false)가 되게 한다.
+    if(!closed && plainTabView(old) && plainTabView(v)){
+      for(var j=navIndex-1; j>=0 && plainTabView(navFrames[j]); j--){
+        if(navFrames[j].key === v.key){
+          if(navNative){
+            navClosing = Math.max(j, navFloor);
+            history.go(navClosing - navIndex);
+          }else navIndex = j;
+          return;
+        }
+      }
+      if(old.screen === "scrHome" && v.screen !== "scrHome"){
+        navIndex++; navFrames.length = navIndex; navFrames.push(v); writePosition(false);
+        return;
+      }
+      navFrames[navIndex] = v; writePosition(true); return;
     }
     // 답안지에서 번호를 선택한 경우, 닫힌 답안지 자리에 새 문항이 온다.
     var replace = closed && navIndex > 0;
@@ -8437,6 +8520,7 @@ var PENTS78 = [
         }
       }
     }
+    if(navOn("photoSheet") && !has("photoSheet")) closeSheet("photo");
     if(!has("installSheet")) closeSheet("inst");
     if(!has("omrSheet")) closeSheet("omr");
     if(!has("resultSheet")) closeSheet("res");
@@ -8528,7 +8612,7 @@ var PENTS78 = [
       writePosition(true);
       return;
     }
-    if(home === navIndex){ restoreView(home); return; }
+    if(home === navIndex){ restoreView(home); homeScrollTopNow(); return; }
     var steps = Math.max(navFloor, home) - navIndex;
     if(navNative && steps < 0 && Math.max(navFloor, home) === home){
       exitTarget = home;
@@ -8540,6 +8624,15 @@ var PENTS78 = [
     navFrames.length = home + 1;
     if(home < navFloor) navFloor = home;
     writePosition(true);
+    homeScrollTopNow();
+  }
+  /* 나가기로 홈에 돌아오면 홈 맨 위(사진 카드가 보이는 첫 화면)로 올린다. */
+  function homeScrollTopNow(){
+    try{
+      var sc = $("scrHome"); if(!sc || !navOn("scrHome")) return;
+      sc.scrollTop = 0;
+      var v = navFrames[navIndex]; if(v && v.scroller === sc) v.top = 0;
+    }catch(e){}
   }
   $("exitSolve").onclick = function(){
     leaveDialog.close();
@@ -8547,15 +8640,24 @@ var PENTS78 = [
     goHomeAfterLeave();
   };
   function goBackOne(){
-    if(navClosing !== null || exitTarget !== null) return;
+    // history.go/popstate 응답이 유실돼 잠긴 상태가 남으면 뒤로가기가 통째로 막히므로 스스로 푼다.
+    if(navClosing !== null || exitTarget !== null){ navClosing = null; exitTarget = null; }
     if(leaveDialog.open || solvingNow()){ askToLeave(); return; }
+    // OX·핵심카드 채점 결과·채점 중 화면에서 뒤로가기는 홈으로
+    if(navOn("scrDrill") && (DL.phase === "result" || DL.phase === "grade")){ clearTimeout(DL.t2); goHomeAfterLeave(); return; }
+    if(navOn("scrDrill") && DL.phase === "load"){ dlOpenPick(DL.mode); return; }
     if(navIndex === 0){ goTab("home"); return; }
     if(navNative) history.back();
     else restoreView(navIndex-1);
   }
   // Android의 버튼·제스처도 웹의 동일한 뒤로가기 경로를 사용한다.
   window.sonhaeBack = function(){
-    if($("photoSheet") && $("photoSheet").classList.contains("on")){ closeSheet("photo"); return true; }
+    if($("photoSheet") && $("photoSheet").classList.contains("on")){ photoBack(); return true; }
+    if(leaveDialog.open){ leaveDialog.close(); return true; }
+    // 오답노트·합격통계 탭에서 뒤로가기 → 홈 탭 (홈 탭에서만 앱 종료)
+    if(!navDialogs.some(navOn) && !solvingNow() && (navOn("scrNotes") || navOn("scrStats") || (navOn("scrHome") && tab !== "home"))){
+      goTab("home"); return true;
+    }
     if(!navIndex && !leaveDialog.open && !solvingNow()) return false;
     goBackOne();
     return true;
@@ -8593,11 +8695,17 @@ var PENTS78 = [
         restoreView(target);
         // '나가기'로 홈까지 돌아온 경우: 지나온 문항·회차 목록 프레임은 버려 스택을 홈 상태로 정리한다.
         if(navFrames.length > target + 1) navFrames.length = target + 1;
+        homeScrollTopNow();
         if(s.step !== target){
           // 긴 시험에서 브라우저가 오래된 기록을 버렸으면 이 위치를 목록으로 바꾼다.
           navFloor = target;
           writePosition(true);
         }
+      }else if(closing === null && s.step < navIndex && navOn("photoSheet") && (PE.stage === "result" || PE.stage === "confirm" || PE.stage === "loading" || PE.stage === "error")){
+        // 사진 해설 결과·확인 단계에서 뒤로가기: 바로 닫지 않고 다시 찍기 단계로 되돌린다.
+        writePosition(false);
+        pePick();
+        return;
       }else if(closing === null && s.step < navIndex && (leaveDialog.open || solvingNow())){
         // popstate는 이미 한 칸 이동한 후에 발생한다. 화면을 다시 그리지 않고 가드를 먼저 복구한다.
         writePosition(false);

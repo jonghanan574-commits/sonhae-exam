@@ -567,6 +567,7 @@ const PHOTO_SYSTEM_PROMPT = [
   "",
   "1. 사진에 보이는 글자만 근거로 문제와 보기를 판독한다. 사진에 여러 문제가 보이면 가장 위에 있는 문제 하나만 다룬다.",
   "2. 글자가 흐리거나 가려져 확실하지 않으면 confidence를 \"low\"로 두고, 추측을 사실처럼 쓰지 않는다. 문제·보기를 판독할 수 없으면 predicted_answer를 \"판독불가\"로 한다.",
+  "2-1. 사진이 시험 문제가 아니거나(앱 대시보드·통계·설정 화면, 글자 없는 사진 등) 문제 지문과 보기 ①~⑤를 판독할 수 없으면 predicted_answer를 \"판독불가\", confidence를 \"low\"로 하고, question_summary에는 사진에서 확인되는 것과 문제가 보이지 않는다는 점을 한 줄(60자 이내)로만 적는다. 이때 core_explanation은 판독할 수 없는 이유만 1~2문장으로 짧게 쓰고, wrong_choices와 key_points는 빈 배열([])로 둔다(장문 해설·정답 추측 금지).",
   "3. predicted_answer에는 보기 번호 하나만 적는다(예: \"③\").",
   "4. core_explanation은 왜 그 답인지 단계별로 설명한다. ① 문제의 쟁점 → ② 적용되는 약관·법조문·수치 → ③ 보기 대입 → ④ 결론 순서로, 수험생이 이해할 수 있는 쉬운 말로 350~700자. 시험 기준과 일반 상식이 다르면 시험 기준을 우선한다.",
   "5. wrong_choices에는 정답이 아닌 보기 각각을 choice(\"①\" 등)와 reason(왜 틀렸는지 1~2문장)으로 적는다. 사진에서 확인할 수 없는 보기는 넣지 않는다.",
@@ -590,14 +591,14 @@ const PHOTO_SCHEMA = {
       confidence: { type: "string", enum: ["high", "medium", "low"] },
       core_explanation: { type: "string", description: "단계별 상세 설명(350~700자)" },
       wrong_choices: {
-        type: "array",
+        type: "array", description: "정답이 아닌 보기별 오답 이유. 판독 불가면 빈 배열",
         items: {
           type: "object", additionalProperties: false,
           required: ["choice", "reason"],
           properties: { choice: { type: "string" }, reason: { type: "string" } }
         }
       },
-      key_points: { type: "array", items: { type: "string" } },
+      key_points: { type: "array", items: { type: "string" }, description: "암기 포인트 2~5개. 판독 불가면 빈 배열" },
       disclaimer: { type: "string" }
     }
   }
