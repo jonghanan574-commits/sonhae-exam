@@ -2274,7 +2274,12 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrExams .rgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 #scrExams .rc{min-height:56px;padding:8px 0;box-shadow:0 3px 6px #36417709}
 #scrExams .rc .st:empty{display:none}
-#scrExams .rc .st{font-size:11px}
+#scrExams .rc .st{font-size:11px;font-variant-numeric:tabular-nums;color:#54617c}
+#scrExams .rc.doing .st{color:#935401}
+#scrExams .rc.pass .st{color:#087753}
+#scrExams .rc.fail .st{color:#b52442}
+#scrExams .rc .grade{font-size:clamp(9.5px,2.8vw,11px);white-space:nowrap;letter-spacing:-.035em}
+#scrExams .rc{height:auto;min-height:68px;gap:3px}
 #scrExams .rc .n{font-size:17px}
 #scrExams .rc .n i{font-size:11px;color:inherit}
 #scrExams .rc.cur{outline:2px solid var(--accent);outline-offset:-2px}
@@ -3080,7 +3085,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       CKEY=damageKeys[2]+suffix; BKEY=damageKeys[3]+suffix;
       state=loadState(); pen=loadMap(PKEY); checks=loadMap(CKEY); bms=loadMap(BKEY);
       cur=state.last; qIdx=state.lastQ; retrying=false; shownRes={};
-      subjFilter=noteFilter="all";
+      subjFilter=noteFilter=solveSubject="all";
       try{localStorage.setItem(kindKey,kind);}catch(e){}
     }
     document.querySelectorAll("[data-track]").forEach(function(b){
@@ -3180,7 +3185,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 
   var cur = 1, qIdx = 0, retrying = false;
   var tab = "home", gridMode = "learn", noteTab = "wrong";
-  var subjFilter = "all", noteFilter = "all";
+  var subjFilter = "all", noteFilter = "all", solveSubject = "all";
   var penOn = false, penColor = "ink";
   var shownRes = {};
 
@@ -3196,6 +3201,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
         var o = JSON.parse(raw);
         if(o && o.rounds && typeof o.rounds==="object"){
           st.rounds = o.rounds;
+          st.lastSubject = validSubject(o.lastSubject);
           if(o.last>=1 && o.last<=ROUNDS) st.last = o.last;
           if(o.lastQ>=0 && o.lastQ<TOTAL) st.lastQ = o.lastQ;
         }
@@ -3212,13 +3218,40 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     return st;
   }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify({rounds:state.rounds, last:cur, lastQ:qIdx, savedAt:new Date().toISOString()})); }catch(e){}
+    try{ localStorage.setItem(KEY, JSON.stringify({rounds:state.rounds, last:cur, lastQ:qIdx, lastSubject:state.lastSubject, savedAt:new Date().toISOString()})); }catch(e){}
   }
   function rs(r){ return state.rounds[r] || (state.rounds[r] = blank()); }
   function answered(r){ return rs(r).answers.filter(function(v){ return v!==null; }).length; }
   function isExam(r){ return r > LEARN_MAX; }
   function graded(r){ var s=rs(r); return isExam(r) ? !!s.submitted : answered(r)===TOTAL; }
 
+  // 인덱스는 원본 회차 기준이다. 과목의 표시 순서만 바꾸고 답안·필기·영상 키는 유지한다.
+  function validSubject(f){ return f===0 || f===1 || f===2 ? f : "all"; }
+  function slots(r,f){
+    var d=DB[r-1], ids=[];
+    for(var i=0;i<TOTAL;i++) if(f==="all" || (d && d.questions[i].s===f)) ids.push(i);
+    return ids;
+  }
+  function partSubmitted(r,f){
+    var s=rs(r);
+    return !!s.submitted || !!(s.partsDone && s.partsDone[f]===true);
+  }
+  function revealed(r,i){
+    return !isExam(r) || !!rs(r).submitted || !!(DB[r-1] && partSubmitted(r,DB[r-1].questions[i].s));
+  }
+  function progress(r,f){
+    var ids=slots(r,f), s=rs(r), d=DB[r-1], n=0, right=0;
+    ids.forEach(function(i){
+      if(s.answers[i]===null)return;
+      n++;
+      if(d && s.answers[i]===d.questions[i].a)right++;
+    });
+    var size=ids.length;
+    return {ids:ids,size:size,n:n,right:right,rate:size?Math.round(right*100/size):0,
+      pass:size>0 && right*100>=60*size,
+      done:f==="all"?graded(r):size>0 && (isExam(r)?partSubmitted(r,f):n===size)};
+  }
+  function currentProgress(){return progress(cur,solveSubject);}
   function grade(r){
     var d = DB[r-1]; if(!d) return rs(r);
     var qs = d.questions, s = rs(r), per=[[0,0],[0,0],[0,0]], correct=0;
@@ -3303,10 +3336,6 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     tab="home";
     $("scrExams").dataset.kind=examKind;
     $("examName").textContent=SUBJ[0];
-    $("examCount").textContent="모의고사 51회 · 회당 "+TOTAL+"문항";
-    $("examInfo").textContent=isLife()
-      ?"공통 1 이론·윤리 · 공통 2 법규 · 생명보험 · 제3보험 (각 10문항)"
-      :"손해보험 · 공통·법규 · 제3보험";
     renderHome();
     showScreen("scrExams");
     $("scrExams").scrollTop=0;
@@ -3335,9 +3364,9 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     var o = {answered:0, graded:0, pass:0, primary:0, third:0, sumS:0, sumT:0, n:0, wrong:0};
     for(var r=1;r<=ROUNDS;r++){
       o.answered += answered(r);
-      if(DB[r-1] && (!isExam(r)||graded(r))){
+      if(DB[r-1]){
         var qs = DB[r-1].questions, s = rs(r);
-        for(var i=0;i<TOTAL;i++){ if(s.answers[i]!==null && s.answers[i]!==qs[i].a) o.wrong++; }
+        for(var i=0;i<TOTAL;i++){ if(revealed(r,i) && s.answers[i]!==null && s.answers[i]!==qs[i].a) o.wrong++; }
       }
       if(graded(r)){
         o.graded++;
@@ -3389,7 +3418,11 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     else if(graded(r0)) sub0 = r0 + "회 · 복습하기";
     else sub0 = r0 + "회 · " + (resumeQ + 1) + "번부터";
     $("qResumeSub").textContent = sub0;
-    $("qResume").onclick = function(){ openQ(r0, graded(r0) ? 0 : resumeQ); };
+    var lastPart=hasRec && r0===state.last ? validSubject(state.lastSubject) : "all";
+    if(lastPart!=="all") $("qResumeSub").textContent=r0+"회 · "+SUBJ[lastPart]+" · "+(state.lastQ+1)+"번";
+    $("qResume").onclick = function(){
+      openQ(r0,lastPart!=="all"?state.lastQ:(graded(r0)?0:resumeQ),lastPart);
+    };
     $("quickType").textContent=shortName()+" · "+TOTAL+"문항";
     $("qExam").onclick=function(){ if(!lgGate()) return; openExam(examKind,true); };   /* 2026-12-23: 실전 모드(50문항)는 시작 전에 로그인 */
     $("qVod").onclick=openVodPicker;
@@ -3421,9 +3454,9 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   }
   /* 칩 렌더 (공통) */
   function chipHTML(active){
-    var h = '<button type="button" class="chip'+(active==="all"?" on":"")+'" data-s="all"><i></i>전체</button>';
+    var h = '<button type="button" aria-pressed="'+(active==="all")+'" class="chip'+(active==="all"?" on":"")+'" data-s="all"><i></i>전체</button>';
     for(var s=0;s<3;s++){
-      h += '<button type="button" class="chip'+(active===s?" on":"")+'" data-s="'+s+'"><i></i>'+SUBJ[s]+'</button>';
+      h += '<button type="button" aria-pressed="'+(active===s)+'" class="chip'+(active===s?" on":"")+'" data-s="'+s+'"><i></i>'+SUBJ[s]+'</button>';
     }
     return h;
   }
@@ -3436,6 +3469,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       subjFilter = (v==="all") ? "all" : (+v);
       el.innerHTML = chipHTML(subjFilter);
       renderGrid();
+      navigationChanged();
     };
   }
 
@@ -3443,7 +3477,8 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     var from = band, to = Math.min(ROUNDS,band+19);
     var filtered = subjFilter!=="all";
     $("gridTitle").textContent=from+"~"+to+"회";
-    $("gridSub").textContent=filtered?SUBJ[subjFilter]+" 정답률":"회차별 진도";
+    $("gridSub").textContent=filtered?SUBJ[subjFilter]+" · 진도 / 정답률":"회차별 진도";
+    $("examCount").textContent=filtered?SUBJ[subjFilter]+" · 과목별 연습":"모의고사 51회 · 회당 "+TOTAL+"문항";
     document.querySelectorAll("#modeSeg button").forEach(function(b){
       b.classList.toggle("on",b.dataset.g===gridMode);
       b.setAttribute("aria-pressed",String(b.dataset.g===gridMode));
@@ -3451,25 +3486,49 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     document.querySelectorAll("[data-band]").forEach(function(b){
       b.setAttribute("aria-pressed",String(+b.dataset.band===band));
     });
-    var h = "";
+    var h = "", need = new Set(), finished=0, passCount=0, correct=0, marked=0;
     for(var r=from;r<=to;r++){
-      var s = rs(r), a = answered(r), cls = "rc", st = "";
-      if(graded(r) && DB[r-1] && !s.subj)grade(r);
-      if(filtered && Array.isArray(s.subj) && graded(r)){
-        var p = s.subj[subjFilter]|0;
-        cls += (p>=60 ? " pass" : " fail");
-        st = p + "%";
-      } else if(graded(r)){
-        var es = scoresOf(r);
-        if(!es){ cls += " done0"; st = s.correct + "/"+TOTAL; }
-        else { cls += es.ok ? " pass" : " fail"; st = es.sScore + "·" + es.tScore; }
-      } else if(a>0){ cls += " doing"; st = a + "/"+TOTAL; }
-      if(r === (state.last||1)) cls += " cur";
-      if(!isLife() && r===SPECIAL && !st){cls+=" new";st="최신";}
-      h += '<button type="button" class="'+cls+'" data-r="'+r+'"><span class="n">'+r+'<i>회</i></span><span class="st">'+st+'</span></button>';
+      var cls="rc", st="", extra="", label=r+"회 ";
+      if(filtered && !DB[r-1]){
+        need.add(bindex(r));
+        st="…";
+      }else{
+        var group=progress(r,subjFilter);
+        st=group.n+"/"+group.size;
+        if(group.done && filtered){
+          finished++;
+          if(group.pass)passCount++;
+          correct+=group.right;marked+=group.size;
+          cls+=group.pass?" pass":" fail";
+          extra=group.rate+"% · "+(group.pass?"합격":"불합격");
+        }else if(group.done){
+          var es=scoresOf(r);
+          cls+=!es?" done0":es.ok?" pass":" fail";
+          if(es)extra=es.sScore+" · "+es.tScore;
+        }else if(group.n)cls+=" doing";
+        if(!isLife() && r===SPECIAL && !group.n && !group.done){cls+=" new";extra="최신";}
+      }
+      if(r===(state.last||1))cls+=" cur";
+      h+='<button type="button" class="'+cls+'" data-r="'+r+'" aria-label="'+label+st+' '+extra+'"><span class="n">'+r+'<i>회</i></span><span class="st">'+st+'</span>'+(extra?'<span class="st grade">'+extra+'</span>':'')+'</button>';
     }
-    $("roundGrid").innerHTML = h;
+    $("examInfo").textContent=filtered
+      ? (need.size ? "과목별 진도 확인 중" : from+"~"+to+"회 · 완료 "+finished+"회 · 합격 "+passCount+"회 · 정답률 "+(marked?Math.round(correct*100/marked)+"%":"–"))
+      : (isLife()?"공통·법규 20문항 · 생명보험 10문항 · 제3보험 10문항":"손해보험 · 공통·법규 · 제3보험");
+    $("roundGrid").innerHTML=h;
+    if(need.size){
+      var ticket=++gridTicket, filter=subjFilter;
+      need.forEach(function(bi){
+        fetchBundle(bi,function(ok){
+          if(ticket!==gridTicket || band!==from || filter!==subjFilter)return;
+          if(ok)renderGrid();
+          else $("roundGrid").querySelectorAll("[data-r]").forEach(function(b){
+            if(bindex(+b.dataset.r)===bi)b.querySelector(".st").textContent="재시도";
+          });
+        });
+      });
+    }
   }
+  var gridTicket=0;
   $("modeSeg").addEventListener("click", function(e){
     var b = e.target.closest("button[data-g]"); if(!b) return;
     if(b.dataset.g==="exam" && !lgGate()) return;   /* 2026-12-23: 실전 모드 진입 전에 로그인 */
@@ -3477,10 +3536,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   });
   $("roundGrid").addEventListener("click", function(e){
     var b = e.target.closest(".rc"); if(!b) return;
-    var r = +b.getAttribute("data-r"), s = rs(r);
-    if(graded(r)){ openQ(r, 0); return; }
-    var nq = s.answers.indexOf(null);
-    openQ(r, nq<0?0:nq);
+    openQ(+b.dataset.r,null,subjFilter);
   });
 
   /* ================= notes ================= */
@@ -3511,7 +3567,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     var rounds = [];
     for(var r=ROUNDS;r>=1;r--){
       if(noteTab==="bm"){ if(bms[r] && Object.keys(bms[r]).length) rounds.push(r); }
-      else if(answered(r)>0 && (!isExam(r)||graded(r))) rounds.push(r);
+      else if(answered(r)>0 && (!isExam(r)||graded(r)||rs(r).partsDone)) rounds.push(r);
     }
     var need = [], seen = {};
     rounds.forEach(function(r){ if(!DB[r-1]){ var bi=bindex(r); if(!seen[bi]){ seen[bi]=1; need.push(bi); } } });
@@ -3541,7 +3597,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
         if(noteFilter!=="all" && (qs[qi].s|0)!==noteFilter) continue;
         if(noteTab==="bm"){ if(!(bms[r2] && bms[r2][qi])) continue; }
         else{
-          if(s.answers[qi]===null) continue;
+          if(!revealed(r2,qi) || s.answers[qi]===null) continue;
           if(s.answers[qi]===qs[qi].a) continue;
         }
         items.push({r:r2, qi:qi, q:qs[qi], mine:s.answers[qi]});
@@ -3563,7 +3619,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
         '<div class="nh"><span class="rid">'+it.r+'회 '+it.q.n+'번</span><span class="sj s'+si+'">'+SUBJ[si]+'</span>'+
         (bms[it.r] && bms[it.r][it.qi] ? '<span class="bm">★</span>' : '')+'</div>'+
         '<div class="nt">'+esc(String(it.q.q).split("\n")[0])+'</div>'+
-        '<div class="na"><s>내 답 '+esc(mineTxt)+'</s><b>'+(isExam(it.r)&&!graded(it.r)?'제출 전':'정답 '+LETTER[it.q.a])+'</b>'+
+        '<div class="na"><s>내 답 '+esc(mineTxt)+'</s><b>'+(!revealed(it.r,it.qi)?'제출 전':'정답 '+LETTER[it.q.a])+'</b>'+
         (noteTab==="bm"?'': '<span class="rt">다시 풀기</span>')+'</div></div>';
     }
     if(items.length>max) h += '<div class="tips">외 '+ (items.length-max) +'문제가 더 있습니다. 회차를 열어 확인해 주세요.</div>';
@@ -3704,30 +3760,44 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 
   /* ================= solve ================= */
   var loadTok = 0;
-  function openQ(r, qi){
+  function openQ(r, qi, scope){
     if(isExam(r) && !lgGate()) return;   /* 2026-12-23: 실전 모드(41~51회)는 풀기 전에 로그인 */
-    retrying = false;
-    cur = r; qIdx = Math.max(0, Math.min(TOTAL-1, qi||0));
-    state.last = cur; state.lastQ = qIdx; save();
+    ++loadTok;
+    retrying=false;
+    cur=r; solveSubject=validSubject(scope);
+    qIdx=Number.isInteger(qi) && qi>=0 && qi<TOTAL ? qi : 0;
+    pickOnLoad=qi==null; opening=true;
     showScreen("scrSolve");
-    $("qscroll").scrollTop = 0;
+    $("qscroll").scrollTop=0;
     renderSolve();
   }
+  var pickOnLoad=false, opening=false;
   function renderSolve(){
     navigationChanged();
-    var r = cur, s = rs(r), ex = isExam(r);
-    $("sbTitle").textContent = SUBJ[0]+" "+r+"회";
-    $("btnQOmr").querySelector("small").textContent="/ "+TOTAL;
-    $("sbSub").textContent = (ex?"실전 모드":"학습 모드") + " · " + (qIdx+1) + "번";
-    $("pFill").style.width = (answered(r)/TOTAL*100) + "%";
-    $("qPos").textContent = String(qIdx+1);
-    $("btnQPrev").disabled = (r===1 && qIdx===0);
-    $("btnQNext").disabled = (qIdx===TOTAL-1);
+    var r=cur,s=rs(r),ex=isExam(r),part=solveSubject!=="all",group=currentProgress();
+    var ids=group.ids,size=group.size;
+    if(DB[r-1] && size && (pickOnLoad || !ids.includes(qIdx))){
+      var next=group.done?null:ids.find(function(i){return s.answers[i]===null && (!ex || !revealed(r,i));});
+      qIdx=next==null?ids[0]:next;
+    }
+    if(DB[r-1] && size && opening){
+      pickOnLoad=false; opening=false;
+      state.last=cur;state.lastQ=qIdx;state.lastSubject=solveSubject;save();
+    }
+    var pos=ids.indexOf(qIdx);
+    $("sbTitle").textContent=SUBJ[0]+" "+r+"회";
+    $("btnQOmr").querySelector("small").textContent="/ "+(size||"–");
+    $("sbSub").textContent=(ex?"실전":"학습")+" 모드 · "+(part?SUBJ[solveSubject]+" · ":"")+(size?(qIdx+1)+"번":"");
+    $("pFill").style.width=(size?group.n/size*100:0)+"%";
+    $("qPos").textContent=pos<0?"–":String(pos+1);
+    $("btnQPrev").disabled=!DB[r-1] || (pos<=0 && (part || r===1));
+    $("btnQNext").disabled=!DB[r-1] || pos>=size-1;
+    $("btnOmr").disabled=$("btnQOmr").disabled=!DB[r-1] || !size;
 
     var d = DB[r-1];
     if(!d){
       var tok = ++loadTok;
-      $("qbodyWrap").innerHTML = '<div class="qwrap"><div class="loader"><div class="spin"></div>'+r+'회 '+TOTAL+'문항을 불러오는 중…</div></div>';
+      $("qbodyWrap").innerHTML = '<div class="qwrap"><div class="loader"><div class="spin"></div>'+r+'회 '+(part?SUBJ[solveSubject]:TOTAL+'문항')+' 불러오는 중…</div></div>';
       $("qaBox").innerHTML = "";
       $("submitRow").hidden = true;
       fetchRound(r, function(ok){
@@ -3738,8 +3808,12 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       return;
     }
 
+    if(!size){
+      $("qbodyWrap").textContent="이 과목에 해당하는 문항이 없습니다.";
+      $("qaBox").replaceChildren(); $("submitRow").hidden=true; return;
+    }
     var q = d.questions[qIdx], chosen = retrying && !ex ? null : s.answers[qIdx];
-    var rev = ex ? s.submitted : chosen!==null;
+    var rev = ex ? revealed(r,qIdx) : chosen!==null;
     var wrong = rev && chosen!==q.a;
     var cls = rev ? (wrong?"wrong":"right") : (ex && chosen!==null ? "pending" : "");
     var lines = String(q.q).split("\n"), stem = lines.shift(), pass = lines.join("\n");
@@ -3779,13 +3853,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 
     /* submit row */
     var sr = $("submitRow"), btn = "";
-    if(ex && !s.submitted){
-      btn = '<button type="button" id="btnSubmit">제출하고 채점하기'+(answered(r)===TOTAL?"":" ("+(TOTAL-answered(r))+"문항 남음)")+'</button>';
+    if(ex && !group.done){
+      btn = '<button type="button" id="btnSubmit">제출하고 채점하기'+(group.n===size?"":" ("+(size-group.n)+"문항 남음)")+'</button>';
       sr.hidden = false; sr.innerHTML = btn;
       $("btnSubmit").onclick = submitRound;
-    } else if(graded(r)){
+    } else if(group.done){
       sr.hidden = false;
-      sr.innerHTML = '<button type="button" id="btnShowRes" style="background:linear-gradient(135deg,#1D4ED8,#2563EB)">'+(examWebGateShown()?'채점 결과 보기':('채점 결과 보기 · '+(scoresOf(r)?(scoresOf(r).sScore+" · "+scoresOf(r).tScore):(s.correct+"/"+TOTAL))))+'</button>';
+      sr.innerHTML = '<button type="button" id="btnShowRes" style="background:linear-gradient(135deg,#1D4ED8,#2563EB)">'+(examWebGateShown()?'채점 결과 보기':('채점 결과 보기 · '+(part?group.rate+"%":(scoresOf(r)?(s.sPts+" · "+s.tPts):(s.correct+"/"+TOTAL)))))+'</button>';
       $("btnShowRes").onclick = showResult;
     } else { sr.hidden = true; sr.innerHTML = ""; }
     var srUp = !sr.hidden;
@@ -3836,7 +3910,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   });
   function canAnswer(){
     var s = rs(cur);
-    if(isExam(cur)) return !s.submitted;
+    if(isExam(cur)) return !revealed(cur,qIdx);
     return retrying || s.answers[qIdx] === null;
   }
   function chooseOption(k){
@@ -3856,11 +3930,12 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
           !document.querySelector(".sheet.on, #vod.on, #lifeVod.on, #modal.on, #leaveSolve[open]");
       }
       if(qa && qa.innerHTML) setTimeout(function(){ if(stillHere()) qa.scrollIntoView({behavior:"smooth", block:"nearest"}); }, 80);
-      if(answered(cur)===TOTAL && !shownRes[cur+"_"+qIdx]){
+      var resultId=cur+":"+solveSubject+":"+qIdx;
+      if(currentProgress().done && !shownRes[resultId]){
         setTimeout(function(){
           if(!stillHere()) return;
           if(!lgSigned()){ lgGate(); return; }   /* 2026-12-23: 채점 결과는 로그인 후 */
-          shownRes[cur+"_"+qIdx] = 1; showResult();
+          shownRes[resultId] = 1; showResult();
         }, 700);
       }
     }
@@ -3887,7 +3962,10 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 
   /* ---------- nav ---------- */
   function navQ(d){
-    var i = qIdx + d;
+    if(!DB[cur-1])return;
+    var ids=slots(cur,solveSubject), i=ids[ids.indexOf(qIdx)+d];
+    if(i==null && solveSubject!=="all")return;
+    if(i==null)i=qIdx+d;
     if(i < 0){ if(cur>1){ openQ(cur-1, TOTAL-1); } else { toast("첫 문제입니다"); } return; }
     if(i > TOTAL-1){
       if(isExam(cur) && !rs(cur).submitted){ toast("마지막 문제입니다", "제출하면 채점됩니다"); }
@@ -3908,52 +3986,81 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   /* ---------- submit / result ---------- */
   function submitRound(){
     if(!lgGate()) return;   /* 2026-12-23: 제출·채점은 로그인 후 */
-    var s = rs(cur);
-    if(answered(cur) < TOTAL){
-      if(!confirm("아직 풀지 않은 문항이 " + (TOTAL-answered(cur)) + "개 있습니다. 그래도 제출할까요?")) return;
+    var s=rs(cur), g=currentProgress();
+    if(!g.size || g.done)return;
+    if(g.n<g.size && !confirm("아직 풀지 않은 문항이 "+(g.size-g.n)+"개 있습니다. 그래도 제출할까요?"))return;
+    if(solveSubject==="all")s.submitted=true;
+    else{
+      if(!Array.isArray(s.partsDone))s.partsDone=[false,false,false];
+      s.partsDone[solveSubject]=true;
+      s.submitted=[0,1,2].every(function(f){return s.partsDone[f]===true;});
     }
-    s.submitted = true; grade(cur); save();
+    if(s.submitted)grade(cur);
+    save();
     renderSolve(); showResult();
     /* 2026-12-23: 보상형 광고 게이트가 떠 있으면 토스트에 점수를 먼저 노출하지 않는다 */
+    if(solveSubject!=="all"){
+      toast(cur+"회 "+SUBJ[solveSubject]+" 채점 완료",examWebGateOn?"채점 결과는 앱에서 확인할 수 있어요":g.rate+"%");return;
+    }
     toast(cur+"회 채점 완료", examWebGateOn ? "채점 결과는 앱에서 확인할 수 있어요" : (scoresOf(cur) ? (shortName()+" "+scoresOf(cur).sScore+" · 제3 "+scoresOf(cur).tScore) : ""));
   }
   function resetRound(){
-    if(!confirm(cur + "회 답안·채점·필기를 모두 지우고 처음부터 다시 풀까요?")) return;
-    state.rounds[cur] = blank();
-    if(pen[cur]) delete pen[cur];
-    if(checks[cur]) delete checks[cur];
+    var part=solveSubject!=="all", g=currentProgress(), s=rs(cur);
+    if(!confirm(cur+"회 "+(part?SUBJ[solveSubject]+" 과목의 ":"")+"답안·채점·필기를 지우고 처음부터 다시 풀까요?"))return;
+    if(part){
+      var done=[0,1,2].map(function(f){return f!==solveSubject && partSubmitted(cur,f);});
+      g.ids.forEach(function(i){
+        s.answers[i]=null;
+        if(pen[cur])delete pen[cur][i];
+        if(checks[cur])delete checks[cur][i];
+      });
+      state.rounds[cur]=Object.assign(blank(),{answers:s.answers,partsDone:done});
+    }else{
+      state.rounds[cur]=blank();
+      delete pen[cur];delete checks[cur];
+    }
+    Object.keys(shownRes).forEach(function(k){if(k.startsWith(cur+":"))delete shownRes[k];});
     saveMap(PKEY, pen); saveMap(CKEY, checks);
     save();
     delete AD_SEEN["exam:" + examKind + ":" + cur];
     closeSheet("res"); closeSheet("omr");
-    retrying = false; qIdx = 0; state.lastQ = 0; save();
+    retrying=false; qIdx=g.ids[0]; state.lastQ=qIdx; save();
     renderSolve();
-    toast(cur + "회를 초기화했습니다");
+    toast(cur+"회 "+(part?SUBJ[solveSubject]+" ":"")+"초기화 완료");
   }
   function showResult(){
     if(!lgGate()) return;   /* 2026-12-23: 채점 결과 보기·복원도 로그인 후 */
-    if(!graded(cur)) return;
-    var s = rs(cur), es = scoresOf(cur), ex = isExam(cur);
+    var g=currentProgress(),part=solveSubject!=="all";
+    if(!g.size || !g.done)return;
+    var s=rs(cur),es=part?{ok:g.pass}:scoresOf(cur),ex=isExam(cur);
     if(!es){ toast("채점 정보를 불러오는 중입니다"); return; }
     $("resTitle").textContent = SUBJ[0]+" "+cur+"회 채점 결과";
     $("resMode").textContent = ex ? "실전 모드" : "학습 모드";
-    var avg = Math.round((es.sScore + es.tScore)/2);
-    var h = '<div class="res-top"><div class="res-score">'+(es.sScore+es.tScore)+'<small> / 200</small></div>'+
-      '<div class="res-verdict '+(es.ok?"pass":"fail")+'">평균 '+avg+'점 · '+verdict(es)+'</div>'+
-      '<div class="res-meta">'+cur+'회 · 정답 '+s.correct+' / '+TOTAL+'<br>합격 기준 '+shortName()+'·제3 각 60점 이상</div></div>';
-    h += '<div class="res-card">';
-    h += '<div class="res-row '+(es.sPass?"":"low")+'"><span class="nm">'+SUBJ[0]+'<br>'+(isLife()?'1~30번':'1~33번')+'</span>'+
-         '<span class="tr"><i style="width:'+es.sScore+'%"></i></span><span class="sc">'+es.sScore+'<em>/100</em> · '+(es.sPass?'합격':'불합격')+'</span></div>';
-    h += '<div class="res-row '+(es.tPass?"":"low")+'"><span class="nm">제3보험<br>'+(isLife()?'공통 + 31~40번':'18~50번')+'</span>'+
-         '<span class="tr"><i style="width:'+es.tScore+'%"></i></span><span class="sc">'+es.tScore+'<em>/100</em> · '+(es.tPass?'합격':'불합격')+'</span></div>';
-    h += '</div>';
-    if(!es.ok){
-      var fails = [];
-      if(!es.sPass) fails.push(SUBJ[0]);
-      if(!es.tPass) fails.push("제3보험");
-      h += '<div class="res-note">'+fails.join("·")+'이 60점 미만이라 과락입니다. 틀린 문제만 다시 보세요.</div>';
+    var h;
+    if(part){
+      $("resTitle").textContent=cur+"회 "+SUBJ[solveSubject]+" 채점 결과";
+      h='<div class="res-top"><div class="res-score">'+g.rate+'<small>%</small></div>'+
+        '<div class="res-verdict '+(g.pass?"pass":"fail")+'">과목 '+(g.pass?"합격":"불합격")+'</div>'+
+        '<div class="res-meta">정답 '+g.right+' / '+g.size+' · 미응답 '+(g.size-g.n)+'<br>과목 연습 기준 정답률 60% 이상</div></div>';
+    }else{
+      var avg = Math.round((es.sScore + es.tScore)/2);
+      h = '<div class="res-top"><div class="res-score">'+(es.sScore+es.tScore)+'<small> / 200</small></div>'+
+        '<div class="res-verdict '+(es.ok?"pass":"fail")+'">평균 '+avg+'점 · '+verdict(es)+'</div>'+
+        '<div class="res-meta">'+cur+'회 · 정답 '+s.correct+' / '+TOTAL+'<br>합격 기준 '+shortName()+'·제3 각 60점 이상</div></div>';
+      h += '<div class="res-card">';
+      h += '<div class="res-row '+(es.sPass?"":"low")+'"><span class="nm">'+SUBJ[0]+'<br>'+(isLife()?'1~30번':'1~33번')+'</span>'+
+           '<span class="tr"><i style="width:'+es.sScore+'%"></i></span><span class="sc">'+es.sScore+'<em>/100</em> · '+(es.sPass?'합격':'불합격')+'</span></div>';
+      h += '<div class="res-row '+(es.tPass?"":"low")+'"><span class="nm">제3보험<br>'+(isLife()?'공통 + 31~40번':'18~50번')+'</span>'+
+           '<span class="tr"><i style="width:'+es.tScore+'%"></i></span><span class="sc">'+es.tScore+'<em>/100</em> · '+(es.tPass?'합격':'불합격')+'</span></div>';
+      h += '</div>';
+      if(!es.ok){
+        var fails = [];
+        if(!es.sPass) fails.push(SUBJ[0]);
+        if(!es.tPass) fails.push("제3보험");
+        h += '<div class="res-note">'+fails.join("·")+'이 60점 미만이라 과락입니다. 틀린 문제만 다시 보세요.</div>';
+      }
     }
-    h += '<button type="button" class="act-b" data-reset style="width:100%;margin-bottom:10px">↺ 이 회차 다시 풀기</button>';
+    h += '<button type="button" class="act-b" data-reset style="width:100%;margin-bottom:10px">↺ 이 '+(part?"과목":"회차")+' 다시 풀기</button>';
     var wrongText = es.ok ? "틀린 문제 보기" : "틀린 문제부터 보기";
     var key = "exam:" + examKind + ":" + cur;
     /* 결과 시트를 채워 여는 함수 — 이제 기본 점수·합격 여부는 광고 없이 항상 먼저 연다.
@@ -3963,6 +4070,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       $("resWrong").textContent = wrongText;
       $("resWrong").hidden = false;
       openSheet("resultSheet");
+      if(part)return; // 과목 연습을 전체 시험 통계로 보내지 않는다.
       adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok});
       if(es.ok) adRequestReview(Math.min(es.sScore, es.tScore));
     }
@@ -3974,23 +4082,24 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     closeSheet("res");
     var d = DB[cur-1]; if(!d) return;
     var s = rs(cur), firstWrong = -1;
-    for(var i=0;i<TOTAL;i++){ if(s.answers[i]!==d.questions[i].a){ firstWrong = i; break; } }
+    for(var i of slots(cur,solveSubject)){ if(s.answers[i]!==d.questions[i].a){ firstWrong = i; break; } }
     if(firstWrong<0){ toast("틀린 문제가 없습니다 🎉"); return; }
     retrying = false; qIdx = firstWrong; state.lastQ = qIdx; save();
     $("qscroll").scrollTop = 0; renderSolve();
   };
 
   /* ---------- OMR ---------- */
-  function openOmr(){ renderOmr(); openSheet("omrSheet"); }
+  function openOmr(){ if(!DB[cur-1]||!currentProgress().size)return; renderOmr(); openSheet("omrSheet"); }
   function renderOmr(){
     var d = DB[cur-1], s = rs(cur), ex = isExam(cur);
-    $("omrTitle").textContent = cur + "회 답안지";
-    $("omrSub").textContent = answered(cur) + " / "+TOTAL+" 응답";
-    var h = "";
-    for(var i=0;i<TOTAL;i++){
+    var g=currentProgress(), part=solveSubject!=="all";
+    $("omrTitle").textContent=cur+"회 "+(part?SUBJ[solveSubject]+" ":"")+"답안지";
+    $("omrSub").textContent=g.n+" / "+g.size+" 응답";
+    var h="";
+    for(var i of g.ids){
       var a = s.answers[i], cls = "o";
       if(d){
-        var rev = ex ? s.submitted : a!==null;
+        var rev = ex ? revealed(cur,i) : a!==null;
         if(rev && a!==null){ cls += (a===d.questions[i].a ? " ok" : " no"); }
         else if(a!==null){ cls += " done"; }
       }
@@ -3998,24 +4107,26 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       h += '<button type="button" class="'+cls+'" data-qi="'+i+'">'+(i+1)+'</button>';
     }
     $("omrGrid").innerHTML = h;
-    $("omrReset").hidden = answered(cur) === 0;
+    $("omrReset").hidden=!g.n && !g.done;
+    $("omrReset").textContent="↺ 이 "+(part?"과목":"회차")+" 답안 지우고 다시 풀기";
     var btn = $("omrResult");
-    if(graded(cur)){ btn.hidden = false; btn.textContent = "채점 결과 보기"; }
+    if(g.done){ btn.hidden = false; btn.textContent = "채점 결과 보기"; }
     else if(ex){ btn.hidden = false; btn.textContent = "제출하고 채점하기"; }
     else { btn.hidden = true; }
   }
   $("omrGrid").addEventListener("click", function(e){
     var b = e.target.closest(".o"); if(!b) return;
     var i = +b.getAttribute("data-qi");
+    if(!slots(cur,solveSubject).includes(i))return;
     closeSheet("omr");
     retrying = false; qIdx = i; state.lastQ = i; save();
     $("qscroll").scrollTop = 0; renderSolve();
   });
   $("omrReset").onclick = function(){ resetRound(); };
   $("omrResult").onclick = function(){
-    if(graded(cur)){ closeSheet("omr"); showResult(); }
+    if(currentProgress().done){ closeSheet("omr"); showResult(); }
     else if(isExam(cur)){ closeSheet("omr"); submitRound(); }
-    else { closeSheet("omr"); toast(TOTAL+"문항을 모두 풀면 채점 결과가 나옵니다"); }
+    else { closeSheet("omr"); toast(currentProgress().size+"문항을 모두 풀면 채점 결과가 나옵니다"); }
   };
 
   /* ---------- sheets ---------- */
@@ -4079,13 +4190,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     if(!isLife())return false;
     var q=window.vodQuestion(r,i);
     if(q && lifeLesson && !(navigator.connection && navigator.connection.saveData))
-      lifeLesson.warmLesson(q,isExam(r)&&!graded(r)?null:rs(r).answers[i]);
+      lifeLesson.warmLesson(q,!revealed(r,i)?null:rs(r).answers[i]);
     return true;
   };
   window.playLife=function(r,i,b){
     if(!isLife())return false;
     var q=window.vodQuestion(r,i), player=$("lifeVod");
-    if(!q || player.classList.contains("on"))return true;
+    if(!q || q.n!==i+1 || player.classList.contains("on"))return true;
     var ticket=++lifeRequest;
     function current(){
       return ticket===lifeRequest && isLife() && q===window.vodQuestion(r,i) &&
@@ -4100,7 +4211,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       back.onclick=closeLifePlayer;
       player.classList.add("on");
       player.scrollTop=0; back.focus({preventScroll:true});
-      var answer=isExam(r)&&!graded(r)?null:rs(r).answers[i];
+      var answer=!revealed(r,i)?null:rs(r).answers[i];
       try{stopLife=lifeStudy.examMovie(lifeLesson,root,q,answer);}
       catch(error){closeLifePlayer();toast("영상을 열지 못했어요. 다시 시도해 주세요.");}
     }
@@ -4122,7 +4233,8 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     $("toast").classList.remove("show");
     var options = "";
     for(var r=1; r<=ROUNDS; r++) options += '<option value="'+r+'">'+r+'회</option>';
-    openModal(SUBJ[0]+" 영상 해설",
+    var filter=navOn("scrExams")?subjFilter:"all";
+    openModal(SUBJ[0]+(filter==="all" || filter===0?"":" · "+SUBJ[filter])+" 영상 해설",
       '<div id="vodPicker" role="region" aria-labelledby="mTitle"><div class="vp-tools">'+
       '<select id="vodRound" aria-label="영상 회차">'+options+'</select>'+
       '<input id="vodSearch" type="search" placeholder="문항 번호 또는 검색어" aria-label="이 회차에서 문항 번호 또는 검색어 찾기" autocomplete="off"></div>'+
@@ -4138,6 +4250,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       var term=normalize(search.value), number=term.match(/^(\d{1,2})번?$/);
       var count=0, html="";
       data.questions.forEach(function(q,i){
+        if(filter!=="all" && q.s!==filter)return;
         if(number ? q.n!==+number[1] : !normalize(q.q).includes(term))return;
         count++;
         html+='<button type="button" data-r="'+r+'" data-vod="'+i+'">'+
@@ -4151,12 +4264,15 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     }
     function load(){
       var r=+round.value, request=++ticket;
-      if(!isLife() && window.warmVod)window.warmVod(r,0);
-      status.textContent=r+"회 · "+TOTAL+"문항";
+      status.textContent=r+"회 · "+(filter==="all"?TOTAL+"문항":SUBJ[filter]);
       list.replaceChildren();
       fetchRound(r,function(ok){
         if(request!==ticket || !list.isConnected)return;
-        if(ok && DB[r-1]){render();return;}
+        if(ok && DB[r-1]){
+          var first=slots(r,filter)[0];
+          if(!isLife() && window.warmVod && first!=null)window.warmVod(r,first);
+          render();return;
+        }
         status.textContent="문항을 불러오지 못했어요.";
         list.innerHTML='<button type="button" class="vp-retry">다시 시도</button>';
         list.firstChild.onclick=load;
@@ -4569,7 +4685,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   }
   function callFor(i){
     var q = DB[cur-1].questions[i], s = rs(cur), chosen = s.answers[i];
-    if(isExam(cur) && !s.submitted) return;
+    if(!revealed(cur,qIdx)) return;
     var t = "["+SUBJ[0]+" " + cur + "회 " + q.n + "번]\n문제: " + q.q +
             "\n내가 고른 답: " + (chosen===null ? "미응답" : LETTER[chosen] + " " + q.o[chosen]) +
             "\n정답: " + LETTER[q.a] + " " + q.o[q.a] +
@@ -7124,7 +7240,6 @@ var PENTS78 = [
   }
   function showExamWebGate(cur){
     examWebGateOn = true;
-    $("resTitle").textContent = SUBJ[0]+" "+cur+"회 채점 결과";
     $("resBody").innerHTML = examWebGateHTML();
     $("resWrong").hidden = true;
     openSheet("resultSheet");
@@ -7823,7 +7938,7 @@ var PENTS78 = [
       try{
         var A = JSON.parse(a || "null"), B = JSON.parse(b || "null");
         if(!B || !B.rounds) return b || a; if(!A || !A.rounds) return a || b;
-        var out = {rounds:{}, last: B.last || A.last || 1, lastQ: B.lastQ || 0, savedAt: B.savedAt || A.savedAt};
+        var out = {rounds:{}, last: B.last || A.last || 1, lastQ: B.lastQ || 0, lastSubject:validSubject(B.lastSubject), savedAt: B.savedAt || A.savedAt};
         for(var r=1;r<=51;r++){
           var x = A.rounds[r], y = B.rounds[r];
           if(!x){ out.rounds[r] = y; continue; } if(!y){ out.rounds[r] = x; continue; }
@@ -8382,12 +8497,13 @@ var PENTS78 = [
   function navView(){
     var screen = SCR.find(navOn), layers = [];
     var v = {screen:screen, kind:examKind, band:band, study:lastStudyBand, tab:tab, grid:gridMode, subject:subjFilter, note:noteTab, filter:noteFilter,
-      r:cur, q:qIdx, layers:layers, scroller:$(screen)};
+      r:cur, q:qIdx, scope:solveSubject, layers:layers, scroller:$(screen)};
     var key = screen==="scrHome"?screen:screen+":"+examKind;
     if(screen === "scrExams") key += ":" + band + ":" + subjFilter;
     if(screen === "scrNotes") key += ":" + noteTab + ":" + noteFilter;
     if(screen === "scrSolve"){
-      key += ":" + cur + ":" + qIdx;
+      key += ":" + cur + ":" + (opening?"load":qIdx) + ":" + solveSubject;
+      if(opening && pickOnLoad)v.q=null;
       v.scroller = $("qscroll");
       if(retrying) layers.push("retry");
       if(penOn) layers.push("pen");
@@ -8492,7 +8608,8 @@ var PENTS78 = [
       navFrames[navIndex] = v; writePosition(true); return;
     }
     // 답안지에서 번호를 선택한 경우, 닫힌 답안지 자리에 새 문항이 온다.
-    var replace = closed && navIndex > 0;
+    var replace = navIndex>0 && (closed || (old.screen==="scrSolve" && v.screen==="scrSolve" &&
+      old.r===v.r && old.kind===v.kind && old.scope===v.scope && old.base.includes(":load:")));
     if(!replace) navIndex++;
     navFrames.length = navIndex;
     navFrames.push(v);
@@ -8552,7 +8669,7 @@ var PENTS78 = [
         gridMode = v.grid; subjFilter = v.subject; noteTab = v.note; noteFilter = v.filter;
         tab = v.tab;
         retrying = false;
-        if(v.screen === "scrSolve") openQ(v.r, v.q);
+        if(v.screen === "scrSolve") openQ(v.r, v.q, v.scope);
         else if(v.screen === "scrExams") showExam();
         else if(v.screen === "scrDrill") restoreDrill(v);
         else if(v.screen === "scrParts") openPart(v.parts);
@@ -8570,7 +8687,7 @@ var PENTS78 = [
   var leaveDialog = $("leaveSolve"), exitTarget = null;
   function solvingNow(){
     if(navDialogs.some(navOn)) return false;
-    if(navOn("scrSolve")) return retrying || !graded(cur);
+    if(navOn("scrSolve")) return retrying || !currentProgress().done;
     if(navOn("scrDrill")) return DL.phase === "solve" && !DL.run.graded;
     if(navOn("scrParts") && partPage.view === "solve"){
       var record = partRecord(partPage.s)[partPage.set];
@@ -8598,7 +8715,7 @@ var PENTS78 = [
   function saveProgressBeforeLeave(){
     try{
       if(navOn("scrDrill")) saveDrillProgress();
-      if(navOn("scrSolve")){ state.last = cur; state.lastQ = qIdx; save(); }
+      if(navOn("scrSolve") && !opening){ state.last = cur; state.lastQ = qIdx; save(); }
     }catch(e){}
   }
   function goHomeAfterLeave(){
@@ -11485,7 +11602,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     st.t=0; st.playing=false; st.mode="virtual"; st.ops=[]; st.caps=[];
     vc.base=0; vc.running=false;
     autoStart=!document.hidden;
-    $("vodTitle").textContent=r+"회 "+(i+1)+"번";
+    $("vodTitle").textContent=r+"회 "+(i+1)+"번 · "+(["손해보험","공통·법규","제3보험"][q.s]||"손해보험");
     $("vodSub").textContent=st.scene.sub;
     $("vodPlay").innerHTML=autoStart?playerGlyphs.pause:playerGlyphs.play;
     $("vodPlay").setAttribute("aria-label",autoStart?"일시 정지":"재생");
@@ -11662,10 +11779,10 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
     if(st.sfx)sac();
     if(st.open)return;
     var q=window.vodQuestion(r,i),ticket=++requestId;
-    if(!q)return;
+    if(!q || q.n!==i+1)return;
     // The exact stem is already on the device. Paint it on the real canvas
     // in the tap event, including on the first visit and on a cold cache.
-    function current(){return ticket===requestId && st.open && st.key===r+"-"+(i+1);}
+    function current(){return ticket===requestId && st.open && st.key===r+"-"+(i+1) && q===window.vodQuestion(r,i);}
     button.setAttribute("aria-busy","true");
     try {
       beginVod(r,i,q);
@@ -11676,6 +11793,7 @@ function arrowRight(g, x1, y1, x2, y2, col, k) {
         sc=localLesson(r,i,q);
       }
       if(current())openVod(r,i,sc);
+      else if(ticket===requestId && st.open)closeVod();
     } catch(e) {
       if(!current())return;
       closeVod();
