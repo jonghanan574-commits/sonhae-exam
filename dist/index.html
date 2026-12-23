@@ -626,6 +626,16 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .res-row .sc{flex:0 0 auto;font-size:12px;font-weight:900;min-width:52px;text-align:right}
   .res-row .sc em{font-style:normal;font-size:10px;color:var(--sub);font-weight:700;margin-left:2px}
   .res-note{font-size:11.5px;color:#9A5B00;background:var(--amber-soft);border-radius:12px;padding:10px 12px;line-height:1.6;margin-bottom:10px;font-weight:700}
+  /* 모의고사 채점 결과 · 선택형 보상형 광고 게이트 (1.0.2+, 2026-12-23) */
+  .ex-rw{padding:10px 2px 2px;text-align:center}
+  .ex-rw-ic{width:58px;height:58px;margin:4px auto 12px;border-radius:19px;display:flex;align-items:center;justify-content:center;font-size:27px;
+    background:linear-gradient(135deg,#EEF3FF,#E2EBFF);border:1px solid #D3DFFB}
+  .ex-rw-t{font-size:19px;font-weight:900;letter-spacing:-.04em;color:var(--ink);line-height:1.25}
+  .ex-rw-d{margin:8px 0 0;font-size:12.5px;font-weight:700;color:var(--sub);line-height:1.65;word-break:keep-all}
+  .ex-rw .rwbtn.exam{margin-top:16px;background:linear-gradient(135deg,#2F5BE0 0%,#4F7CFF 100%);color:#fff;
+    box-shadow:0 12px 26px rgba(47,91,224,.26)}
+  .ex-rw .ex-rw-note{margin-top:10px;font-size:10.5px;min-height:15px}
+  .ex-rw .ex-rw-note.warn{color:#B42318;font-weight:800}
 
   /* install banner */
   .inst{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;margin:12px 0 2px;padding:13px 14px;
@@ -3748,7 +3758,8 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
     }
     s.submitted = true; grade(cur); save();
     renderSolve(); showResult();
-    toast(cur+"회 채점 완료", scoresOf(cur) ? (shortName()+" "+scoresOf(cur).sScore+" · 제3 "+scoresOf(cur).tScore) : "");
+    /* 2026-12-23: 보상형 광고 게이트가 떠 있으면 토스트에 점수를 먼저 노출하지 않는다 */
+    toast(cur+"회 채점 완료", examRewardState ? "광고를 보고 결과를 확인해 주세요" : (scoresOf(cur) ? (shortName()+" "+scoresOf(cur).sScore+" · 제3 "+scoresOf(cur).tScore) : ""));
   }
   function resetRound(){
     if(!confirm(cur + "회 답안·채점·필기를 모두 지우고 처음부터 다시 풀까요?")) return;
@@ -3787,14 +3798,23 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
       h += '<div class="res-note">'+fails.join("·")+'이 60점 미만이라 과락입니다. 틀린 문제만 다시 보세요.</div>';
     }
     h += '<button type="button" class="act-b" data-reset style="width:100%;margin-bottom:10px">↺ 이 회차 다시 풀기</button>';
-    $("resBody").innerHTML = h;
-    $("resWrong").textContent = es.ok ? "틀린 문제 보기" : "틀린 문제부터 보기";
-    /* 2026-12-22: 채점 결과(점수) 확인 직전 전면광고 → 결과 열기 → 합격 기준 충족 시 인앱 리뷰 1회 */
-    adGateOnce("exam_result", "exam:" + examKind + ":" + cur, function(){
+    var wrongText = es.ok ? "틀린 문제 보기" : "틀린 문제부터 보기";
+    var key = "exam:" + examKind + ":" + cur;
+    /* 결과 시트를 실제로 채워서 여는 함수 — 보상 조건을 충족했을 때만 호출한다 */
+    function showFinal(){
+      $("resBody").innerHTML = h;
+      $("resWrong").textContent = wrongText;
+      $("resWrong").hidden = false;
       openSheet("resultSheet");
       adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok});
       if(es.ok) adRequestReview(Math.min(es.sScore, es.tScore));
-    });
+    }
+    /* 2026-12-23: 모의고사 채점 결과(exam_result)만 선택형 보상형 광고 게이트를 거친다.
+       - 1.0.2+ 앱: 사용자가 "광고 보고 채점 결과·해설 보기" 버튼을 눌렀을 때만 showRewarded("exam_result") 호출
+       - 웹·1.0.1 이하 앱: 기존처럼 전면광고 게이트(브릿지 없으면 바로 결과) 그대로 */
+    if(AD_SEEN[key]){ showFinal(); return; }
+    if(examRewardBridge()){ showExamRewardGate(key, showFinal); return; }
+    adGateOnce("exam_result", key, showFinal);
   }
   $("resWrong").onclick = function(){
     closeSheet("res");
@@ -3849,6 +3869,7 @@ body:has(#scrHome.on) #tabbar button.on{color:#4837da}
   function closeSheet(k){
     var id = k==="res" ? "resultSheet" : (k==="inst" ? "installSheet" : "omrSheet");
     var el = $(id); if(el) el.classList.remove("on");
+    if(k === "res") cancelExamReward();   /* 보상형 게이트를 닫으면 대기 중 타임아웃·콜백을 정리한다 */
   }
   document.addEventListener("click", function(e){
     var c = e.target.closest("[data-close]");
@@ -6703,11 +6724,14 @@ var PENTS78 = [
      - 배너 광고는 사용하지 않는다(2026-12-22 결정). 어느 탭·어느 화면에서도 배너를 띄우지 않고,
        네이티브에 배너 자리가 남아 있으면 hideBanner() 로 숨김만 요청한다. 배너용 여백·패딩은 두지 않는다.
      - 안드로이드 앱(WebView) 브릿지 계약 (같은 window.AndroidAd 객체):
-         window.AndroidAd.showInterstitial(reason)   // reason: "exam_result"|"drill_result"|"part_result"|"saju"|"tarot"
+         window.AndroidAd.showInterstitial(reason)   // reason: "drill_result"|"part_result"|"saju"|"tarot" (exam_result 는 1.0.1 이하 폴백)
            → 광고가 닫히면 네이티브가 window.__sonhaeAdClosed(reason) 를 호출 (또는 Promise 반환)
+         window.AndroidAd.showRewarded("exam_result") // 1.0.2+ 선택형 보상형 — "광고 보고 채점 결과·해설 보기" 버튼을 눌렀을 때만 호출
+           → true: 닫히면 네이티브가 window.__sonhaeRewardedResult(reason, earned, shown) 호출
+           → false: 미로드·다른 광고 표시 중 → 전면광고(showInterstitial) 또는 결과 바로 열기로 폴백
          window.AndroidAd.requestReview()             // 합격 기준(60점) 충족 시 기기당 1회 — Google Play In-App Review
          window.AndroidAd.hideBanner()                // 배너 비활성화 — 모든 화면에서 숨김(showBanner 는 호출하지 않음)
-       광고 단위: 전면 ca-app-pub-8027085294061970/8455100583 (배너 …/6031108065 는 미사용)
+       광고 단위: 전면 ca-app-pub-8027085294061970/8455100583 · 보상형 …/8111625272 (배너 …/6031108065 는 미사용)
      - 브릿지가 없는 웹(크롬·사파리)에서는 즉시 결과를 열고 오류도 내지 않는다.
      ========================================================= */
   var AD_CFG = {
@@ -6781,6 +6805,100 @@ var PENTS78 = [
       if(adBridge()) AD_SEEN[key] = 1;   /* 웹에는 광고가 없으므로 봤음 표시를 남기지 않는다 */
     }
     adGate(reason, done);
+  }
+  /* =========================================================
+     모의고사 채점 결과 — 선택형 보상형 광고 게이트 (1.0.2+, 2026-12-23)
+     - exam_result 만: 사용자가 "광고 보고 채점 결과·해설 보기" 버튼을 눌렀을 때만
+       window.AndroidAd.showRewarded("exam_result") 를 호출한다(AdMob 보상형 정책).
+     - window.__sonhaeRewardedResult(reason, earned, shown):
+         earned === true                     → 채점 결과·해설 표시
+         earned === false && shown === true  → 중도 닫힘 안내 + 다시 버튼(결과 미공개)
+         shown === false                     → 전면광고(showInterstitial) 폴백 → 결과
+       브릿지 반환 false(미로드·1.0.1 이하·웹)도 전면광고 또는 결과 바로 열기로 폴백한다.
+     - 안전 타임아웃 90초: 네이티브 콜백이 유실돼도 결과 화면이 막히지 않게 한다.
+     - OX·파트(drill_result·part_result)·사주(saju)·타로(tarot)는 기존 전면광고 유지.
+     ========================================================= */
+  var EXAM_REWARD_TIMEOUT_MS = 90000;
+  var EXAM_REWARD_BTN = "광고 보고 채점 결과·해설 보기";
+  var EXAM_REWARD_EARLY = "광고 시청을 완료하면 결과를 볼 수 있어요";
+  var examRewardState = null;   /* { key, reveal, busy, timer, active } */
+  function examRewardBridge(){
+    try{
+      var br = window.AndroidAd;
+      if(br && typeof br.showInterstitial === "function" && typeof br.showRewarded === "function") return br;
+    }catch(e){}
+    return null;
+  }
+  function examRewardHTML(msg, busy){
+    return '<div class="ex-rw" id="examRewardGate">' +
+      '<div class="ex-rw-ic" aria-hidden="true">🎬</div>' +
+      '<div class="ex-rw-t">채점이 끝났어요</div>' +
+      '<p class="ex-rw-d">광고 한 편을 끝까지 보면<br>채점 결과와 해설이 바로 열려요.</p>' +
+      '<button type="button" class="rwbtn exam' + (busy ? ' busy' : '') + '" id="examRewardGo" aria-label="' + esc(EXAM_REWARD_BTN) + '"' + (busy ? ' disabled' : '') + '>' +
+        '<span class="rw-sub">' + (busy ? '광고 재생 중…' : '🎬 광고 보고') + '</span>' +
+        '<span class="rw-main">채점 결과·해설 보기</span>' +
+      '</button>' +
+      '<p class="rw-note ex-rw-note' + (msg ? ' warn' : '') + '" id="examRewardNote" role="status" aria-live="polite">' + (msg ? esc(msg) : '') + '</p>' +
+    '</div>';
+  }
+  function examRewardPaint(msg, busy){
+    $("resBody").innerHTML = examRewardHTML(msg || "", !!busy);
+    $("resWrong").hidden = true;
+    var go = $("examRewardGo");
+    if(go) go.onclick = examRewardTap;
+  }
+  function cancelExamReward(){
+    if(!examRewardState) return;
+    if(examRewardState.timer){ clearTimeout(examRewardState.timer); examRewardState.timer = null; }
+    examRewardState.active = false;
+    examRewardState = null;
+  }
+  function showExamRewardGate(key, reveal){
+    cancelExamReward();
+    examRewardState = { key: key, reveal: reveal, busy: false, timer: null, active: true };
+    examRewardPaint("", false);
+    openSheet("resultSheet");
+  }
+  function examRewardTap(){
+    var st = examRewardState;
+    if(!st || !st.active || st.busy) return;
+    var br = examRewardBridge();
+    if(!br){ examRewardFallback(st); return; }
+    st.busy = true;
+    examRewardPaint("", true);
+    var ok = false;
+    try{ ok = (br.showRewarded("exam_result") === true); }catch(e){ ok = false; }
+    if(!ok){ st.busy = false; examRewardFallback(st); return; }   /* 미로드·다른 광고 표시 중 → 전면광고 폴백 */
+    if(st.timer) clearTimeout(st.timer);
+    st.timer = setTimeout(function(){
+      if(!examRewardState || examRewardState !== st || !st.active || !st.busy) return;
+      st.timer = null; st.busy = false;
+      examRewardDone(st);   /* 콜백 유실 — 결과가 막히지 않게 결과를 연다 */
+    }, EXAM_REWARD_TIMEOUT_MS);
+  }
+  window.__sonhaeRewardedResult = function(reason, earned, shown){
+    if(reason !== "exam_result") return;
+    var st = examRewardState;
+    if(!st || !st.active || !st.busy) return;
+    if(st.timer){ clearTimeout(st.timer); st.timer = null; }
+    st.busy = false;
+    if(earned === true){ examRewardDone(st); return; }
+    if(shown === true){ examRewardPaint(EXAM_REWARD_EARLY, false); return; }   /* 중도 닫힘 — 결과 미공개, 다시 버튼 */
+    examRewardFallback(st);   /* shown === false — 표시 실패 → 전면광고 폴백 */
+  };
+  function examRewardDone(st){
+    if(!st || !st.active) return;
+    st.active = false;
+    if(examRewardState === st) examRewardState = null;
+    AD_SEEN[st.key] = 1;
+    st.reveal();
+  }
+  function examRewardFallback(st){
+    if(!st || !st.active) return;
+    st.active = false;
+    if(examRewardState === st) examRewardState = null;
+    if(adBridge()) AD_SEEN[st.key] = 1;   /* 웹에는 광고가 없으므로 봤음 표시를 남기지 않는다(adGateOnce 와 동일) */
+    adGate("exam_result", st.reveal);
   }
   /* 시험 결과가 합격 기준(손해·제3 각 60점 이상)을 충족하면 구글 인앱 리뷰를 기기당 1회 요청 */
   var REVIEWKEY = "sonhae_review.v1";

@@ -1,9 +1,9 @@
 /* 손해보험 설계사 CBT — Service Worker
-   - 화면(index.html): network-first → 새 배포가 바로 반영, 오프라인이면 캐시로 실행
+   - 화면(index.html): network-first → 온라인이면 항상 네트워크 최신본, 오프라인이면 캐시로 실행
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261223d";
+const VERSION = "sonhae-cbt-v20261223e";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -53,7 +53,7 @@ self.addEventListener("install", (event) => {
           cache.add(new Request(url, { cache: "reload" })).catch(() => null)
         )
       )
-    ).then(() => self.skipWaiting())
+    ).catch(() => null).then(() => self.skipWaiting())   // 캐시 실패와 무관하게 새 워커를 즉시 대기 해제
   );
 });
 
@@ -103,20 +103,21 @@ async function networkFirst(event, cacheName, fallbackUrl) {
     if (valid(hit)) return hit;
     return fallbackUrl ? store.match(fallbackUrl) : null;
   }).catch(() => null);
-  // Avoid waiting on a slow network in front of the intro on a repeat launch.
-  // Keep the original network window for deep links and question data.
-  const url = new URL(request.url);
-  const launch = fallbackUrl && !url.search && (url.pathname === "/" || url.pathname === "/index.html");
+  // 2026-12-23: HTML 문서(navigate·/·/index.html)는 온라인이면 항상 네트워크 최신본을 먼저 쓴다.
+  // 예전에는 launch 에서 100ms 안에 응답이 없으면 캐시를 먼저 돌려줘 새 배포가 1~2번 늦게 반영됐다.
+  // 문서는 네트워크 응답을 기다리고(최대 8초), 실패·무응답일 때만 저장본으로 폴백한다.
+  // 문제 데이터(b*.json)는 기존처럼 1.2초 뒤 저장본을 먼저 쓸 수 있다(풀이 속도 유지).
+  const waitMs = fallbackUrl ? 8000 : 1200;
   let timer;
   try {
     const res = await Promise.race([
       network,
-      new Promise(resolve => { timer = setTimeout(resolve, launch ? 100 : 1200); })
+      new Promise(resolve => { timer = setTimeout(resolve, waitMs); })
     ]);
     if (valid(res)) return res;
     const fallback = await saved;
     if (fallback) return fallback;
-    const response = await network;
+    const response = res || await network;
     if (response) return response;
     if (!fallbackUrl) return new Response("", {status:504});
     return new Response(
