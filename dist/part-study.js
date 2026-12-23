@@ -69,7 +69,7 @@ const style = `
 #scrParts .pe-alert{margin-top:12px;padding:12px 14px;border-radius:14px;background:#fff8e8;font-size:14px;color:#824b11}
 #scrParts .pe-nav{display:flex;gap:9px;margin-top:14px}
 #scrParts .pe-nav button,#scrParts .pe-film{flex:1;padding:11px 6px;border:1px solid #e1e8f2;font-size:15px;min-height:50px}
-#scrParts .pe-nav .pe-solid{flex:1.55}
+#scrParts .pe-nav .pe-solid{flex:1 1 0}
 #scrParts .pe-film{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:11px 0 15px;background:var(--pc);color:white;border:none}
 #scrParts .pe-big{font-weight:900;font-size:32px;letter-spacing:-.05em}
 #scrParts .pe-result{display:flex;align-items:center;gap:16px}
