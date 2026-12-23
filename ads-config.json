@@ -8,7 +8,14 @@
       "name": "채점_사주타로_전면",
       "unitId": "ca-app-pub-8027085294061970/8455100583",
       "format": "interstitial",
-      "reasons": ["exam_result", "drill_result", "part_result", "saju", "tarot", "photo_explain"]
+      "reasons": [
+        "drill_result",
+        "part_result",
+        "saju",
+        "tarot",
+        "photo_explain"
+      ],
+      "note": "exam_result는 1.1.1부터 전면광고를 쓰지 않는다(기본 점수 무료 즉시 · 상세 해설만 선택형 보상형). 구버전 캐시 호환으로 reason 문자열은 남겨 둔다."
     },
     "rewarded": {
       "name": "채점_보상형",
@@ -16,9 +23,12 @@
       "format": "rewarded",
       "rewardAmount": 1,
       "rewardItem": "result",
-      "reasons": ["exam_result", "drill_result", "part_result", "saju", "tarot", "photo_explain"],
-      "optIn": "사용자가 '광고 보고 결과·해설 보기' 버튼을 직접 눌렀을 때만 호출한다(AdMob 보상형 정책). 1.0.2(versionCode 4)부터 지원. photo_explain(AI 사진 해설, 1.1.0)은 동일 보상형 단위로 광고 재생 중 백그라운드에서 /api/photo-explain 분석을 병렬 실행한다.",
-      "fallback": "미로드/표시 실패(shown=false)면 전면광고(showInterstitial) 또는 결과 바로 열기로 폴백한다. 중도 닫기(earned=false)면 보상(해설)을 열지 않는다."
+      "reasons": [
+        "exam_result",
+        "photo_explain"
+      ],
+      "optIn": "사용자가 선택형 보상형 버튼('🎬 광고 보고 문항별 상세 해설·오답 이유 보기' / '사진 찍어 AI 해설'의 '🎬 광고 보고 정답·상세 해설 보기')을 직접 눌렀을 때만 호출한다(AdMob 보상형 정책). exam_result(1.1.1+): 기본 점수·합격 여부는 광고 없이 즉시 공개하고, 문항별 상세 해설·오답 이유 전체 열기만 보상형으로 연다. photo_explain(1.1.1+): 광고 재생 중 기기 OCR+51회 기출 DB 매칭을 병렬 실행해 일치하면 서버 호출 0회(0원·무제한), 미일치일 때만 /api/photo-explain(OpenAI)으로 폴백한다.",
+      "fallback": "미로드/표시 실패 시 막지 않고 안내 문구만 표시한다(기본 점수는 이미 표시됨, 전면광고 강제 폴백 없음). 중도 닫기(earned=false)면 보상(상세 해설)을 열지 않는다. photo_explain은 OCR/DB 미일치거나 브릿지가 없으면 기존 AI 흐름으로 이어 간다."
     },
     "banner": {
       "name": "하단_고정_배너",
@@ -32,7 +42,8 @@
     "showRewarded": "window.AndroidAd.showRewarded(reason) — reason: exam_result | photo_explain | (기존 drill_result | part_result | saju | tarot). 반환값 true=보상형 광고를 띄우고 결과를 window.__sonhaeRewardedResult(reason, earned, shown) 로 알려 준다. false=지금 띄울 수 없음(미로드·다른 광고 표시 중·구버전) → 웹은 전면광고 또는 결과 바로 열기로 폴백. earned=true 는 끝까지 보고 보상을 받음, shown=false 는 표시 실패.",
     "requestReview": "window.AndroidAd.requestReview() — 시험 결과가 합격 기준(60점 이상)을 충족하면 기기당 1회 호출. Google Play In-App Review API에 연결.",
     "showBanner": "window.AndroidAd.showBanner(unitId) — 홈, 모의고사 목록, 오답노트, 합격통계에서 표시. 배너 위치와 여백은 Android에서 관리한다.",
-    "hideBanner": "window.AndroidAd.hideBanner() — 문제 풀이와 전체 화면에서 배너를 숨긴다."
+    "hideBanner": "window.AndroidAd.hideBanner() — 문제 풀이와 전체 화면에서 배너를 숨긴다.",
+    "ocr": "window.AndroidOcr.recognize(dataUrl, requestId) — 1.1.1(versionCode 6)+. 기기 안 ML Kit Korean OCR로 글자만 추출해 window.__sonhaeOcrResult(requestId, ok, text, error) 로 돌려준다. 사진·판독문은 서버로 보내지 않는다."
   },
   "review": {
     "trigger": "시험 채점 결과 합격 기준 충족 (손해·제3 각 60점 이상, 파트·OX 세트는 60% 이상)",

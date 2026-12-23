@@ -31,7 +31,7 @@ const SESSION_SECONDS = 30 * 24 * 60 * 60;
 const ADMIN_SECONDS = 12 * 60 * 60;
 const MAX_STATE_BYTES = 200000;
 const MAX_EVENT_DETAIL = 2000;
-const EVENT_KINDS = ["exam_result", "drill_result", "part_result", "saju", "tarot"];
+const EVENT_KINDS = ["exam_result", "drill_result", "part_result", "saju", "tarot", "photo_explain", "photo_explain_db"];
 /* 쪽집게 숨은 관리자(2026-12-07)와 같은 계정 — 비밀번호 평문은 어디에도 두지 않는다. */
 const ADMIN_ID_DEFAULT = "ilhajob79";
 const ADMIN_HASH_DEFAULT = "51711ab93caeb3f244f5614c83aa488610abf156924dc2df27db992da24b92ec";
@@ -201,10 +201,10 @@ function kstDayIso(day) {
   return new Date(Date.parse(day + "T00:00:00+09:00")).toISOString();
 }
 /* 이달 예상 순익(추정) 단가 — 실제 수익은 Google AdMob 콘솔 공식 집계 기준 (2026-12-23)
- *  - 전면광고 완료 1회 ≈ 6원
- *  - 보상형(모의고사 채점 exam_result) 완료 1회 ≈ 15원
- *  - AI 사진 해설 1회 = 보상형 15원 − AI 원가 6.4원 = +8.6원 순마진 */
-const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15, photoCost: 6.4, photoMargin: 8.6 };
+ *  - 전면광고 완료 1회 ≈ 6원 · 보상형(모의고사 채점 exam_result) 완료 1회 ≈ 15원
+ *  - 기출 DB 매칭(photo_explain_db, 기기 OCR 0원) 1회 = 보상형 15원 전액 = +15원
+ *  - AI 사진 해설 폴백(photo_explain, OpenAI 호출) 1회 = 보상형 15원 − AI 원가 6.4원 = +8.6원 */
+const EST_KRW = { interstitial: 6, rewarded: 15, photoReward: 15, photoCost: 6.4, photoMargin: 8.6, photoDbMargin: 15 };
 
 /* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
 async function dbRun(env, sql, params) {
@@ -459,7 +459,7 @@ async function postState(request, env) {
   for (const k of Object.keys(body.keys)) {
     if (typeof k !== "string" || k.length > 120) continue;
     if (!(k.indexOf("sonhae_") === 0 || k.indexOf("partExam.v1.") === 0)) continue;
-    if (k === "sonhae_login.v1" || k === "sonhae_login.prev.v1" || k === "sonhae_sync.v1" || k === "sonhae_reward.v1") continue;
+    if (k === "sonhae_login.v1" || k === "sonhae_login.prev.v1" || k === "sonhae_sync.v1" || k === "sonhae_reward.v1" || k === "sonhae_ignore_metrics") continue;
     const v = body.keys[k];
     if (typeof v !== "string" || v.length > 120000) continue;
     cleaned[k] = v;
@@ -786,8 +786,8 @@ async function adminStats(request, env) {
   }
   const kindRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events GROUP BY kind");
   const kindTodayRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? GROUP BY kind", [todayStart]);
-  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0 };
-  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0 };
+  const totals = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
+  const todays = { exam_result: 0, drill_result: 0, part_result: 0, saju: 0, tarot: 0, photo_explain: 0, photo_explain_db: 0 };
   for (const r of kindRows) if (totals[r.kind] != null) totals[r.kind] = Number(r.n) || 0;
   for (const r of kindTodayRows) if (todays[r.kind] != null) todays[r.kind] = Number(r.n) || 0;
 
@@ -868,13 +868,14 @@ async function adminStats(request, env) {
   const monthK = todayK.slice(0, 7);
   const monthStartIso = kstDayIso(monthK + "-01");
   const adDoneMonthRow = (await dbFirst(env, "SELECT COALESCE(SUM(count),0) AS n FROM daily_metrics WHERE day >= ? AND metric = 'ad_done'", [monthK + "-01"])) || { n: 0 };
-  const kindMonthRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain') GROUP BY kind", [monthStartIso]);
-  const monthCnt = { exam_result: 0, photo_explain: 0 };
+  /* AI 폴백(photo_explain)만 원가 6.4원 차감(8.6원)·기출 DB 매칭(photo_explain_db, 0원 OCR)은 보상형 15원 전액 */
+  const kindMonthRows = await dbAll(env, "SELECT kind, COUNT(*) AS n FROM events WHERE created_at >= ? AND kind IN ('exam_result','photo_explain','photo_explain_db') GROUP BY kind", [monthStartIso]);
+  const monthCnt = { exam_result: 0, photo_explain: 0, photo_explain_db: 0 };
   for (const r of kindMonthRows) if (monthCnt[r.kind] != null) monthCnt[r.kind] = Number(r.n) || 0;
-  const estMonth = { adDone: Number(adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain };
-  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + estMonth.photo * EST_KRW.photoMargin);
-  const estToday = { adDone: metricTodays.ad_done || 0, examRewarded: todays.exam_result || 0, photo: todays.photo_explain || 0 };
-  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + estToday.photo * EST_KRW.photoMargin);
+  const estMonth = { adDone: Number(adDoneMonthRow.n) || 0, examRewarded: monthCnt.exam_result, photo: monthCnt.photo_explain, photoDb: monthCnt.photo_explain_db };
+  estMonth.total = Math.round(estMonth.adDone * EST_KRW.interstitial + estMonth.examRewarded * EST_KRW.rewarded + estMonth.photo * EST_KRW.photoMargin + estMonth.photoDb * EST_KRW.photoDbMargin);
+  const estToday = { adDone: metricTodays.ad_done || 0, examRewarded: todays.exam_result || 0, photo: todays.photo_explain || 0, photoDb: todays.photo_explain_db || 0 };
+  estToday.total = Math.round(estToday.adDone * EST_KRW.interstitial + estToday.examRewarded * EST_KRW.rewarded + estToday.photo * EST_KRW.photoMargin + estToday.photoDb * EST_KRW.photoDbMargin);
 
   const userRows = await dbAll(env,
     "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
@@ -912,6 +913,7 @@ async function adminStats(request, env) {
       sajuTotal: totals.saju, sajuToday: todays.saju,
       tarotTotal: totals.tarot, tarotToday: todays.tarot,
       photoTotal: totals.photo_explain, photoToday: todays.photo_explain,
+      photoDbTotal: totals.photo_explain_db, photoDbToday: todays.photo_explain_db,
       uvTotal: metricTotals.uv_total, uvToday: metricTodays.uv_total,
       pvTotal: metricTotals.pv_total, pvToday: metricTodays.pv_total,
       adStartTotal: metricTotals.ad_start, adStartToday: metricTodays.ad_start,
@@ -1025,7 +1027,7 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 순익(추정)은 전면광고 완료 6원 · 보상형(모의고사 채점) 15원 · AI 사진 해설 8.6원(보상형 15원 − AI 원가 6.4원) 기준의 추정치입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 순익(추정)은 전면광고 완료 6원 · 보상형(모의고사 채점) 15원 · DB 매칭 15원(0원 OCR) · AI 폴백 8.6원(보상형 15원 - AI 원가 6.4원) 기준의 추정치입니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1044,7 +1046,7 @@ function adminPage(authed) {
     "function dt(s){if(!s)return \"-\";var d=new Date(s);if(isNaN(d))return \"-\";var p=function(n){return (n<10?\"0\":\"\")+n;};return d.getFullYear()+\".\"+p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
     "var num=function(v){return Number(v||0).toLocaleString();};" +
     "var PK={kakao:\"k\",google:\"g\",naver:\"n\"};var PN={kakao:\"카카오\",google:\"구글\",naver:\"네이버\"};" +
-    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설\"};" +
+    "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설 (OpenAI)\",photo_explain_db:\"기출 DB 해설 (0원)\"};" +
     "function renderChart(){if(!DATA)return;var rows,tit;if(CHM==='w'){rows=DATA.weeks||[];tit='최근 8주 추이';}else if(CHM==='m'){rows=DATA.months||[];tit='최근 12개월 추이';}else{rows=DATA.days||[];tit='최근 14일 추이';}" +
     "$(\"chTitle\").textContent=tit;" +
     "var maxE=1;rows.forEach(function(x){maxE=Math.max(maxE,x.uv||0,x.exams||0,x.newUsers||0);});" +
@@ -1065,10 +1067,11 @@ function adminPage(authed) {
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
     " [\"타로 조회\",num(s.tarotTotal),\"오늘 \"+(s.tarotToday||0)+\"회\",\"c-violet\"]," +
-    " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설 열람\",\"c-violet\"]," +
+    " [\"기출 DB 해설 (0원)\",num(s.photoDbTotal),\"오늘 \"+(s.photoDbToday||0)+\"회 · 기기 OCR 매칭 · 무제한\",\"c-mint\"]," +
+    " [\"AI 사진 해설 (OpenAI 폴백)\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 기출 DB 미일치만\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
-    " [\"이달 예상 순익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · AI 원가 차감 · 공식은 AdMob\",\"c-mint\"]" +
+    " [\"이달 예상 순익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"오늘 약 \"+num(s.estTodayKrw||0)+\"원 · 0원 DB 매칭 반영 · AI 폴백만 원가 차감 · 공식은 AdMob\",\"c-mint\"]" +
     "];" +
     "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b><i>'+esc(c[2])+'</i></div>';}).join(\"\");" +
     "renderChart();" +
@@ -1082,6 +1085,7 @@ function adminPage(authed) {
     "if(e.kind===\"part_result\"){var pn=PARTN[d.part]||\"파트\";return pn+(d.set!=null?\" \"+(d.set+1)+\"세트\":\"\");}" +
     "if(e.kind===\"saju\")return \"사주팔자 풀이\";if(e.kind===\"tarot\")return \"타로 3장 운세\";" +
     "if(e.kind===\"photo_explain\"){var cf=d.confidence===\"high\"?\"신뢰도 높음\":d.confidence===\"medium\"?\"신뢰도 보통\":\"신뢰도 낮음\";return \"사진 AI 해설 · \"+cf+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
+    "if(e.kind===\"photo_explain_db\"){return \"기출 DB 일치 · 정확도 높음 · 0원\"+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +

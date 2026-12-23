@@ -71,6 +71,7 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   }
 </style>
 <script defer src="./fortune-readings.js"></script>
+<script defer src="/ocr-match.js?v=20261223i"></script>
 <script defer src="/vod-openings.js?v=20261221e"></script>
 
 </head>
@@ -638,6 +639,18 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
     box-shadow:0 12px 26px rgba(47,91,224,.26)}
   .ex-rw .ex-rw-note{margin-top:10px;font-size:10.5px;min-height:15px}
   .ex-rw .ex-rw-note.warn{color:#B42318;font-weight:800}
+  /* 1.1.1: 기본 점수는 무료 즉시 · 문항별 상세 해설만 선택형 보상형 (AdMob 보상형 정책) */
+  .ex-explain{margin:2px 0 12px;padding:12px 12px 11px;border-radius:16px;border:1px solid #D7DFEA;background:#F8FAFC;text-align:left}
+  .ex-explain.on{background:#ECFDF5;border-color:#A7F3D0}
+  .ex-explain-h b{display:block;font-size:13.5px;font-weight:900;letter-spacing:-.03em;color:#0F172A}
+  .ex-explain-h span{display:block;margin-top:3px;font-size:11px;font-weight:700;color:#64748B;line-height:1.5;word-break:keep-all}
+  .ex-explain .rwbtn.exam{width:100%;margin-top:10px;background:linear-gradient(135deg,#2F5BE0 0%,#4F7CFF 100%);color:#fff;box-shadow:0 12px 26px rgba(47,91,224,.26)}
+  .ex-explain .ex-rw-note{margin-top:9px;font-size:10.5px;min-height:15px;text-align:center}
+  .ex-explain .ex-rw-note.warn{color:#B42318;font-weight:800}
+  .ex-explain-free{margin:8px 0 0;font-size:10px;font-weight:700;color:#94A3B8;line-height:1.5;text-align:center;word-break:keep-all}
+  .exp-lock .rwbtn.exam{width:100%;margin-top:10px;background:linear-gradient(135deg,#2F5BE0 0%,#4F7CFF 100%);color:#fff;box-shadow:0 12px 26px rgba(47,91,224,.26)}
+  .exp-lock .ex-rw-note{margin-top:9px;text-align:center}
+  .exp-lock .ex-rw-note.warn{color:#B42318;font-weight:800}
   /* 2026-12-23: 일반 웹 브라우저 채점 결과 → Google Play 앱 유도 카드 */
   .ex-wg .ex-rw-ic{background:linear-gradient(135deg,#EEF2F7,#E2E8F1);border-color:#D3DBE8}
   .ex-wg .wg-play{margin-top:16px;background:linear-gradient(135deg,#1F2937 0%,#334155 100%);color:#fff;
@@ -2069,6 +2082,12 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 .pe-foot .pe-btn{flex:1 1 0}
 .pe-foot .pe-btn + .pe-btn{margin-top:0}
 .pe-foot .pe-btn.pri{flex:1.5 1 0}
+.pe-match{margin:8px 2px 0;text-align:center;font-size:10.5px;font-weight:800;color:#64748B;line-height:1.45;min-height:14px;word-break:keep-all}
+.pe-match.ok{color:#047857}
+.pe-dbbadge{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:8px 10px;border-radius:12px;background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;font-size:11px;font-weight:800;line-height:1.4;word-break:keep-all}
+.pe-dbbadge b{flex:0 0 auto;font-weight:900}
+.pe-dbbadge span{flex:1 1 auto;font-weight:700;color:#047857}
+.pe-wcop{display:inline-block;margin-left:5px;font-style:normal;font-size:9px;font-weight:900;color:#B91C1C;background:#FEF2F2;border:1px solid #FECACA;border-radius:99px;padding:1px 5px;vertical-align:1px}
 #scrHome .hd{padding:12px 14px 13px;box-shadow:var(--elevation);border-radius:20px}
 #scrHome .hd.saju{background:linear-gradient(133deg,#f4ecff,#e6dbff);border-color:#d6bdfc;--shade:#582498}
 #scrHome .hd.tarot{background:linear-gradient(133deg,#fff7e9,#ffe3ab);border-color:#ffcf78;--shade:#93491e}
@@ -3735,10 +3754,14 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     h += '</div></div>';
     $("qbodyWrap").innerHTML = h;
 
-    /* explanation */
+    /* explanation — 실전 모의고사(제출 후)는 문항별 상세 해설만 선택형 보상형으로 잠근다(기본 정답·점수는 무료) */
     if(rev){
-      $("qaBox").innerHTML = expHTML(q, qIdx, s, ex);
-      if(!isLife() && window.warmVod)window.warmVod(cur,qIdx,q);
+      if(ex && examExplainLocked(r)){
+        $("qaBox").innerHTML = examExplainLockedHTML(r);
+      } else {
+        $("qaBox").innerHTML = expHTML(q, qIdx, s, ex);
+        if(!isLife() && window.warmVod)window.warmVod(cur,qIdx,q);
+      }
     } else if(ex && chosen!==null){
       $("qaBox").innerHTML = '<div class="pendnote">✍️ <span>답을 골랐습니다. 제출하면 정답과 해설이 열립니다.</span></div>';
     } else {
@@ -3883,7 +3906,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     s.submitted = true; grade(cur); save();
     renderSolve(); showResult();
     /* 2026-12-23: 보상형 광고 게이트가 떠 있으면 토스트에 점수를 먼저 노출하지 않는다 */
-    toast(cur+"회 채점 완료", examRewardState ? "광고를 보고 결과를 확인해 주세요" : (examWebGateOn ? "채점 결과는 앱에서 확인할 수 있어요" : (scoresOf(cur) ? (shortName()+" "+scoresOf(cur).sScore+" · 제3 "+scoresOf(cur).tScore) : "")));
+    toast(cur+"회 채점 완료", examWebGateOn ? "채점 결과는 앱에서 확인할 수 있어요" : (scoresOf(cur) ? (shortName()+" "+scoresOf(cur).sScore+" · 제3 "+scoresOf(cur).tScore) : ""));
   }
   function resetRound(){
     if(!confirm(cur + "회 답안·채점·필기를 모두 지우고 처음부터 다시 풀까요?")) return;
@@ -3924,26 +3947,19 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     h += '<button type="button" class="act-b" data-reset style="width:100%;margin-bottom:10px">↺ 이 회차 다시 풀기</button>';
     var wrongText = es.ok ? "틀린 문제 보기" : "틀린 문제부터 보기";
     var key = "exam:" + examKind + ":" + cur;
-    /* 결과 시트를 실제로 채워서 여는 함수 — 보상 조건을 충족했을 때만 호출한다 */
+    /* 결과 시트를 채워 여는 함수 — 이제 기본 점수·합격 여부는 광고 없이 항상 먼저 연다.
+       2026-12-23 1.1.1: AdMob 보상형 정책 준수 — 보상형 광고는 '문항별 상세 해설·오답 이유'에만 선택적으로 사용한다. */
     function showFinal(){
-      $("resBody").innerHTML = h;
+      $("resBody").innerHTML = h + ((ex && examRewardBridge()) ? examExplainGateOuter(key, "", false) : "");
       $("resWrong").textContent = wrongText;
       $("resWrong").hidden = false;
       openSheet("resultSheet");
       adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok});
       if(es.ok) adRequestReview(Math.min(es.sScore, es.tScore));
     }
-    /* 2026-12-23: 모의고사 채점 결과(exam_result)만 선택형 보상형 광고 게이트를 거친다.
-       - 1.0.2+ 앱: 사용자가 "광고 보고 채점 결과·해설 보기" 버튼을 눌렀을 때만 showRewarded("exam_result") 호출
-       - 1.0.0·1.0.1 앱: 기존처럼 전면광고 게이트 그대로
-       - 일반 웹(AndroidAd 브릿지 없음): 결과 점수 대신 Google Play 앱 유도 카드(관리자·개발자 기기만 우회) */
-    if(AD_SEEN[key]){ showFinal(); return; }
-    if(examRewardBridge()){ showExamRewardGate(key, showFinal); return; }
-    if(!adBridge()){
-      if(examWebBypass()){ showFinal(); return; }
-      showExamWebGate(cur); return;
-    }
-    adGateOnce("exam_result", key, showFinal);
+    /* 일반 웹(AndroidAd 브릿지 없음): 기존 Google Play 앱 유도 카드 그대로 (관리자·개발자 기기만 우회) */
+    if(!adBridge() && !examWebBypass()){ showExamWebGate(cur); return; }
+    showFinal();
   }
   $("resWrong").onclick = function(){
     closeSheet("res");
@@ -4004,6 +4020,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   document.addEventListener("click", function(e){
     var c = e.target.closest("[data-close]");
     if(c){ closeSheet(c.getAttribute("data-close")); return; }
+    if(e.target.closest("[data-exam-reward]")){ examRewardBegin("exam:" + examKind + ":" + cur); return; }
     if(e.target.closest("[data-reset]")){ resetRound(); }
   });
 
@@ -6939,21 +6956,36 @@ var PENTS78 = [
     adGate(reason, done);
   }
   /* =========================================================
-     모의고사 채점 결과 — 선택형 보상형 광고 게이트 (1.0.2+, 2026-12-23)
-     - exam_result 만: 사용자가 "광고 보고 채점 결과·해설 보기" 버튼을 눌렀을 때만
-       window.AndroidAd.showRewarded("exam_result") 를 호출한다(AdMob 보상형 정책).
-     - window.__sonhaeRewardedResult(reason, earned, shown):
-         earned === true                     → 채점 결과·해설 표시
-         earned === false && shown === true  → 중도 닫힘 안내 + 다시 버튼(결과 미공개)
-         shown === false                     → 전면광고(showInterstitial) 폴백 → 결과
-       브릿지 반환 false(미로드·1.0.1 이하·웹)도 전면광고 또는 결과 바로 열기로 폴백한다.
-     - 안전 타임아웃 90초: 네이티브 콜백이 유실돼도 결과 화면이 막히지 않게 한다.
-     - OX·파트(drill_result·part_result)·사주(saju)·타로(tarot)는 기존 전면광고 유지.
+     모의고사 채점 결과 — AdMob 보상형 정책에 맞춘 분리 (2026-12-23 · 1.1.1)
+     - 기본 점수·합격 여부·과목별 점수·정답 개수는 광고 없이 즉시 공개한다.
+     - 문항별 상세 해설·오답 이유 전체 열기만 선택형 보상형 광고(AndroidAd.showRewarded("exam_result"))로 분리한다.
+       · 광고를 보지 않거나 중도 닫기 → 기본 결과는 그대로 유지, 해설만 잠김(다른 회차 풀이·앱 이용 방해 없음)
+       · 광고 로드/표시 실패 → 안내 문구만 표시하고 막지 않는다(전면광고 강제 폴백 없음)
+       · earned === true → 이 회차 해설 열림(기기 localStorage 기억) → 결과·풀이 화면에 바로 반영
+     - 일반 웹(!SonhaeAndroid/)은 기존 Google Play 앱 유도 카드(showExamWebGate) 그대로.
+     - OX·파트·사주·타로 전면광고는 기존 유지.
      ========================================================= */
   var EXAM_REWARD_TIMEOUT_MS = 90000;
-  var EXAM_REWARD_BTN = "광고 보고 채점 결과·해설 보기";
-  var EXAM_REWARD_EARLY = "광고 시청을 완료하면 결과를 볼 수 있어요";
-  var examRewardState = null;   /* { key, reveal, busy, timer, active } */
+  var EXAM_REWARD_BTN = "🎬 광고 보고 문항별 상세 해설·오답 이유 보기";
+  var EXAM_REWARD_EARLY = "광고를 끝까지 봐야 문항별 상세 해설이 열려요";
+  var EXAM_REWARD_FAIL = "지금은 광고를 불러올 수 없어요. 잠시 후 다시 시도해 주세요.";
+  var EXAM_UNLOCK_KEY = "sonhae_exam_explain.v1";
+  var examUnlockMap = null;
+  function examUnlockLoad(){
+    if(examUnlockMap) return examUnlockMap;
+    examUnlockMap = {};
+    try{ var o = JSON.parse(localStorage.getItem(EXAM_UNLOCK_KEY) || "{}"); if(o && typeof o === "object") examUnlockMap = o; }catch(e){}
+    return examUnlockMap;
+  }
+  function examExplainUnlocked(key){ return !!examUnlockLoad()[key]; }
+  function examExplainUnlock(key){
+    var m = examUnlockLoad(); m[key] = 1;
+    try{ localStorage.setItem(EXAM_UNLOCK_KEY, JSON.stringify(m)); }catch(e){}
+  }
+  function examExplainLocked(r){
+    return !!examRewardBridge() && !examExplainUnlocked("exam:" + examKind + ":" + r);
+  }
+  var examRewardState = null;   /* { key, busy, timer, active } */
   function examRewardBridge(){
     try{
       var br = window.AndroidAd;
@@ -6961,52 +6993,81 @@ var PENTS78 = [
     }catch(e){}
     return null;
   }
-  function examRewardHTML(msg, busy){
-    return '<div class="ex-rw" id="examRewardGate">' +
-      '<div class="ex-rw-ic" aria-hidden="true">🎬</div>' +
-      '<div class="ex-rw-t">채점이 끝났어요</div>' +
-      '<p class="ex-rw-d">광고 한 편을 끝까지 보면<br>채점 결과와 해설이 바로 열려요.</p>' +
-      '<button type="button" class="rwbtn exam' + (busy ? ' busy' : '') + '" id="examRewardGo" aria-label="' + esc(EXAM_REWARD_BTN) + '"' + (busy ? ' disabled' : '') + '>' +
-        '<span class="rw-sub">' + (busy ? '광고 재생 중…' : '🎬 광고 보고') + '</span>' +
-        '<span class="rw-main">채점 결과·해설 보기</span>' +
-      '</button>' +
+  function examRewardBtnHTML(busy){
+    return '<button type="button" class="rwbtn exam' + (busy ? ' busy' : '') + '" data-exam-reward="1" aria-label="' + esc(EXAM_REWARD_BTN) + '"' + (busy ? ' disabled' : '') + '>' +
+      '<span class="rw-sub">' + (busy ? '광고 재생 중…' : '🎬 광고 보고') + '</span>' +
+      '<span class="rw-main">문항별 상세 해설·오답 이유 보기</span>' +
+    '</button>';
+  }
+  function examExplainInner(key, msg, busy){
+    if(examExplainUnlocked(key)){
+      return '<div class="ex-explain-h"><b>✓ 문항별 상세 해설 열림</b><span>아래 ‘틀린 문제 보기’에서 문항별 해설·오답 이유를 볼 수 있어요</span></div>';
+    }
+    return '<div class="ex-explain-h"><b>문항별 상세 해설 · 오답 이유</b><span>광고 한 편을 끝까지 보면 이 회차 모든 문항의 상세 해설과 오답 이유가 열려요</span></div>' +
+      examRewardBtnHTML(!!busy) +
       '<p class="rw-note ex-rw-note' + (msg ? ' warn' : '') + '" id="examRewardNote" role="status" aria-live="polite">' + (msg ? esc(msg) : '') + '</p>' +
+      '<p class="ex-explain-free">점수와 합격 여부는 광고 없이 바로 볼 수 있어요. 해설을 보지 않아도 다른 회차 풀이와 앱 이용은 그대로 가능해요.</p>';
+  }
+  function examExplainGateOuter(key, msg, busy){
+    var unlocked = examExplainUnlocked(key);
+    return '<div class="ex-explain' + (unlocked ? ' on' : '') + '" id="examExplainGate">' + examExplainInner(key, msg || "", !!busy) + '</div>';
+  }
+  function examExplainLockedHTML(r){
+    var key = "exam:" + examKind + ":" + r;
+    if(examExplainUnlocked(key)) return "";
+    return '<div class="exp exp-lock" id="examExplainGateSolve">' +
+      '<div class="esec w"><div class="h"><i>🔒</i>문항별 상세 해설 · 오답 이유</div>' +
+        '<div class="b">광고 한 편을 끝까지 보면 이 회차 모든 문항의 상세 해설과 오답 이유가 열려요. 정답·내 답 확인과 다른 회차 풀이는 광고 없이 그대로 가능해요.</div></div>' +
+      examRewardBtnHTML(false) +
+      '<p class="rw-note ex-rw-note" id="examRewardNoteSolve" role="status" aria-live="polite"></p>' +
     '</div>';
   }
   function examRewardPaint(msg, busy){
-    $("resBody").innerHTML = examRewardHTML(msg || "", !!busy);
-    $("resWrong").hidden = true;
-    var go = $("examRewardGo");
-    if(go) go.onclick = examRewardTap;
+    var note = $("examRewardNote");
+    if(note){ note.textContent = msg || ""; note.classList.toggle("warn", !!msg); }
+    var note2 = $("examRewardNoteSolve");
+    if(note2){ note2.textContent = msg || ""; note2.classList.toggle("warn", !!msg); }
+    document.querySelectorAll("[data-exam-reward]").forEach(function(b){
+      b.disabled = !!busy; b.classList.toggle("busy", !!busy);
+      var sub = b.querySelector(".rw-sub"); if(sub) sub.textContent = busy ? "광고 재생 중…" : "🎬 광고 보고";
+    });
   }
   function cancelExamReward(){
     if(!examRewardState) return;
+    if(examRewardState.busy) return;   /* 광고 재생 중이면 콜백을 기다린다 */
     if(examRewardState.timer){ clearTimeout(examRewardState.timer); examRewardState.timer = null; }
     examRewardState.active = false;
     examRewardState = null;
   }
-  function showExamRewardGate(key, reveal){
-    cancelExamReward();
-    examRewardState = { key: key, reveal: reveal, busy: false, timer: null, active: true };
-    examRewardPaint("", false);
-    openSheet("resultSheet");
-  }
-  function examRewardTap(){
-    var st = examRewardState;
-    if(!st || !st.active || st.busy) return;
+  function examRewardBegin(key){
+    if(examRewardState && examRewardState.busy) return;
+    if(examRewardState && examRewardState.timer){ clearTimeout(examRewardState.timer); }
+    examRewardState = { key: key, busy: false, timer: null, active: true };
     var br = examRewardBridge();
-    if(!br){ examRewardFallback(st); return; }
+    if(!br){ examRewardApplied(key); return; }   /* 방어: 보상형 브릿지가 없으면 잠그지 않는다 */
+    var st = examRewardState;
     st.busy = true;
     examRewardPaint("", true);
     var ok = false;
     try{ ok = (br.showRewarded("exam_result") === true); }catch(e){ ok = false; }
-    if(!ok){ st.busy = false; examRewardFallback(st); return; }   /* 미로드·다른 광고 표시 중 → 전면광고 폴백 */
-    if(st.timer) clearTimeout(st.timer);
+    if(!ok){
+      st.busy = false;
+      examRewardPaint(EXAM_REWARD_FAIL, false);   /* 미로드·다른 광고 표시 중 — 막지 않고 안내만 */
+      return;
+    }
     st.timer = setTimeout(function(){
-      if(!examRewardState || examRewardState !== st || !st.active || !st.busy) return;
+      if(examRewardState !== st || !st.active || !st.busy) return;
       st.timer = null; st.busy = false;
-      examRewardDone(st);   /* 콜백 유실 — 결과가 막히지 않게 결과를 연다 */
+      examRewardPaint("광고 응답이 없어요. 잠시 후 다시 시도해 주세요.", false);
     }, EXAM_REWARD_TIMEOUT_MS);
+  }
+  function examRewardApplied(key){
+    examExplainUnlock(key);
+    var host = $("examExplainGate");
+    if(host){ host.className = "ex-explain on"; host.innerHTML = examExplainInner(key, "", false); }
+    if($("scrSolve").classList.contains("on")) renderSolve();
+    if(examRewardState && examRewardState.key === key){ examRewardState.busy = false; examRewardState.timer = null; examRewardState.active = false; examRewardState = null; }
+    toast("문항별 상세 해설이 열렸어요");
   }
   window.__sonhaeRewardedResult = function(reason, earned, shown){
     if(reason === "photo_explain"){ peOnRewarded(earned, shown); return; }
@@ -7015,24 +7076,10 @@ var PENTS78 = [
     if(!st || !st.active || !st.busy) return;
     if(st.timer){ clearTimeout(st.timer); st.timer = null; }
     st.busy = false;
-    if(earned === true){ examRewardDone(st); return; }
-    if(shown === true){ examRewardPaint(EXAM_REWARD_EARLY, false); return; }   /* 중도 닫힘 — 결과 미공개, 다시 버튼 */
-    examRewardFallback(st);   /* shown === false — 표시 실패 → 전면광고 폴백 */
+    if(earned === true){ examRewardApplied(st.key); return; }
+    if(shown === true){ examRewardPaint(EXAM_REWARD_EARLY, false); return; }   /* 중도 닫힘 — 기본 결과 유지, 해설만 잠김 */
+    examRewardPaint(EXAM_REWARD_FAIL, false);   /* 표시 실패 — 막지 않고 안내만 */
   };
-  function examRewardDone(st){
-    if(!st || !st.active) return;
-    st.active = false;
-    if(examRewardState === st) examRewardState = null;
-    AD_SEEN[st.key] = 1;
-    st.reveal();
-  }
-  function examRewardFallback(st){
-    if(!st || !st.active) return;
-    st.active = false;
-    if(examRewardState === st) examRewardState = null;
-    if(adBridge()) AD_SEEN[st.key] = 1;   /* 웹에는 광고가 없으므로 봤음 표시를 남기지 않는다(adGateOnce 와 동일) */
-    adGate("exam_result", st.reveal);
-  }
 
   /* =========================================================
      일반 웹 채점 결과 → Google Play 앱 유도 (2026-12-23)
@@ -7079,7 +7126,52 @@ var PENTS78 = [
      - 사진은 서버에 저장하지 않고 이 화면 메모리에만 잠시 둔다(localStorage 기록 없음).
      ========================================================= */
   var PE_LIMIT = 1280, PE_TIMEOUT_MS = 90000;
-  var PE = { stage:"", dataUrl:"", busy:false, active:false, abort:null, promise:null, discarded:false, timer:null, retryCredit:0 };
+  var PE = { stage:"", dataUrl:"", busy:false, active:false, abort:null, promise:null, discarded:false, timer:null, retryCredit:0,
+             ocr:null, adRunning:false, revealed:false, routed:false, apiStarted:false };
+  var PE_OCR_INDEX = null, PE_OCR_PROMISE = null, PE_OCR_SEQ = 0;
+  function peNow(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function peOcrBridge(){
+    try{ var br = window.AndroidOcr; if(br && typeof br.recognize === "function") return br; }catch(e){}
+    return null;
+  }
+  function peOcrReady(){
+    return !!peOcrBridge() && !!(window.SonhaeOcrMatch && typeof window.SonhaeOcrMatch.match === "function");
+  }
+  function peEnsureBank(){
+    if(PE_OCR_INDEX) return Promise.resolve(PE_OCR_INDEX);
+    if(PE_OCR_PROMISE) return PE_OCR_PROMISE;
+    var M = window.SonhaeOcrMatch;
+    PE_OCR_PROMISE = fetch("/ocr-bank.json", {cache:"no-cache"}).then(function(r){
+      if(!r.ok) throw new Error("bank " + r.status);
+      return r.json();
+    }).then(function(bank){
+      PE_OCR_INDEX = M.buildIndex(bank);
+      return PE_OCR_INDEX;
+    }).catch(function(e){ PE_OCR_PROMISE = null; throw e; });
+    return PE_OCR_PROMISE;
+  }
+  function peOcrUpdateNote(){
+    var el = $("peMatchNote"); if(!el) return;
+    var ocr = PE.ocr;
+    if(!ocr){ el.textContent = ""; el.className = "pe-match"; return; }
+    if(ocr.status === "running"){ el.textContent = "기기에서 51회 기출문제와 대조하고 있어요 · 0원 · 무제한"; el.className = "pe-match"; }
+    else if(ocr.status === "done" && ocr.match && ocr.match.ok){ el.textContent = "✓ 기출 DB에서 찾았어요 · 기출 정답과 해설이 바로 열려요"; el.className = "pe-match ok"; }
+    else if(ocr.status === "done"){ el.textContent = "기출 DB에 없어 AI 상세 해설로 이어서 풀어요"; el.className = "pe-match"; }
+    else if(ocr.status === "error" || ocr.status === "unavailable"){ el.textContent = "AI 상세 해설로 이어서 풀어요"; el.className = "pe-match"; }
+  }
+  function peOcrSettle(ocr){
+    if(ocr.timer){ clearTimeout(ocr.timer); ocr.timer = null; }
+    try{ if(ocr.resolve) ocr.resolve(ocr); }catch(e){}
+  }
+  function peAbortApi(){
+    if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
+    PE.abort = null; PE.promise = null; PE.apiStarted = false;
+  }
+  function peStartApi(){
+    if(PE.apiStarted && PE.promise) return;
+    PE.apiStarted = true;
+    peFetch();
+  }
   function peAppVer(){
     var m = /SonhaeAndroid\/(\d+)\.(\d+)\.(\d+)/.exec(navigator.userAgent || "");
     return m ? [+m[1], +m[2], +m[3]] : null;
@@ -7102,8 +7194,9 @@ var PENTS78 = [
   function peReset(){
     if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
     if(PE.timer){ clearTimeout(PE.timer); }
+    if(PE.ocr && PE.ocr.timer){ clearTimeout(PE.ocr.timer); }
     PE.busy = false; PE.active = false; PE.abort = null; PE.promise = null; PE.discarded = false; PE.timer = null; PE.stage = "";
-    PE.dataUrl = ""; PE.retryCredit = 0;
+    PE.dataUrl = ""; PE.retryCredit = 0; PE.ocr = null; PE.adRunning = false; PE.revealed = false; PE.routed = false; PE.apiStarted = false;
     var pb = $("photoBody"); if(pb) pb.innerHTML = "";   /* 닫으면 사진·해설 DOM도 메모리에서 비운다 */
   }
   function peTitle(t, sub){ if($("photoTitle")) $("photoTitle").textContent = t; if($("photoSub")) $("photoSub").textContent = sub || ""; }
@@ -7116,7 +7209,9 @@ var PENTS78 = [
 
   /* ---------- ① 사진 선택 ---------- */
   function pePick(){
-    PE.discarded = false; PE.busy = false; PE.active = false;
+    PE.discarded = false; PE.busy = false; PE.active = false; PE.adRunning = false; PE.revealed = false; PE.routed = false;
+    if(PE.ocr && PE.ocr.timer){ clearTimeout(PE.ocr.timer); }
+    PE.ocr = null; PE.apiStarted = false;
     if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
     PE.abort = null; PE.promise = null;
     if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
@@ -7186,7 +7281,17 @@ var PENTS78 = [
       if(PE.stage !== "pick") return;   /* 그사이 창을 닫았으면 버린다 */
       PE.dataUrl = dataUrl;
       PE.retryCredit = 1;
+      PE.revealed = false; PE.routed = false; PE.apiStarted = false; PE.adRunning = false;
+      if(peOcrReady()){
+        /* 1.1.1 앱: 사진이 준비되면 곧바로 기기 OCR + 기출 DB 인덱스를 미리 준비한다 */
+        var ocr = { id: ++PE_OCR_SEQ, status:"running", text:"", match:null, ms:0, t0:peNow(), timer:null, promise:null, resolve:null, error:"" };
+        ocr.promise = new Promise(function(res){ ocr.resolve = res; });
+        PE.ocr = ocr;
+      } else {
+        PE.ocr = null;
+      }
       peConfirm("");
+      if(PE.ocr) peStartOcr();
     }catch(e){
       toast("사진을 읽지 못했어요", "다른 사진으로 다시 시도해 주세요");
       pePick();
@@ -7205,14 +7310,75 @@ var PENTS78 = [
       '</div>' +
       '<button type="button" class="pe-btn pri" id="peGoBtn"><span class="pe-btn-sub">🎬 광고 보고</span><span class="pe-btn-main">정답·상세 해설 보기</span></button>' +
       '<button type="button" class="pe-btn ghost" id="peRepickBtn">다시 찍기</button>' +
-      '<p class="pe-note">보상형 광고 1회(15~30초)를 끝까지 보면 열려요<br>광고가 시작되는 동안 AI가 미리 분석해요</p>' +
+      '<p class="pe-note">보상형 광고 1회(15~30초)를 끝까지 보면 열려요<br>' + (PE.ocr ? '기기에서 기출문제를 먼저 찾고, 없으면 AI가 분석해요' : '광고가 시작되는 동안 AI가 미리 분석해요') + '</p>' +
+      '<p class="pe-match" id="peMatchNote" role="status" aria-live="polite"></p>' +
       '<p class="pe-warn" id="peWarn" role="status" aria-live="polite">' + (warn ? esc(warn) : '') + '</p>',
       "이 사진으로 해설 볼까요?", "확인 · 광고 안내");
     $("peGoBtn").onclick = peTap;
     $("peRepickBtn").onclick = function(){ if(!PE.busy) pePick(); };
+    peOcrUpdateNote();
   }
 
-  /* ---------- ③ 광고 재생 ⊕ 병렬 AI 요청 ---------- */
+  /* ---------- ③ (1.1.1) 기기 OCR + 51회 기출 DB 매칭 ⊕ 보상형 광고 ⊕ AI 폴백 ---------- */
+  function peStartOcr(){
+    var ocr = PE.ocr; if(!ocr || ocr.status !== "running") return;
+    var br = peOcrBridge();
+    var started = false;
+    peEnsureBank().catch(function(){});      /* 뱅크·인덱스는 OCR과 동시에 미리 준비 */
+    try{ started = (br.recognize(PE.dataUrl, String(ocr.id)) === true); }catch(e){ started = false; }
+    if(!started){
+      ocr.status = "unavailable"; ocr.error = "bridge";
+      peOcrSettle(ocr); peOcrUpdateNote();
+      if(PE.adRunning) peStartApi();
+      if(PE.revealed && !PE.routed) peRouteAfterOcr();
+      return;
+    }
+    ocr.timer = setTimeout(function(){
+      if(PE.ocr === ocr && ocr.status === "running"){
+        ocr.status = "error"; ocr.error = "timeout"; ocr.timer = null;
+        peOcrSettle(ocr);
+        if(PE.stage === "confirm") peOcrUpdateNote();
+        if(PE.adRunning) peStartApi();
+        if(PE.revealed && !PE.routed) peRouteAfterOcr();
+      }
+    }, 15000);
+    peOcrUpdateNote();
+  }
+  /* 네이티브 OcrBridge(ML Kit Korean, 기기 안 처리) → 성공/실패/텍스트 콜백 */
+  window.__sonhaeOcrResult = function(reqId, ok, text, err){
+    var ocr = PE.ocr;
+    if(!ocr || String(ocr.id) !== String(reqId) || ocr.status !== "running") return;
+    if(ocr.timer){ clearTimeout(ocr.timer); ocr.timer = null; }
+    if(ok !== true || !text || !String(text).trim()){
+      ocr.status = "error"; ocr.error = String(err || "empty");
+      peOcrSettle(ocr);
+      if(PE.stage === "confirm") peOcrUpdateNote();
+      if(PE.adRunning && !PE.discarded) peStartApi();
+      if(PE.revealed && !PE.routed) peRouteAfterOcr();
+      return;
+    }
+    ocr.text = String(text);
+    peEnsureBank().then(function(index){
+      if(PE.ocr !== ocr || ocr.status !== "running") return;
+      var m = null;
+      try{ m = window.SonhaeOcrMatch.match(index, ocr.text); }catch(e){ m = null; }
+      ocr.match = m;
+      ocr.ms = Math.round(peNow() - ocr.t0);
+      ocr.status = "done";
+      peOcrSettle(ocr);
+      if(PE.stage === "confirm") peOcrUpdateNote();
+      var hit = !!(m && m.ok);
+      if(!hit && PE.adRunning && !PE.discarded) peStartApi();   /* 기출에 없음 → 광고 중 AI 폴백 병렬 시작 */
+      if(PE.revealed && !PE.routed) peRouteAfterOcr();
+    }).catch(function(){
+      if(PE.ocr !== ocr || ocr.status !== "running") return;
+      ocr.status = "error"; ocr.error = "bank";
+      peOcrSettle(ocr);
+      if(PE.stage === "confirm") peOcrUpdateNote();
+      if(PE.adRunning && !PE.discarded) peStartApi();
+      if(PE.revealed && !PE.routed) peRouteAfterOcr();
+    });
+  };
   function peFetch(){
     var ctl = new AbortController();
     PE.abort = ctl;
@@ -7235,52 +7401,84 @@ var PENTS78 = [
     if(PE.busy || PE.stage !== "confirm") return;
     var br = examRewardBridge();   /* showInterstitial + showRewarded 둘 다 있는 AndroidAd(1.0.2+) */
     PE.busy = true;
-    PE.discarded = false;
+    PE.discarded = false; PE.revealed = false; PE.routed = false; PE.adRunning = false;
     var go = $("peGoBtn");
     if(go){ go.classList.add("busy"); var sub = go.querySelector(".pe-btn-sub"); if(sub) sub.textContent = "광고 준비 중…"; }
     if(!br){
-      /* 웹(광고 브릿지 없음): 로그인·일일 한도만으로 바로 열람 */
-      peFetch();
-      peWaitResult();
+      /* 웹(광고 브릿지 없음): 로그인·일일 한도만으로 바로 열람 (기존 AI 흐름) */
+      peStartApi();
+      peWaitApi();
       return;
     }
     var startedAd = false;
     try{ startedAd = (br.showRewarded("photo_explain") === true); }catch(e){ startedAd = false; }
     if(!startedAd){
-      /* 보상형 미로드·다른 광고 표시 중 → 전면광고 폴백과 동시에 AI 요청 */
-      peFetch();
-      adGate("photo_explain", function(){ peWaitResult(); });
+      /* 보상형 미로드·다른 광고 표시 중 → 전면광고 폴백 */
+      PE.adRunning = true;
+      if(!PE.ocr || (PE.ocr.status !== "running" && !(PE.ocr.match && PE.ocr.match.ok))) peStartApi();
+      adGate("photo_explain", function(){ PE.adRunning = false; peAfterAdEarned(); });
       return;
     }
-    /* 보상형 광고가 뜨는 그 순간 바로 AI 요청을 병렬로 출발 */
+    /* 보상형 광고가 뜨는 그 순간:
+       - 1.1.1 앱(AndroidOcr): OCR·DB 매칭을 기다렸다가 기출 일치면 서버 호출 0회, 미일치면 광고 중 AI 폴백을 병렬 시작
+       - 1.1.0 앱·웹: 기존처럼 바로 AI 요청을 병렬 출발 */
+    PE.adRunning = true;
     if(sub) sub.textContent = "광고 재생 중…";
-    peFetch();
+    var ocr = PE.ocr;
+    if(!ocr || (ocr.status !== "running" && !(ocr.match && ocr.match.ok))) peStartApi();
     PE.active = true;
     if(PE.timer) clearTimeout(PE.timer);
     PE.timer = setTimeout(function(){
       PE.timer = null;
       if(!PE.active || (PE.stage !== "confirm" && PE.stage !== "loading")) return;   /* 콜백 유실 — 결과가 막히지 않게 전면광고 폴백 */
-      PE.active = false;
-      if(adBridge()) adGate("photo_explain", function(){ peWaitResult(); });
-      else peWaitResult();
+      PE.active = false; PE.adRunning = false;
+      if(adBridge()) adGate("photo_explain", function(){ peAfterAdEarned(); });
+      else peAfterAdEarned();
     }, PE_TIMEOUT_MS);
   }
   function peOnRewarded(earned, shown){
     if(PE.timer){ clearTimeout(PE.timer); PE.timer = null; }
     PE.active = false;
     if(PE.stage !== "confirm" && PE.stage !== "loading") return;
-    if(earned === true){ peWaitResult(); return; }
+    if(earned === true){ PE.adRunning = false; peAfterAdEarned(); return; }
     if(shown === true){
       /* 중도 닫기 — 요청 취소·결과 폐기(해설을 열지 않는다) */
-      PE.discarded = true;
-      if(PE.abort){ try{ PE.abort.abort(); }catch(e){} }
-      PE.abort = null; PE.promise = null; PE.busy = false;
+      PE.adRunning = false; PE.discarded = true;
+      peAbortApi();
+      PE.busy = false;
       peConfirm("광고를 끝까지 봐야 해설이 열려요");
       return;
     }
     /* shown === false — 표시 실패 → 전면광고 폴백 */
-    if(adBridge()) adGate("photo_explain", function(){ peWaitResult(); });
-    else peWaitResult();
+    if(adBridge()) adGate("photo_explain", function(){ PE.adRunning = false; peAfterAdEarned(); });
+    else { PE.adRunning = false; peAfterAdEarned(); }
+  }
+  function peAfterAdEarned(){
+    if(PE.discarded) return;
+    PE.revealed = true;
+    var ocr = PE.ocr;
+    if(!ocr){ peStartApi(); peWaitApi(); return; }
+    if(ocr.status === "running"){
+      peOcrLoading();
+      ocr.promise.then(function(){ if(!PE.discarded && PE.revealed && !PE.routed) peRouteAfterOcr(); });
+      return;
+    }
+    peRouteAfterOcr();
+  }
+  function peRouteAfterOcr(){
+    if(PE.discarded || PE.routed) return;
+    PE.routed = true;
+    var ocr = PE.ocr;
+    if(ocr && ocr.status === "done" && ocr.match && ocr.match.ok){
+      PE.busy = false;
+      var d = window.SonhaeOcrMatch.toResult(ocr.match.item, ocr.ms, ocr.match.score);
+      peShowResult(d, ocr.ms);
+      /* 0원 DB 매칭 기록 — 문제·사진·해설 원문은 보내지 않는다(집계용 메타만) */
+      adTrack("photo_explain_db", { source: "local_db", confidence: "high", ms: ocr.ms });
+      return;
+    }
+    peStartApi();
+    peWaitApi();
   }
   function peLoading(){
     PE.stage = "loading";
@@ -7288,7 +7486,13 @@ var PENTS78 = [
     $("photoBody").innerHTML = '<div class="pe-load"><div class="pe-spin"></div><b>해설을 정리하고 있어요</b><span>AI가 문제를 읽고 단계별 풀이를 쓰는 중 · 보통 5~10초</span></div>' +
       '<div class="pe-prev sm"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>광고가 끝나면 기다림 없이 바로 열려요</span></div></div>';
   }
-  function peWaitResult(){
+  function peOcrLoading(){
+    PE.stage = "loading";
+    peTitle("사진 찍어 AI 해설", "기출 DB 대조 중");
+    $("photoBody").innerHTML = '<div class="pe-load"><div class="pe-spin"></div><b>기출문제를 찾고 있어요</b><span>기기 안에서 51회 기출 DB와 대조 중 · 0원 · 무제한</span></div>' +
+      '<div class="pe-prev sm"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>기출에 있으면 바로, 없으면 AI가 이어서 풀어요</span></div></div>';
+  }
+  function peWaitApi(){
     if(PE.discarded) return;
     if(PE.stage === "confirm" || PE.stage === "pick") peLoading();
     var p = PE.promise;
@@ -7338,8 +7542,9 @@ var PENTS78 = [
       PE.discarded = false; PE.busy = true;
       peTitle("사진 찍어 AI 해설", "AI 분석 중");
       peLoading();
+      PE.apiStarted = true;
       peFetch();
-      peWaitResult();
+      peWaitApi();
     };
     if($("peRepickBtn")) $("peRepickBtn").onclick = function(){ if(needLogin){ peReset(); closeSheet("photo"); lgShow(true); } else pePick(); };
     if($("peLoginBtn")) $("peLoginBtn").onclick = function(){ peReset(); closeSheet("photo"); lgShow(true); };
@@ -7349,6 +7554,7 @@ var PENTS78 = [
   function peConfLabel(c){ return c === "high" ? "신뢰도 높음" : c === "medium" ? "신뢰도 보통" : "신뢰도 낮음"; }
   function peShowResult(d, ms){
     PE.stage = "result"; PE.busy = false;
+    var isDb = (d && d.source === "local_db");
     var ans = String(d.predicted_answer || "판독불가");
     var low = (d.confidence === "low") || ans === "판독불가";
     /* 줄바꿈 기준으로 나누고, 한 줄 안에서 '문장이 끝난 뒤 ①②③④ 단계'가 이어지면 그 단계부터 새 문단으로 보여 준다(내용은 그대로).
@@ -7372,27 +7578,32 @@ var PENTS78 = [
       var mnum = /[①-⑤]/.exec(ch);
       var num = mnum ? mnum[0] : ch.slice(0, 2);
       var rest = ch.replace(num, "").trim();
+      if(isDb) return '<div class="pe-wc"><b>' + esc(num) + '</b><div>' + esc(w.reason || "") + '<em class="pe-wcop">오답</em></div></div>';
       return '<div class="pe-wc"><b>' + esc(num) + '</b><div>' + (rest ? '<strong>' + esc(rest) + '</strong> ' : '') + esc(w.reason || "") + '</div></div>';
-    }).join("") : '<div class="pe-wc none">보기별 오답 이유가 없어요. 사진을 다시 찍어 주세요.</div>';
+    }).join("") : '<div class="pe-wc none">' + (isDb ? '다른 보기 정보가 없어요.' : '보기별 오답 이유가 없어요. 사진을 다시 찍어 주세요.') + '</div>';
     var kps = Array.isArray(d.key_points) ? d.key_points : [];
     var kpHTML = kps.map(function(k){ return '<span class="pe-kp">' + esc(k) + '</span>'; }).join("");
     var secs = (ms != null && ms > 0) ? ' · ' + (ms / 1000).toFixed(1) + '초' : '';
+    var dbBadge = isDb
+      ? '<div class="pe-dbbadge"><b>✓ 기출 DB 일치 · 정확도 높음</b><span>' + esc((d.db && d.db.subject) || "") + (d.db && d.db.roundLabel ? ' · ' + esc(d.db.roundLabel) : '') + '</span></div>'
+      : '';
     var html =
-      '<div class="pe-sum"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>AI 판독 완료' + esc(secs) + '</span></div><button type="button" class="pe-again-mini" id="peAgainMini">다시 찍기</button></div>' +
+      '<div class="pe-sum"><img src="' + PE.dataUrl + '" alt="문제 사진"><div><b>문제 사진 1장</b><span>' + (isDb ? '기기 OCR · 기출 DB 즉시 일치' : 'AI 판독 완료') + esc(secs) + '</span></div><button type="button" class="pe-again-mini" id="peAgainMini">다시 찍기</button></div>' +
+      dbBadge +
       '<div class="pe-ans' + (low ? ' low' : '') + '">' +
-        '<div class="pe-ans-big"><small>AI 정답</small><b>' + esc(ans) + '</b></div>' +
-        '<div class="pe-ans-tx"><span class="pe-conf">' + esc(peConfLabel(d.confidence)) + '</span>' +
+        '<div class="pe-ans-big"><small>' + (isDb ? '기출 정답' : 'AI 정답') + '</small><b>' + esc(ans) + '</b></div>' +
+        '<div class="pe-ans-tx"><span class="pe-conf">' + esc(isDb ? '정확도 높음' : peConfLabel(d.confidence)) + '</span>' +
           '<p>' + esc(d.question_summary || "") + '</p></div>' +
       '</div>' +
       (low ? '<div class="pe-lowhint">사진이 흐리거나 확실하지 않아요. 밝은 곳에서 문제 한 개만 크게 다시 찍어 주세요.</div>' : '') +
       '<div class="pe-sec"><h4><i>1</i> 왜 이게 정답일까요?</h4>' + coreHTML + '</div>' +
-      '<div class="pe-sec"><h4><i>2</i> 다른 보기는 왜 틀렸을까요?</h4>' + wrongHTML + '</div>' +
+      '<div class="pe-sec"><h4><i>2</i> ' + (isDb ? '다른 보기 (정답 제외)' : '다른 보기는 왜 틀렸을까요?') + '</h4>' + wrongHTML + '</div>' +
       (kpHTML ? '<div class="pe-sec"><h4><i>3</i> 꼭 외울 포인트</h4><div class="pe-kps">' + kpHTML + '</div></div>' : '') +
-      '<p class="pe-multi">사진에 문제가 여러 개면 가장 위 문제 하나만 풀어요. 한 문제씩 찍어 주세요.</p>' +
+      (isDb ? '' : '<p class="pe-multi">사진에 문제가 여러 개면 가장 위 문제 하나만 풀어요. 한 문제씩 찍어 주세요.</p>') +
       '<p class="pe-disc">' + esc(d.disclaimer || "AI 분석은 참고용이며 공식 협회 정답·최신 약관과 다를 수 있습니다.") + '</p>' +
-      '<p class="pe-disc"><a href="mailto:jonghanan574@gmail.com?subject=' + encodeURIComponent("쪽집게 AI 사진 해설 오류 신고") + '">이 해설이 이상해요 · 오류 신고</a></p>' +
+      '<p class="pe-disc"><a href="mailto:jonghanan574@gmail.com?subject=' + encodeURIComponent(isDb ? "쪽집게 기출 DB 해설 오류 신고" : "쪽집게 AI 사진 해설 오류 신고") + '">이 해설이 이상해요 · 오류 신고</a></p>' +
       '<div class="pe-foot"><button type="button" class="pe-btn pri" id="peNewBtn">다른 문제 찍기</button><button type="button" class="pe-btn ghost" id="peCloseBtn">닫기</button></div>';
-    pePaint("result", html, "AI 사진 해설", "AI 판독 · 참고용");
+    pePaint("result", html, isDb ? "기출 DB 해설" : "AI 사진 해설", isDb ? "51회 기출 일치 · 0원" : "AI 판독 · 참고용");
     $("peNewBtn").onclick = function(){ pePick(); };
     $("peAgainMini").onclick = function(){ pePick(); };
     $("peCloseBtn").onclick = function(){ closeSheet("photo"); };
@@ -7446,7 +7657,7 @@ var PENTS78 = [
      ========================================================= */
   var SonhaeSync = (function(){
     var METAKEY = "sonhae_sync.v1";
-    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1};
+    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1,"sonhae_ignore_metrics":1};
     var uid = "", timer = null, applying = false, inflight = false, again = false;
     function isDataKey(k){ return typeof k === "string" && ((k.indexOf("sonhae_") === 0 && !EXCLUDE[k]) || k.indexOf("partExam.v1.") === 0); }
     function snapshot(){

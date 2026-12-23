@@ -17,8 +17,8 @@ android {
         applicationId 'com.ilhajob.sonhae'
         minSdk 24
         targetSdk 36
-        versionCode 5
-        versionName '1.1.0'
+        versionCode 6
+        versionName '1.1.1'
         resConfigs 'ko', 'en'
     }
 
@@ -66,4 +66,6 @@ android {
 dependencies {
     implementation 'com.google.android.gms:play-services-ads:24.5.0'
     implementation 'com.google.android.play:review:2.0.2'
+    /* 1.1.1: 온디바이스 한국어 OCR — Google Play 서비스 ML Kit(모델은 첫 사용 때 Play 서비스가 내려받음, 앱 용량 약 5MB 유지) */
+    implementation 'com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2'
 }

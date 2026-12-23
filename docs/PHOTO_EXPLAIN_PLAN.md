@@ -576,3 +576,20 @@ protected void onActivityResult(int req, int res, Intent data) {
 - **설치 카드**: `html.sonhae-inset-app #installCard{display:none!important}` + `standaloneNow()`가 `SonhaeAndroid/` UA를 true로 → 안드로이드 앱 안에서는 미노출.
 - **배포**: Cloudflare Pages `sonhae-exam` production (`sw.js` `sonhae-cbt-v20261223f`, HTML network-first 유지). env: `PHOTO_EXPLAIN_*` + `OPENAI_API_KEY`(secret).
 - **실측(E2E, 로컬 하네스에서 실제 `oauth/_worker.js` + 실제 OpenAI 호출)**: 200 · 3.7초 · 정답 ③ · 신뢰도 high · core_explanation 341자 · wrong_choices 3 · key_points 4 · disclaimer 포함 · earned=true 후 결과 표시까지 25ms · 중도 닫기 abort 확인 · 429 `limit_reached`.
+
+
+---
+
+## 11. 구현 반영 (2026-12-23 · 1.1.1, versionCode 6)
+
+사용자 결정 「1.1.1로 0원 OCR + 기출 매칭 먼저 만들고 DB 매칭은 완전 무제한으로 풀기」 반영.
+
+- **온디바이스 OCR (`OcrBridge.java` → `window.AndroidOcr`)**: Google Play 서비스 ML Kit `play-services-mlkit-text-recognition-korean:16.0.2`(한국어 모델, 첫 사용 때 Play 서비스가 내려받음 — 번들드 모델은 AAB 24.9MB/APK 49MB, 이 방식은 AAB 6.19MB/APK 6.24MB). `recognize(dataUrl, requestId)` → 기기 안에서만 글자 추출 → `window.__sonhaeOcrResult(requestId, ok, text, error)`. 판독문·사진은 로그·서버로 보내지 않는다(길이·시간만 Log.d). 카메라·저장소 권한 추가 없음. 1.1.0의 `onShowFileChooser`·FileProvider·`AndroidAd` 브리지는 그대로.
+- **51회 기출 DB 로컬 매칭 (`dist/ocr-bank.json` · `dist/ocr-match.js`)**: `scripts/build_ocr_bank.mjs`가 손해 b1~b6(51회×50=2,550)과 생명 life-v1+part-1/2/3(51회×40=2,040)을 같은 문제·보기·정답 기준으로 합쳐 **3,815문항**으로 만든다. OCR 텍스트에서 머리말·답안지 안내만 제거하고 한글·영문·숫자·`%`·`.`로 정규화한 뒤, IDF 가중 트라이그램 커버리지(문제·전체·보기별) + 숫자 토큰 일치 + 2위와의 마진으로 판정한다. 높은 신뢰도로 일치할 때만 `ok:true` → **서버 호출 0회 · OpenAI 비용 0원 · 일일 횟수 제한 없음(완전 무제한)**. 애매하거나 근접 후보의 정답이 다르면 보류 → 기존 `/api/photo-explain` AI 폴백(1인 20회/전체 300회 한도 유지). 보상형 광고 흐름은 그대로 유지하고, OCR+매칭은 사진 준비 직후부터 병렬 실행.
+- **결과 화면**: 같은 `peShowResult` UI에 `source:"local_db"`로 표시 — 배지 `✓ 기출 DB 일치 · 정확도 높음`, `기출 정답`, ① `e`·`x` 해설 ② 다른 보기(오답) ③ `c`·주제 포인트, 기출 DB 면책. 서버 이벤트는 새 kind `photo_explain_db`(detail `{source:"local_db", confidence:"high", ms}`만 — 문제·사진·해설 원문 미저장).
+- **검증**: `tests/ocr-match.test.mjs` — 손해 10+생명 10 잡음 OCR(오타·줄바꿈·머리말) **20/20(100%)**, 51회 전체 정확 일치 **3,815/3,815(100%)**, 기출 외 텍스트(무관 문장·51회 미수록 문제·보기 바꿔치기) **0/46 오매칭**, 숫자 변형 26건 전부 보류. 추가 스트레스: 잡음 0.02~0.07에서 1,500건 중 오매칭 0, 51회 미수록 500문항 정확 텍스트 0/500, 매칭 ~13ms/건.
+- **로컬 UI 검증(Playwright, `AndroidOcr`/`AndroidAd` 스텁)**: 기출 일치 → 광고 완료 후 DB 해설·API 0회·이벤트 `photo_explain_db` / 미일치 → AI 폴백 / 중도 닫기 폐기 / 광고 종료가 OCR보다 먼저여도 DB 해설 / 1.1.0 앱·웹 기존 흐름 유지 / OCR 오류 시 AI 폴백 — 7개 케이스 PASS.
+- **`/admin` 이달 예상 순익(추정)**: `EST_KRW.photoDbMargin=15`(0원 DB 매칭 → 보상형 15원 전액), `photoMargin=8.6`(AI 폴백만 보상형 15원 − AI 원가 6.4원). 카드 분리(`기출 DB 해설 (0원)` / `AI 사진 해설 (OpenAI 폴백)`), 보조 문구 `0원 DB 매칭 반영 · AI 폴백만 원가 차감 · 공식은 AdMob`, 하단 설명 `DB 매칭 15원(0원 OCR) · AI 폴백 8.6원(보상형 15원 - AI 원가 6.4원)`.
+- **`sonhae_ignore_metrics` 동기화 제외**: 클라이언트 `SonhaeSync.EXCLUDE`와 Worker `postState` 제외 목록에 추가(관리자 기기 집계 제외 플래그가 다른 기기로 동기화되지 않음).
+- **AdMob 보상형 정책 분리(모의고사 `exam_result`)**: 앱에서는 기본 점수·합격 여부·과목별 점수·정답 개수를 광고 없이 즉시 표시하고, `문항별 상세 해설·오답 이유 전체 열기`만 선택형 보상형 버튼(`🎬 광고 보고 문항별 상세 해설·오답 이유 보기`)으로 연다. 보지 않거나 중도 닫기·로드 실패해도 기본 결과·다른 회차·앱 이용은 막히지 않으며 전면광고 폴백도 없다. 해설 열림은 기기 `sonhae_exam_explain.v1`에 기억. 일반 웹의 Google Play 앱 유도 카드는 그대로.
+- **배포·버전**: `sw.js` `sonhae-cbt-v20261223i`(+ `/ocr-bank.json` DATA 캐시), privacy.html에 기기 내 OCR·기출 DB 처리 안내 추가, `versionCode 6` / `versionName 1.1.1`(1.1.0이 이미 versionCode 5를 사용 중), UA `SonhaeAndroid/1.1.1`.

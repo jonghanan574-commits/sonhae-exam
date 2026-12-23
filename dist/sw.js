@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261223h";
+const VERSION = "sonhae-cbt-v20261223i";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -234,7 +234,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (/^\/b[1-6]\.json$/.test(path)) {
+  if (/^\/b[1-6]\.json$/.test(path) || path === "/ocr-bank.json") {
     event.respondWith(networkFirst(event, DATA));
     return;
   }

@@ -48,6 +48,8 @@ import java.util.Set;
  * and exposes the {@code window.AndroidAd} bridge (AdMob interstitial + rewarded (1.0.2+) + Play in-app review; banner ads are disabled).
  * 1.1.0(versionCode 5): WebChromeClient.onShowFileChooser 로 사진 촬영(ACTION_IMAGE_CAPTURE + FileProvider)과
  * 앨범 선택(ACTION_GET_CONTENT)을 지원한다 — '사진 찍어 AI 해설'의 <input type=file accept=image/* capture> 입력용.
+ * 1.1.1(versionCode 6): window.AndroidOcr 브리지(OcrBridge — ML Kit Korean 온디바이스 OCR)를 추가해
+ * 사진 글자를 기기 안에서 읽고 51회 기출 DB와 0원 매칭한다(일치 시 서버 호출 없음).
  * 카메라·저장소 권한은 선언하지 않는다(시스템 카메라 Intent + Photo Picker/GET_CONTENT).
  */
 public final class MainActivity extends Activity {
@@ -82,6 +84,7 @@ public final class MainActivity extends Activity {
     private ProgressBar progress;
     private View errorView;
     private AndroidAdBridge bridge;
+    private OcrBridge ocrBridge;
     private String lastUrl = SITE;
     private boolean errorShowing;
     private boolean mobileAdsReady;
@@ -141,6 +144,8 @@ public final class MainActivity extends Activity {
 
         bridge = new AndroidAdBridge(this, web, bannerHost);
         web.addJavascriptInterface(bridge, "AndroidAd");
+        ocrBridge = new OcrBridge(this, web);
+        web.addJavascriptInterface(ocrBridge, "AndroidOcr");   /* 1.1.1 온디바이스 OCR (기기 안 처리) */
 
         MobileAds.initialize(getApplicationContext(), status -> {
             Log.d(TAG, "MobileAds initialized: " + status);
@@ -356,7 +361,7 @@ public final class MainActivity extends Activity {
         if (ua.isEmpty()) {
             ua = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
         }
-        return ua + " SonhaeAndroid/1.1.0";
+        return ua + " SonhaeAndroid/1.1.1";
     }
 
     private void showError() {
@@ -492,6 +497,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (ocrBridge != null) ocrBridge.release();
         if (bridge != null) bridge.release();
         if (web != null) {
             root.removeView(web);

@@ -24,7 +24,7 @@ if [ ! -x "$GRADLE" ]; then echo "missing gradle: $GRADLE" >&2; exit 1; fi
 
 "$GRADLE" --no-daemon --console=plain :app:bundleRelease :app:assembleRelease "$@"
 
-VERSION="${SONHAE_VERSION:-1.1.0}"
+VERSION="${SONHAE_VERSION:-1.1.1}"
 OUT="${SONHAE_OUT_DIR:-/workspace/downloads/sonhae_play_store}"
 mkdir -p "$OUT"
 cp -f app/build/outputs/bundle/release/app-release.aab "$OUT/sonhae-exam-$VERSION.aab"
