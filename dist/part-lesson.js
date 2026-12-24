@@ -799,7 +799,7 @@ const lessonStyle=`
 #scrParts .pe-done-b button.pe-done-next{flex:1.55 1 0;border-color:var(--pl);color:#fff;background:linear-gradient(120deg,var(--pl),var(--pl2));box-shadow:0 4px 12px #3634a233}
 #scrParts .pe-done-b button svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
 #scrParts .pe-movie .pe-controls{transition:transform .26s cubic-bezier(.3,.7,.3,1),opacity .2s ease}
-#scrParts .pe-movie.ctl-away .pe-controls{transform:translateY(22px);opacity:0;pointer-events:none}
+#scrParts .pe-movie.ctl-away .pe-controls{transform:translateY(12px);opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#scrParts .pe-movie .pe-controls{transition:none}}
 #scrParts .pe-controls{gap:6px}
 #scrParts .pe-controls input{width:0}
