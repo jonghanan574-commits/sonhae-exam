@@ -138,7 +138,8 @@
           }else if(j===2){
             cardBox(g,k,.06,.217,.88,.23,{fill:wrong?"#FFF0F2":"#E5FBF4",stroke:wrong?"#FFC1CD":"#ACE7D4"});
             g.disc(answer+1,.155*W,.333*H,.055*unit,sign,white,k);
-            cell(g,g.wide ? [selected] : wrap(selected,20,5),.55,.332,.031,sign,k,.645,.19);
+            /* 2026-12-24: 번호 배지 옆 정답 보기 텍스트를 좌측 정렬한다. */
+            cell(g,g.wide ? [selected] : wrap(selected,20,5),.238,.332,.031,sign,k,.645,.19,"left");
             cardBox(g,show,.06,.475,.88,.459,{stroke:"#CFDFF5"});
             text(g,wrong?"이 표현은 왜 틀릴까요?":"판단 기준",.5,.55,.032,blue,show,.77);
             copy(g,show,basis,flags.length ? .679 : .732,26,.79,flags.length?5:7,.027,flags.length ? .185 : .294);

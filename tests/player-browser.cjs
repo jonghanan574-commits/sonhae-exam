@@ -88,7 +88,7 @@ async function main(){
           await Promise.all([firstExtension,page.waitForFunction(()=>window.closedStep)]);
           assert(await page.isVisible('#vod.on'));
           assert.equal(await page.textContent('#vodTitle'),'1회 4번');
-          assert.equal(await page.textContent('#vodCap'),await page.evaluate(()=>window.vodOpening(1,3).caption));
+          assert.equal(await page.locator('#vodCap, .vodCap').count(),0);  // 2026-12-24: 상단 중복 자막 바 제거
           assert(!await page.isVisible('#vodHint'));
           if(mode==='back'){
             await page.goBack();

@@ -544,6 +544,7 @@ const cup=both(path('M20-20H36Q38 4 16 7Z',gold,ink,4))+
   path('M-23-26H23Q23 3 6 10V19H16L22 27H-22L-16 19H-6V10Q-22 4-23-26Z',gold,ink,4)+
   line('M-18-20H17',white,4)+jewel(0,-6,'#ff4878',10)+glint(-34,-30,1.1)+glint(35,10,.8);
 
+const fieldCache=new Map();   /* 2026-12-24: 같은 몬스터·자세의 배경·기사·몬스터 SVG를 다시 만들지 않는다(답안 선택·이동마다 반복 생성 제거). */
 export function createBattle(el){
   const sheet=document.createElement('style');
   sheet.textContent=css;
@@ -577,11 +578,17 @@ export function createBattle(el){
         ${damaged?`<b aria-hidden="true" class="mb-prev">${own?'내':'적'} HP ${value+5} / 100</b>`:''}
       </div>`;
     const style=(enemy.id+Math.max(0,count-(result?1:0)))%4;
+    const fieldKey=enemy.id+"|"+style;
+    let field=fieldCache.get(fieldKey);
+    if(field===undefined){
+      field=`${scenery(enemy)}
+        ${group(group(knight(style),'','mb-dash'),'translate(66 64) scale(.82)')}
+        ${group(group(beast(enemy,'arena'),'','mb-enemy')+group(cup,'','mb-trophy'),'translate(302 64) scale(.85)')}`;
+      fieldCache.set(fieldKey,field);
+    }
     return `<div class="mb-stage${win?' mb-won':''}${counter?' mb-counter':''}${life===0?' mb-fallen':''}" data-life="${life}" data-hp="${hp}" data-boss="${enemy.id}" data-style="${style}">
       <svg class="mb-field" viewBox="0 0 380 118" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-        ${scenery(enemy)}
-        ${group(group(knight(style),'','mb-dash'),'translate(66 64) scale(.82)')}
-        ${group(group(beast(enemy,'arena'),'','mb-enemy')+group(cup,'','mb-trophy'),'translate(302 64) scale(.85)')}
+        ${field}
         ${style===3?'<g class="mb-bolt" opacity="0">'+dot(0,0,17,'#b27aff99')+dot(0,0,9,white,counter?essences[enemy.element][2]:'#9743fd',4)+'</g>':''}
         ${result?impact(style,hit):''}
       </svg>

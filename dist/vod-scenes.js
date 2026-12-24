@@ -558,7 +558,8 @@
       cell(g,label,.5,.292,.035,c,k,.48,.071);
       const symbol=prop(opt,prop(why,pic));
       tile(symbol,.825,.287,.109,k,c);
-      para(g,k,opt,.387,4,.03,P.ink,.776,.5,.108);
+      /* 2026-12-24: 번호 배지 옆 보기 텍스트를 같은 왼쪽 시작선(.232W)에서 좌측 정렬한다. */
+      para(g,k,opt,.387,4,.03,P.ink,.656,.232,.108,"left");
       if(hit)pen(g,t,start+.25,"oval",.161,.292,.063*U/W,.063*U/H);
       cue(.08,continued?"paper":hit?"chime":"pop");
       if(delta){

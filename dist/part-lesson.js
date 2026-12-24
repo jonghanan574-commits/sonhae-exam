@@ -546,10 +546,12 @@ function narration(root,list){
     return {span,start,end:frames*.024};
   });
   const voices=createVoices();
+  /* 2026-12-24: 영상 해설은 처음 재생할 때 항상 1.0x 정속이다.
+     예전에 배속 버튼을 눌러 남은 localStorage 'parts.rate.v1'(1.15·1.3·1.5)이
+     다음 영상까지 빠르게 재생하던 원인이라 저장값을 읽지 않고 지운다. */
   try{
     enabled=localStorage.getItem(pref)!=='off';
-    const saved=Number(localStorage.getItem('parts.rate.v1'));
-    if([1.15,1.3,1.5].includes(saved))rate=saved;
+    localStorage.removeItem('parts.rate.v1');
   }catch{}
   function label(text,failed=false){
     if(indicator.textContent===text&&retry===failed)return;
@@ -656,8 +658,9 @@ function narration(root,list){
     return false;
   }
   function setRate(value){
+    /* 사용자가 이 재생 중에 직접 누를 때만 바뀌고, 다음 영상·다음 실행에는 남기지 않는다. */
     rate=value;
-    try{localStorage.setItem('parts.rate.v1',String(rate));}catch{}
+    try{localStorage.removeItem('parts.rate.v1');}catch{}
   }
   label(enabled?'남성 해설':'음소거');
   return {play,stop,toggle,now,setRate,get rate(){return rate;},get ready(){return clockMode!=='waiting';}};

@@ -1,7 +1,7 @@
 let lesson,loading;
 function loadLesson(){
   if(!loading)import('/case-media.js?v=20261221e').catch(()=>{});
-  return loading??=import('./part-lesson.js?v=20261224a').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261224i').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js?v=20261219c';
 import { createMap } from './part-map.js?v=20261219c';
@@ -60,8 +60,8 @@ const style = `
 #scrParts button.pe-solid{color:white;background:var(--pc);border-color:var(--pc)}
 #scrParts .pe-chip{font-size:13px;border-radius:12px;background:var(--ps);color:var(--pc);font-weight:850;padding:4px 10px}
 #scrParts .pe-question{font-size:clamp(17px,4.4vw,20px);line-height:1.62;font-weight:830;white-space:pre-line;margin:16px 0;letter-spacing:-.025em}
-#scrParts .pe-opt{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;margin:9px 0;background:#f9fbfd;border:1.4px solid #dce4ec;padding:13px;font-weight:570;font-size:16px;line-height:1.54;white-space:pre-line}
-#scrParts .pe-opt span:first-child{font-size:18px;font-weight:800;color:#66768e;line-height:1.1;flex-shrink:0}
+#scrParts .pe-opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin:9px 0;background:#f9fbfd;border:1.4px solid #dce4ec;padding:13px;font-weight:570;font-size:16px;line-height:1.54;white-space:pre-line}
+#scrParts .pe-opt span:first-child{flex:0 0 auto;font-size:18px;font-weight:800;color:#66768e;line-height:1.1;flex-shrink:0}
 #scrParts .pe-opt small{color:inherit;margin-top:3px}
 #scrParts .pe-opt:disabled{opacity:1}
 #scrParts .pe-good,#scrParts .pe-good span:first-child{background:#e9faf3;color:#047857;border-color:#62c69d}
@@ -72,8 +72,9 @@ const style = `
 #scrParts .pe-nav{display:flex;gap:9px;margin-top:14px}
 #scrParts .pe-nav button,#scrParts .pe-film{flex:1;padding:11px 6px;border:1px solid #e1e8f2;font-size:15px;min-height:50px}
 #scrParts .pe-nav .pe-solid{flex:1 1 0}
-#scrParts .pe-film{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:11px 0 15px;background:var(--pc);color:white;border:none;line-height:1.15;text-indent:0;white-space:nowrap}
-#scrParts .pe-film svg{flex:0 0 auto}
+#scrParts .pe-film{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:11px 0 15px;padding:0 12px;background:var(--pc);color:white;border:none;line-height:1;text-indent:0;white-space:nowrap}
+#scrParts .pe-film .pe-film-t{display:block;line-height:1;letter-spacing:-.02em;text-align:center}
+#scrParts .pe-film svg{display:block;flex:0 0 28px;margin:0}
 #scrParts .pe-big{font-weight:900;font-size:32px;letter-spacing:-.05em}
 #scrParts .pe-result{display:flex;align-items:center;gap:16px}
 #scrParts .pe-donut{width:88px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--pc) var(--score),#eaf0f6 0);flex-shrink:0}
@@ -90,7 +91,10 @@ const style = `
 #scrParts .pe-track i{display:block;background:linear-gradient(90deg,var(--pc),#32c5cd);height:100%;transform-origin:left}
 #scrParts .pe-row{border-radius:13px;padding:11px 10px;background:#f1f5f9;font-weight:730;white-space:pre-line}
 #scrParts .pe-row strong{color:var(--pc);font-size:1.16em;display:block}
-#scrParts .pe-compare{display:grid;grid-template-columns:auto 1fr;gap:8px;text-align:left;align-items:center;padding:10px 12px}
+#scrParts .pe-compare{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;text-align:left;align-items:center;padding:10px 12px}
+#scrParts .pe-compare .pe-num{flex:0 0 auto;justify-self:start}
+#scrParts .pe-compare>div{min-width:0;text-align:left}
+#scrParts .pe-opt>span:last-child{flex:1 1 auto;min-width:0;text-align:left}
 #scrParts .pe-num{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 2px 8px #15264712;font-size:15px}
 #scrParts .pe-math{display:flex;align-items:center;justify-content:center;gap:17px;font-size:23px;font-weight:890;font-variant-numeric:tabular-nums}
 #scrParts .pe-frac{display:grid;line-height:1.55}
@@ -139,7 +143,7 @@ const style = `
  background:linear-gradient(110deg,color-mix(in srgb,var(--pc),#251da0 34%),var(--pc) 75%,color-mix(in srgb,var(--pc),#35d9fa 21%));color:white}
 #scrParts .pe-film{font-size:16px;min-height:54px;font-weight:900;letter-spacing:-.025em}
 #scrParts .pe-film svg{padding:6px;width:28px;height:28px;border-radius:50%;background:#ffffff38;box-shadow:inset 0 0 0 1px #ffffff45}
-#scrParts .pe-opt{align-items:flex-start;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+#scrParts .pe-opt{align-items:center;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
 #scrParts .pe-opt:not(:disabled){box-shadow:0 2px 0 #e3e9f2;background:linear-gradient(160deg,#fff,#f6f9ff)}
 #scrParts .pe-opt span:first-child{display:grid;place-items:center;line-height:1;width:24px;height:24px;font-size:13px;border-radius:50%;border:1px solid #d6e0ef;font-variant-numeric:tabular-nums;background:white;color:#455677}
 #scrParts .pe-opt.pe-bad span:first-child,#scrParts .pe-opt.pe-good span:first-child{background:#08785a;border-color:transparent;color:white}
@@ -261,7 +265,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
       }).join('')}</div>
       ${answered?`<div class="pe-card pe-analysis" aria-live="polite">
         <div class="pe-line"><b style="color:${right?'#047857':'#bc3147'}">${right?'정답이에요':'오답이에요'}</b><span class="pe-chip">정답 ${symbols[q.a]}</span></div>
-        ${button('movie',playIcon+'해석 영상 보기','pe-film')}
+        ${button('movie',playIcon+'<span class="pe-film-t">해석 영상 보기</span>','pe-film')}
         ${q.m?`<div class="pe-key">${esc(q.m.f)}</div>`:''}
         <div style="margin-top:10px">${esc(q.e)}</div><div class="pe-alert"><strong>함정 체크</strong><br>${esc(q.c)}</div>
       </div>`:''}

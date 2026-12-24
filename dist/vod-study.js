@@ -154,8 +154,8 @@
     c.stroke();c.restore();
     if(p<.24)g.mark();
   }
-  function para(g,k,s,mid,max=5,fs=.038,col=P.ink,width=.76,x=.5,height=.285){
-    cell(g,g.wide ? [s] : wrap(s,fs>=.038?18:22,max),x,mid,fs,col,k,width,height);
+  function para(g,k,s,mid,max=5,fs=.038,col=P.ink,width=.76,x=.5,height=.285,align="center"){
+    cell(g,g.wide ? [s] : wrap(s,fs>=.038?18:22,max),x,mid,fs,col,k,width,height,align);
   }
   function keys(s){
     const found=s.match(/\d[\d,.]*(?:[~∼]\d+)?\s*(?:[천만억]*\s*원|%|개월|년|일|회|등급|명|점|층|세|시간|주|㎡|배|건)(?:\s*(?:미만|이상|초과|이하|이내))?/g)||[];
@@ -201,7 +201,8 @@
         const s=start+.13+j*.26,y=.222+j*.178,b=g.kAt(t,s);
         cardBox(g,b,.06,y,.88,.153,{stroke:"#CFDEFA"});
         g.disc(j+1,W*.14,H*(y+.077),.039*U,blue,"#FFF",b);
-        para(g,b,o,y+.0765,4,.031,P.ink,.662,.555,.126);g.cue(t,s,"pop");
+        /* 2026-12-24: 번호 배지 옆 보기 텍스트는 첫 줄·둘째 줄 모두 같은 왼쪽 시작선(.224W)에 좌측 정렬한다. */
+        para(g,b,o,y+.0765,4,.031,P.ink,.662,.224,.126,"left");g.cue(t,s,"pop");
       });
       return;
     }
