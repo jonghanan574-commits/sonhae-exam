@@ -26,7 +26,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png">
-<title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 4,000문항)</title>
+<title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 3,371문항)</title>
 <meta name="description" content="2026 손해보험·생명보험 설계사 모의고사 각 51회, 회당 손해보험 50문항·생명보험 40문항, 볼펜 필기와 보기 소거, 즉시 해설과 실전 채점, 나와 보험 사주팔자와 오늘의 타로 3장.">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e.error))});addEventListener("unhandledrejection",function(e){window.__errs.push("promise:"+String(e.reason))});</script>
 <script>/* 앱 WebView 인셋 0 */
@@ -4782,7 +4782,7 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
   function loadLifePlayer(){
     if(!lifeModules)import("/case-media.js?v=20261221e").catch(function(){});
     if(!lifeModules)lifeModules=Promise.all([
-      import("./part-study.js?v=20261224j"), import("./part-lesson.js?v=20261224j")
+      import("./part-study.js?v=20261225a"), import("./part-lesson.js?v=20261225a")
     ]).then(function(mods){
       lifeStudy=mods[0]; lifeLesson=mods[1]; return mods;
     }).catch(function(error){lifeModules=null;throw error;});
@@ -5483,7 +5483,7 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
   function drillSave(){ saveMap(DRILLKEY, drillStore); }
 
   /* =========================================================
-     암기 드릴 2.0 — 4과목 × 1,000문항 · 20문제 세트
+     암기 드릴 2.0 — 손해·공통·제3보험 각 1,000문항 · 생명보험 371문항 · 20문제 세트
      과목 선택 → 20문제 → 채점 대기(광고) → 점수·오답 해설
      2026-12-07
      ========================================================= */
@@ -5520,7 +5520,7 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
   function dlQuestionCount(mode, si){
     var bank = DLBANK[mode + si], counts = DLMETA && DLMETA[mode === "ox" ? "ox" : "bl"];
     // meta.json 로딩 전이나 오프라인에서도 현재 문제은행 기준으로 표시한다.
-    return (bank && bank.length) || (counts && counts[si]) || (mode === "ox" ? 1000 : [123,120,126,184][si]);
+    return (bank && bank.length) || (counts && counts[si]) || (mode === "ox" ? [1000,1000,1000,371][si] : [123,120,126,184][si]);
   }
   function dlCompletedSets(st){
     // u는 출제 즉시 저장되는 중복 방지 목록이므로 완료 기록에 포함하지 않는다.
@@ -7672,7 +7672,7 @@ var PENTS78 = [
     partUI.render(page);
   }
   function partModule(){
-    return import("./part-study.js?v=20261224j");
+    return import("./part-study.js?v=20261225a");
   }
   var partRequest=0;
   $("partGrid").addEventListener("pointerdown",function(e){

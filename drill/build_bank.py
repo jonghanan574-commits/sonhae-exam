@@ -97,23 +97,27 @@ class Bank:
         self.seen = {}     # normalized -> answer
         self.gid = 0
 
+    @staticmethod
+    def _ox_key(q):
+        # 2026-12-25: 대괄호 주제 태그·문장부호·공백을 뺀 '지문 본문'으로 같은 지문을 판정한다.
+        core = re.sub(r"^\[[^\]]*\]\s*", "", q)
+        return re.sub(r"[\s,·ㆍ.]", "", core)
+
     def add_ox(self, q, a, e, gid, prio):
         q = re.sub(r"\s+", " ", q).strip()
         if not (10 <= len(q) <= 150):
             return
-        k = re.sub(r"[\s,·ㆍ]", "", q)
+        k = self._ox_key(q)
         if k in self.seen:
-            if self.seen[k] != a:
-                # 충돌: 우선순위가 높은(큐레이션) 쪽 유지
-                if prio >= 2:
-                    self.seen[k] = a
-                    for it in self.ox:
-                        if re.sub(r"[\s,·ㆍ]", "", it["q"]) == k:
-                            it["a"] = a
-            return
+            if self.seen[k] == a:
+                return  # 같은 지문·같은 정답 → 은행 내 중복 제거
+            # 같은 본문이라도 정답이 다르면 맥락(주제 태그)이 다른 문항이므로 별개로 둔다.
+            k = "F:" + re.sub(r"[\s,·ㆍ.]", "", q)
+            if k in self.seen:
+                return
         # 유사 지문(자카드 0.92 이상) 중복 제거
         for it in self.ox[-400:]:
-            if it["a"] == a and jac(k, re.sub(r"[\s,·ㆍ]", "", it["q"])) >= 0.92:
+            if it["a"] == a and jac(re.sub(r"[\s,·ㆍ]", "", q), re.sub(r"[\s,·ㆍ]", "", it["q"])) >= 0.92:
                 return
         self.seen[k] = a
         self.ox.append({"q": q, "a": 1 if a else 0, "e": e.strip(), "g": gid, "_p": prio})
@@ -253,14 +257,17 @@ def main():
                         + [v for v in pri if not v["a"]] + [v for v in sec if not v["a"]]
         rnd.shuffle(ext_items)
         BLACK = ("모집을 주된 목적으로 하는지 판단 기준은 보험료의 30%",)
-        for v in ext_items:
-            if any(b in v["q"] for b in BLACK):
-                continue
-            q = v["q"]
-            # 주어도 주제 표시도 없는 조각은 과목명을 붙여 맥락을 준다
-            if not q.startswith("[") and not re.search(r"[가-힣]{2,}(은|는|이|가)[\s,.]", q):
-                q = "[" + name + "] " + q
-            bank.add_ox(q, v["a"], v.get("r") or v["e"], 100000 + len(bank.ox), 1)
+        # 2026-12-25: 생명보험(ox3)은 기출 원문(b1~b6)에 없으므로 타과목 추출 보기를 OX에 넣지 않는다.
+        # (생명보험 OX는 자체 생성 문항만 사용. 핵심카드 빈칸은 기존 그대로 둔다.)
+        if si != 3:
+            for v in ext_items:
+                if any(b in v["q"] for b in BLACK):
+                    continue
+                q = v["q"]
+                # 주어도 주제 표시도 없는 조각은 과목명을 붙여 맥락을 준다
+                if not q.startswith("[") and not re.search(r"[가-힣]{2,}(은|는|이|가)[\s,.]", q):
+                    q = "[" + name + "] " + q
+                bank.add_ox(q, v["a"], v.get("r") or v["e"], 100000 + len(bank.ox), 1)
         # 빈칸: 큐레이션 + 기존 숫자 지문
         gen_blanks_from_extracted(bank, [v for v in ext_items if v.get("a")], pool, rnd)
         ox = bank.ox[:1000]
