@@ -40,6 +40,7 @@
 - `reward_exam_done`: 모의고사 상세 해설 보상형 광고를 끝까지 본 순간(`__sonhaeRewardedResult('exam_result', earned=true, …)`) 클라이언트가 기록.
 - `reward_photo_done`: 사진 해설 보상형 광고를 끝까지 본 순간(`peOnRewarded(earned=true)`) 클라이언트가 기록.
 - `exam_result`·`photo_explain`·`photo_explain_db` 이벤트(채점·해설 이용 기록)는 광고 미시청 건까지 포함되므로 수익 계산에 쓰지 않는다. 보상형 완료 집계는 2026-12-24(sw v20261224a)부터 시작되어 그 이전 기간은 포함되지 않는다.
+- `/admin` 통계 카드(14장): `보상형 광고 완료`(오늘 / 누적, 부제 `모의고사 N · 사진 N · 08:45 이후 집계`)와 `이달 예상 수익 (추정)`은 `grid-column:1/-1` 전체 폭 wide 카드(나머지 12장은 2열/4열 정렬 — 반쪽 빈자리 없음). 수익 카드 안에 `전면광고 N회 × 6원 = N원` · `보상형 광고 N회 × 15원 = N원` · `오늘 합계` · `오늘 08:45 이전 보상형 광고는 미집계 → 공식 수익은 AdMob 콘솔 기준` 안내 · `AdMob 콘솔 바로가기`(https://apps.admob.com) 링크를 표시한다 (2026-12-24).
 | `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
 | `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |

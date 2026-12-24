@@ -208,7 +208,7 @@ function kstDayIso(day) {
  *  - 보상형 광고 완료(daily_metrics.reward_exam_done + reward_photo_done) 1회 ≈ 15원
  *  - 시험 채점(exam_result)·사진 해설(photo_explain/photo_explain_db) 이벤트는
  *    광고를 끝까지 본 횟수가 아니므로(채점만 해도 기록됨) 수익 추정에 쓰지 않는다.
- *  - 보상형 완료 카운터는 2026-12-24(1.1.2 웹 배포)부터 집계된다. */
+ *  - 보상형 완료 카운터는 2026-12-24 08:45(웹 v20261224a 배포)부터 집계된다. */
 const EST_KRW = { interstitial: 6, rewarded: 15 };
 const REWARD_METRIC_KEYS = ["reward_exam_done", "reward_photo_done"];
 const REWARD_TRACK_SINCE = "2026-12-24";
@@ -1031,6 +1031,14 @@ function adminPage(authed) {
     ".st b.adpair{display:flex;align-items:baseline;gap:4px;font-size:21px}.st b.adpair em{font-style:normal}" +
     ".st i{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#64748B;margin-top:4px;line-height:1.45;word-break:keep-all}" +
     ".st.sk b{width:72%;height:22px;border-radius:6px;background:#E2E8F0;animation:skp 1.1s ease-in-out infinite}.st.sk i{color:#CBD5E1}@keyframes skp{50%{opacity:.45}}" +
+    ".st.wide{grid-column:1/-1}" +
+    ".st .rvb{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;padding:9px 10px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;font-size:12px;font-weight:800;color:#334155;line-height:1.4}" +
+    ".st .rvb .it{display:block;flex:1 1 140px;min-width:0}" +
+    ".st .rvb .it em{display:block;font-style:normal;font-size:11px;font-weight:800;color:#64748B;margin-bottom:1px}" +
+    ".st .rvb .it b{display:block;margin:0;font-size:12.5px;font-weight:900;letter-spacing:-.02em;color:#0F172A;overflow-wrap:anywhere}" +
+    ".st .rvb .it .eq{color:#059669}" +
+    ".st .rvw{margin-top:7px;padding:6px 9px;border:1px solid #FDE68A;border-radius:8px;background:#FFFBEB;font-size:10.5px;font-weight:700;color:#92400E;line-height:1.45;word-break:keep-all}" +
+    ".st .rvl{display:inline-flex;align-items:center;justify-content:center;margin-top:8px;height:32px;padding:0 12px;border-radius:9px;background:#0F172A;color:#fff;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}" +
     ".note{font-size:10.5px;font-weight:700;color:#7C8798;margin:2px 2px 12px;line-height:1.5;word-break:keep-all;max-width:100%;overflow-wrap:anywhere}" +
     ".grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:12px;width:100%;max-width:100%;min-width:0}" +
     ".h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px;max-width:100%;min-width:0}.h small{font-size:11px;color:#64748B;font-weight:700;min-width:0}" +
@@ -1062,6 +1070,7 @@ function adminPage(authed) {
     ".ev .ev-sum{flex:1 1 100%;min-width:0;font-size:11.5px;font-weight:700;color:#64748B;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.45}" +
     ".ev.muted{display:block}" +
     "@media(max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}" +
+    "@media(min-width:821px){.st.wide.rw{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 14px}.st.wide.rw small{grid-column:1}.st.wide.rw b{grid-column:2;margin-top:0}.st.wide.rw i{grid-column:3;margin-top:0}}" +
     "@media(max-width:760px){.wrap{padding:14px 12px 76px}.top{flex-wrap:wrap;gap:10px;margin-bottom:12px}.brand{flex:1 1 100%}.topbtns{flex:1 1 100%}.topbtns .btn{flex:1 1 0;height:36px;padding:0 6px;font-size:12.5px}.stats{gap:8px}.st{padding:12px 12px 10px}.st small{font-size:11px}.st b{font-size:22px}.st b.adpair{font-size:20px}.st i{font-size:10px}.card{padding:13px}.h{flex-wrap:wrap;gap:4px 8px}.search{width:100%;margin-left:0}.bars{height:116px;gap:2px}.col .bar{max-width:14px}" +
     ".tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}" +
     ".tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;padding:11px 2px;border-bottom:1px solid #E2E8F0;width:100%;max-width:100%;min-width:0}" +
@@ -1106,7 +1115,7 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 수익(추정)은 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24부터 시작되어 그 이전 기간은 포함되지 않습니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 이달 예상 수익(추정)은 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1137,12 +1146,14 @@ function adminPage(authed) {
     "}).join(\"\");}" +
     "function render(d){DATA=d;var s=d.summary;try{if(!d.cached)localStorage.setItem(\"sonhae_admin_stats.v1\",JSON.stringify(d));}catch(e){}" +
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
+    "var em=s.estMonth||{};var adN=Number(em.adDone||0),rwN=Number(em.rewardDone||0);var rates=s.estRates||{};var adRate=Number(rates.interstitial||6),rwRate=Number(rates.rewarded||15);var adKrw=Math.round(adN*adRate),rwKrw=Math.round(rwN*rwRate);" +
+    "var revHtml='<div class=\"rvb\"><div class=\"it\"><em>전면광고</em><b>'+num(adN)+'회 × '+num(adRate)+'원 = <span class=\"eq\">'+num(adKrw)+'원</span></b></div><div class=\"it\"><em>보상형 광고</em><b>'+num(rwN)+'회 × '+num(rwRate)+'원 = <span class=\"eq\">'+num(rwKrw)+'원</span></b></div><div class=\"it\"><em>오늘 합계</em><b>₩'+num(s.estTodayKrw||0)+' (전면 '+num((s.estToday||{}).adDone||0)+' · 보상형 '+num((s.estToday||{}).rewardDone||0)+')</b></div></div><div class=\"rvw\">오늘 08:45 이전 보상형 광고는 미집계 → 공식 수익은 AdMob 콘솔 기준</div><a class=\"rvl\" href=\"https://apps.admob.com\" target=\"_blank\" rel=\"noopener noreferrer\">AdMob 콘솔 바로가기</a>';" +
     "var cards=[" +
     " [\"총 가입자\",num(s.users),\"오늘 신규 \"+(s.newToday||0)+\"명\",\"c-violet\"]," +
     " [\"오늘 전체 방문자\",num(s.uvToday),\"비로그인 포함 · 누적 \"+num(s.uvTotal)+\"명\",\"c-sky\"]," +
     " [\"오늘 접속\",num(s.activeToday),\"로그인 기준 · 최근 24시간\",\"c-mint\"]," +
     " [\"전면광고 재생 / 완료\",\"<span class=\\\"adpairv\\\"><em>\"+(s.adStartToday||0)+\"</em> / <em>\"+(s.adDoneToday||0)+\"</em></span>\",\"오늘 재생 / 완료 · 누적 \"+(s.adStartTotal||0)+\" / \"+(s.adDoneTotal||0)+((s.adStartTotal||0)>0?\" (\"+rate+\"%)\":\"\"),\"c-amber\"]," +
-    " [\"보상형 광고 완료\",num(s.rewardDoneToday||0),\"오늘 완료 · 누적 \"+num(s.rewardDoneTotal||0)+\"회 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0),\"c-mint\"]," +
+    " [\"보상형 광고 완료\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.rewardDoneToday||0)+\"</em> / <em>\"+num(s.rewardDoneTotal||0)+\"</em></span>\",\"오늘 / 누적 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0)+\" · 08:45 이후 집계\",\"c-mint\",\"wide rw\"]," +
     " [\"시험 채점\",num(s.examTotal),\"오늘 \"+(s.examToday||0)+\"회\",\"c-sky\"]," +
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
@@ -1151,9 +1162,9 @@ function adminPage(authed) {
     " [\"AI 사진 해설\",num(s.photoTotal),\"오늘 \"+(s.photoToday||0)+\"회 · 상세 해설\",\"c-violet\"]," +
     " [\"OX·파트 세트\",num((s.drillTotal||0)+(s.partTotal||0)),\"오늘 \"+((s.drillToday||0)+(s.partToday||0))+\"회\",\"c-mint\"]," +
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
-    " [\"이달 예상 수익 (추정)\",\"₩\"+num(s.estMonthKrw||0),\"전면 \"+num((s.estMonth||{}).adDone||0)+\"×6원 + 보상형 \"+num((s.estMonth||{}).rewardDone||0)+\"×15원 · 오늘 \"+num(s.estTodayKrw||0)+\"원 · 공식은 AdMob\",\"c-mint\"]" +
+    " [\"이달 예상 수익 (추정)\",\"₩\"+num(s.estMonthKrw||0),revHtml,\"c-mint\",\"wide rev\",true]" +
     "];" +
-    "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b><i>'+esc(c[2])+'</i></div>';}).join(\"\");" +
+    "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+(c[4]?' '+c[4]:'')+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b>'+(c[5]?c[2]:'<i>'+esc(c[2])+'</i>')+'</div>';}).join(\"\");" +
     "renderChart();" +
     "var pv=d.providers;$(\"provs\").innerHTML=[\"kakao\",\"google\",\"naver\",\"other\"].map(function(k){return '<div class=\"c\">'+(({kakao:\"카카오\",google:\"구글\",naver:\"네이버\",other:\"기타\"})[k])+'<b>'+pv[k]+'</b></div>';}).join(\"\");" +
     "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"전면 완료\",s.adDoneToday||0],[\"보상형 완료\",s.rewardDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
