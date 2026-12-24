@@ -7816,6 +7816,10 @@ var PENTS78 = [
       adGate("photo_explain", function(){ PE.adRunning = false; peAfterAdEarned(); });
       return;
     }
+    /* 2026-12-24: 보상형 사진 해설 광고가 실제로 시작된 순간(showRewarded()===true)에만 ad_start 1회.
+       중복 클릭은 위 PE.busy 가드로 막고, 미로드(false → 전면광고 폴백의 adGate가 자체 기록)·중도 닫김·재시도·
+       웹(브릿지 없음)·관리자(peTap 조기 반환)는 ad_start를 더 보내지 않는다. */
+    metricHit("ad_start");
     /* 보상형 광고가 뜨는 그 순간:
        - 1.1.1 앱(AndroidOcr): OCR·DB 매칭을 기다렸다가 기출 일치면 서버 호출 0회, 미일치면 광고 중 AI 폴백을 병렬 시작
        - 1.1.0 앱·웹: 기존처럼 바로 AI 요청을 병렬 출발 */

@@ -290,7 +290,7 @@ console.log("[4] wiring · 설정 · 캐시 버전");
   ok(html.includes("\"sonhae_exam_exit_seen.v1\":1"), "exam_exit seen 키는 기기 로컬(동기화 제외)");
   ok(adsCfg.admob.interstitial.reasons.includes("exam_exit"), "ads-config 전면광고 reason 에 exam_exit");
   eq(adsCfg.updatedAt, "2026-12-24", "ads-config updatedAt");
-  ok(/const VERSION = "sonhae-cbt-v20261224b";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224b");
+  ok(/const VERSION = "sonhae-cbt-v20261224c";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224c");
   /* examRewardBegin 안의 ad_start 는 정확히 한 곳(중복 전송 방지) */
   const rb = html.slice(html.indexOf("  function examRewardBegin(key){"), html.indexOf("  function examRewardApplied(key){"));
   eq(count([...rb.matchAll(/metricHit\("ad_start"\)/g)].map(m => m[0]), 'metricHit("ad_start")'), 1, "examRewardBegin 안 ad_start 1곳");
