@@ -42,6 +42,17 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
   PRIMARY KEY (day, metric)
 );
 
+-- 회원별 광고 완료 횟수 (2026-12-24): 로그인 세션(uid 해시)이 확인된 광고 완료만 1씩 누적.
+--   metric: ad_done(전면완료) | reward_exam_done(모의고사 보상형완료) | reward_photo_done(사진 보상형완료)
+--   비로그인·익명 광고는 daily_metrics 에만 집계하며, 이 테이블 생성 이전의 과거 광고는 회원별 0으로 표시된다.
+CREATE TABLE IF NOT EXISTS user_ad_metrics (
+  uid TEXT NOT NULL,                 -- users.uid 와 같은 SHA-256 해시 (새 개인정보 없음)
+  metric TEXT NOT NULL,              -- ad_done | reward_exam_done | reward_photo_done
+  count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (uid, metric)
+);
+
 -- AI 사진 해설 일일 이용 횟수 (2026-12-23 · 1.1.0): 사진·문제 원문·해설은 저장하지 않는다.
 CREATE TABLE IF NOT EXISTS photo_explain_usage (
   uid TEXT NOT NULL,

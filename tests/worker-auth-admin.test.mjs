@@ -234,6 +234,12 @@ console.log("[5] admin");
   ok(page.includes("오늘 예상 수익 (추정)") && !page.includes("이달 예상 수익 (추정)"), "admin revenue card titled today estimate");
   ok(page.includes('num(s.estTodayKrw||0)') && page.includes("오늘 전면광고</em>") && page.includes("오늘 보상형 광고</em>") && page.includes("누적 집계(전면 "), "admin page shows today breakdown + cumulative estimate");
   ok(page.includes("@media(max-width:760px)") && page.includes("white-space:nowrap"), "admin page has mobile header css");
+  ok(page.includes("<th>광고</th>") && page.includes('data-l=\"광고\"'), "admin page has 광고 column (desktop + mobile)");
+  ok(page.includes("보상 완료") && !page.includes('보상형 완료\",s.rewardDoneToday'), "today-use 6th cell label is single-line 보상 완료");
+  ok(page.includes("overflow:hidden;white-space:nowrap;letter-spacing:-.02em"), "today-use cells never wrap labels");
+  ok(page.includes('um-ad\"><span class=\"lb\">광고</span>') && page.includes('전면 <b>') && page.includes('보상 <b>'), "user row has ad count chips (전면 N · 보상 N)");
+  ok(page.includes("displayNick||u.nick"), "admin page renders numbered display nick");
+  ok(page.includes("회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후") && page.includes("그 이전에 본 광고는 0으로 표시됩니다"), "admin page notes per-user ad counts start now (past = 0)");
   const stats = await jsonBody(await workerFetch(req("/api/admin/stats", { headers: { Cookie: adminCookie } }), env));
   eq(stats.ok, true, "stats ok");
   eq(stats.summary.users, 1, "stats users=1");
@@ -359,6 +365,60 @@ console.log("[5b] admin self-exclusion");
   await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
 }
 
+/* ---------- 5c. 회원별 광고 완료 횟수 (user_ad_metrics) ---------- */
+console.log("[5c] per-user ad completion counts");
+{
+  const alogin = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
+  const adminCookie = "sonhae_admin=" + cookiesOf(alogin).sonhae_admin;
+  const hitWith = (metric, headers, extra) => workerFetch(req("/api/metrics/hit", {
+    method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify(Object.assign({ metric }, extra || {})),
+  }), env);
+
+  /* 로그인 회원(sessionCookie)이 광고를 끝까지 본 경우 uid 해시별 +1 */
+  const a1 = await jsonBody(await hitWith("ad_done", { Cookie: sessionCookie }));
+  ok(a1 && a1.ok === true && a1.stored === true && a1.userAttributed === true, "logged-in ad_done attributed to user", a1);
+  await hitWith("ad_done", { Cookie: sessionCookie });
+  await hitWith("reward_exam_done", { Cookie: sessionCookie });
+  await hitWith("reward_photo_done", { Cookie: sessionCookie });
+  await hitWith("reward_photo_done", { Cookie: sessionCookie });
+  const a2 = await jsonBody(await hitWith("reward_photo_done", { Cookie: sessionCookie }, { uid: "spoof-uid", ip: "1.2.3.4", email: "x@y.z" }));
+  ok(a2 && a2.userAttributed === true, "spoofed body uid ignored (session uid only)", a2);
+  /* 비광고 지표·비로그인 광고는 회원별 카운트에 안 들어감 */
+  const uv = await jsonBody(await hitWith("uv_total", { Cookie: sessionCookie }));
+  ok(uv && uv.stored === true && uv.userAttributed === false, "non-ad metric not attributed to user", uv);
+  const anonAd = await jsonBody(await hitWith("ad_done", {}));
+  ok(anonAd && anonAd.stored === true && anonAd.userAttributed === false, "anonymous ad not attributed", anonAd);
+  /* 봇·관리자 쿠키 제외는 회원별 카운트에도 적용 */
+  const admAd = await jsonBody(await hitWith("reward_exam_done", { Cookie: sessionCookie + "; " + adminCookie }));
+  ok(admAd && admAd.stored === false && admAd.ignored === "admin" && !admAd.userAttributed, "admin cookie ad ignored for per-user too", admAd);
+
+  const rows = db.prepare("SELECT metric, count FROM user_ad_metrics WHERE uid = ? ORDER BY metric").all(uid1);
+  const m = Object.fromEntries(rows.map(r => [r.metric, r.count]));
+  eq(m.ad_done, 2, "user_ad_metrics ad_done=2 (logged-in only; 1 anon excluded)");
+  eq(m.reward_exam_done, 1, "user_ad_metrics reward_exam_done=1");
+  eq(m.reward_photo_done, 3, "user_ad_metrics reward_photo_done=3");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM user_ad_metrics").get().n, 3, "only session uid attributed (3 metric rows)");
+  eq(db.prepare("SELECT COUNT(DISTINCT uid) AS n FROM user_ad_metrics").get().n, 1, "spoof uid not stored");
+  ok(!JSON.stringify(db.prepare("SELECT * FROM user_ad_metrics").all()).includes("1.2.3.4") && !JSON.stringify(db.prepare("SELECT * FROM user_ad_metrics").all()).includes("x@y.z"), "no ip/email in user_ad_metrics");
+  eq(Object.keys(db.prepare("SELECT * FROM user_ad_metrics").get()).sort().join(","), "count,metric,uid,updated_at", "user_ad_metrics columns");
+
+  /* 관리자 통계: 회원 행 광고 횟수 + 일별 합계 증가 */
+  const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie } }), env));
+  eq(st.users.length, 1, "users length 1");
+  eq(st.users[0].adDone, 2, "users[0].adDone=2");
+  eq(st.users[0].rewardExamDone, 1, "users[0].rewardExamDone=1");
+  eq(st.users[0].rewardPhotoDone, 3, "users[0].rewardPhotoDone=3");
+  eq(st.users[0].rewardDone, 4, "users[0].rewardDone=4");
+  eq(st.users[0].displayNick, "테스터", "real nick kept as-is");
+  eq(st.summary.adDoneTotal, 5, "summary adDoneTotal=5 (2 before + 2 logged-in + 1 anon)");
+  eq(st.summary.rewardExamDoneTotal, 3, "summary rewardExamDoneTotal=3");
+  eq(st.summary.rewardPhotoDoneTotal, 4, "summary rewardPhotoDoneTotal=4");
+  eq(st.summary.rewardDoneTotal, 7, "summary rewardDoneTotal=7");
+  eq(st.summary.estMonthKrw, 135, "estMonthKrw=135 (5×6 + 7×15)");
+  await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
+}
+
 /* ---------- 6. withdraw ---------- */
 console.log("[6] withdraw");
 {
@@ -369,6 +429,7 @@ console.log("[6] withdraw");
   eq(db.prepare("SELECT COUNT(*) AS n FROM users").get().n, 0, "users row deleted");
   eq(db.prepare("SELECT COUNT(*) AS n FROM user_state").get().n, 0, "user_state deleted");
   eq(db.prepare("SELECT COUNT(*) AS n FROM events").get().n, 0, "events deleted");
+  eq(db.prepare("SELECT COUNT(*) AS n FROM user_ad_metrics").get().n, 0, "user_ad_metrics deleted");
   eq(db.prepare("SELECT COUNT(*) AS n FROM withdrawn").get().n, 1, "withdrawn tombstone only");
   const after = await jsonBody(await workerFetch(req("/api/auth/me", { headers: { Cookie: sessionCookie } }), env));
   eq(after.ok, false, "old session no longer valid after withdraw");
@@ -443,6 +504,34 @@ console.log("[9] bot UA metrics excluded");
     ok(d && d.ok === true && d.stored === true && !d.ignored, "human UA still stored: " + ua.slice(-30), d);
   }
   eq(snap().uv_total, before.uv_total + 2, "uv_total +2 for app/web UA");
+}
+
+/* ---------- 10. 가입자 목록 기본 닉네임 가입순 번호 (2026-12-24) ---------- */
+console.log("[10] admin default nickname numbering");
+{
+  const ins = db.prepare("INSERT OR REPLACE INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,?)");
+  ins.run("k-old", "kakao", "카카오 수험생", 1, "2026-12-20T01:00:00.000Z", "2026-12-21T01:00:00.000Z", 1);
+  ins.run("k-mid", "kakao", "카카오 수험생", 1, "2026-12-21T01:00:00.000Z", "2026-12-24T05:00:00.000Z", 5);
+  ins.run("k-new", "kakao", "카카오 수험생", 1, "2026-12-22T01:00:00.000Z", "2026-12-23T01:00:00.000Z", 2);
+  ins.run("g-one", "google", "구글 수험생", 1, "2026-12-22T02:00:00.000Z", "2026-12-22T03:00:00.000Z", 1);
+  ins.run("n-real", "naver", "안종한", 1, "2026-12-22T03:00:00.000Z", "2026-12-22T04:00:00.000Z", 6);
+  db.prepare("INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)").run("k-old", "saju", "", "2026-12-24T00:00:00.000Z");
+  const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
+  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
+  const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie } }), env));
+  const by = Object.fromEntries(st.users.map(u => [u.uid, u]));
+  eq(by["k-old"].displayNick, "카카오 수험생 1", "oldest 카카오 수험생 → 1");
+  eq(by["k-mid"].displayNick, "카카오 수험생 2", "middle 카카오 수험생 → 2");
+  eq(by["k-new"].displayNick, "카카오 수험생 3", "newest 카카오 수험생 → 3");
+  eq(st.users[0].uid, "k-mid", "list stays sorted by last_seen DESC while numbers fixed by join order");
+  eq(by["g-one"].displayNick, "구글 수험생 1", "default 구글 수험생 numbered");
+  eq(by["n-real"].displayNick, "안종한", "real nick unchanged");
+  eq(by["k-mid"].adDone, 0, "member without ad history → adDone 0");
+  eq(by["k-mid"].rewardDone, 0, "member without ad history → rewardDone 0");
+  eq(st.events[0].nick, "카카오 수험생 1", "recent event uses numbered display nick");
+  eq(st.summary.users, 6, "stats users = 다시온 + 5 inserted members");
+  await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
+  db.exec("DELETE FROM users WHERE uid IN ('k-old','k-mid','k-new','g-one','n-real'); DELETE FROM events WHERE uid='k-old';");
 }
 
 console.log("\nRESULT pass=" + pass + " fail=" + fail);

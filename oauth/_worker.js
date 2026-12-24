@@ -212,6 +212,10 @@ function kstDayIso(day) {
 const EST_KRW = { interstitial: 6, rewarded: 15 };
 const REWARD_METRIC_KEYS = ["reward_exam_done", "reward_photo_done"];
 const REWARD_TRACK_SINCE = "2026-12-24";
+/* 회원별 광고 완료 횟수(user_ad_metrics) — 로그인 세션(sonhae_sid)이 확인된 광고 완료만 uid 해시별로 1씩 누적 */
+const USER_AD_METRIC_KEYS = ["ad_done", "reward_exam_done", "reward_photo_done"];
+/* 기본 닉네임(카카오 수험생 등) — /admin 가입자 목록에서 가입 순서 번호를 붙여 구분한다 */
+const DEFAULT_NICK_BASES = Object.values(DEFAULT_NICK).concat(["수험생"]);
 
 /* ---------- D1 helpers (DB 바인딩이 없어도 사이트가 죽지 않게 null 반환) ---------- */
 async function dbRun(env, sql, params) {
@@ -427,9 +431,11 @@ async function withdraw(request, env) {
   const uid = u.uid || (s && s.u);
   if (dbReady(env)) {
     const now = isoNow();
+    await ensureMetricsTable(env);
     await dbRun(env, "DELETE FROM user_state WHERE uid = ?", [uid]);
     await dbRun(env, "DELETE FROM events WHERE uid = ?", [uid]);
     await dbRun(env, "DELETE FROM photo_explain_usage WHERE uid = ?", [uid]);
+    await dbRun(env, "DELETE FROM user_ad_metrics WHERE uid = ?", [uid]);
     await dbRun(env, "DELETE FROM users WHERE uid = ?", [uid]);
     /* 같은 쿠키로 다시 들어와도 회원이 되살아나지 않도록 탈퇴 표시만 남긴다 (개인정보 없음). */
     await dbRun(env, "INSERT INTO withdrawn (uid, withdrawn_at) VALUES (?, ?) ON CONFLICT(uid) DO UPDATE SET withdrawn_at = excluded.withdrawn_at", [uid, now]);
@@ -514,9 +520,12 @@ const METRIC_KEYS = ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback
 let METRICS_TABLE_READY = false;
 async function ensureMetricsTable(env) {
   if (METRICS_TABLE_READY || !dbReady(env)) return;
-  const r = await dbRun(env,
+  const r1 = await dbRun(env,
     "CREATE TABLE IF NOT EXISTS daily_metrics (day TEXT NOT NULL, metric TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, metric))");
-  if (r) METRICS_TABLE_READY = true;
+  /* 회원별 광고 완료 횟수(2026-12-24) — uid 는 기존 회원 식별 해시 그대로, 새 개인정보 없음 */
+  const r2 = await dbRun(env,
+    "CREATE TABLE IF NOT EXISTS user_ad_metrics (uid TEXT NOT NULL, metric TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (uid, metric))");
+  if (r1 && r2) METRICS_TABLE_READY = true;
 }
 /* 관리자 본인 기기·브라우저의 집계 제외 (2026-12-23)
  *  - 유효한 관리자 세션 쿠키(sonhae_admin)가 있거나
@@ -548,7 +557,22 @@ async function metricsHit(request, env) {
   const r = await dbRun(env,
     "INSERT INTO daily_metrics (day, metric, count) VALUES (?,?,1) ON CONFLICT(day, metric) DO UPDATE SET count = count + 1",
     [kstDay(Date.now()), metric]);
-  return json({ ok: true, stored: !!r });
+  /* 회원별 광고 완료 횟수 — 로그인 세션 쿠키가 유효하고 실제 회원일 때만 uid 해시별로 +1.
+   * 본문에 uid 를 넣어 보내도 신뢰하지 않는다(세션만 사용). 비로그인·익명 광고는 daily_metrics 에만 집계. */
+  let userAttributed = false;
+  if (USER_AD_METRIC_KEYS.indexOf(metric) >= 0) {
+    const sess = await sessionFromRequest(request, env);
+    if (sess && sess.u) {
+      const owner = await dbFirst(env, "SELECT uid FROM users WHERE uid = ?", [sess.u]);
+      if (owner) {
+        const ur = await dbRun(env,
+          "INSERT INTO user_ad_metrics (uid, metric, count, updated_at) VALUES (?,?,1,?) ON CONFLICT(uid, metric) DO UPDATE SET count = count + 1, updated_at = excluded.updated_at",
+          [sess.u, metric, isoNow()]);
+        userAttributed = !!ur;
+      }
+    }
+  }
+  return json({ ok: true, stored: !!r, userAttributed: userAttributed });
 }
 
 /* ---------- AI 사진 해설 (POST /api/photo-explain, 2026-12-23 · 1.1.0) ----------
@@ -839,7 +863,7 @@ async function adminStats(request, env) {
   /* 모든 읽기 쿼리를 한 번에 병렬 실행 — 직렬 20여 회 D1 왕복을 1회 왕복 시간으로 줄인다 (2026-12-23) */
   const [
     userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
-    metAgg, evAgg, newUserAgg, metricMonthRows, userRows, cntRows, evRows
+    metAgg, evAgg, newUserAgg, metricMonthRows, userRows, cntRows, evRows, userAdRows
   ] = await Promise.all([
     dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
     dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
@@ -855,7 +879,8 @@ async function adminStats(request, env) {
     dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
       "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500"),
     dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind"),
-    dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60")
+    dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60"),
+    dbAll(env, "SELECT uid, metric, SUM(count) AS n FROM user_ad_metrics GROUP BY uid, metric")
   ]);
 
   let totalUserCount = 0, newTodayCount = 0, activeTodayCount = 0;
@@ -945,19 +970,48 @@ async function adminStats(request, env) {
     const o = perUid[r.uid] || (perUid[r.uid] = {});
     o[r.kind] = Number(r.n) || 0;
   }
+  /* 회원별 광고 완료 횟수 — user_ad_metrics 를 uid·metric 으로 묶어 합산(없는 과거분은 0) */
+  const adsByUid = {};
+  for (const r of (userAdRows || [])) {
+    const o = adsByUid[r.uid] || (adsByUid[r.uid] = { adDone: 0, rewardExamDone: 0, rewardPhotoDone: 0 });
+    if (r.metric === "ad_done") o.adDone = Number(r.n) || 0;
+    else if (r.metric === "reward_exam_done") o.rewardExamDone = Number(r.n) || 0;
+    else if (r.metric === "reward_photo_done") o.rewardPhotoDone = Number(r.n) || 0;
+  }
   const users = (userRows || []).map((r) => {
     const c = perUid[r.uid] || {};
+    const a = adsByUid[r.uid] || {};
     return {
       uid: r.uid, uid8: String(r.uid || "").slice(0, 8),
       provider: r.provider, nick: r.nick, agreed: !!r.agreed,
       createdAt: r.created_at, lastSeenAt: r.last_seen_at, visitCount: Number(r.visit_count) || 1,
       exam: c.exam_result || 0, drill: c.drill_result || 0, part: c.part_result || 0,
       saju: c.saju || 0, tarot: c.tarot || 0,
+      adDone: a.adDone || 0, rewardExamDone: a.rewardExamDone || 0, rewardPhotoDone: a.rewardPhotoDone || 0,
+      rewardDone: (a.rewardExamDone || 0) + (a.rewardPhotoDone || 0),
       stateUpdatedAt: r.state_updated_at || null, stateBytes: Number(r.state_bytes) || 0,
     };
   });
+  /* 기본 닉네임(카카오 수험생 등)은 가입 순서(created_at ASC)대로 1·2·3 번호를 붙인다.
+   * 목록 정렬(최근 접속순)과 무관하게 같은 가입일 기준으로 번호가 고정된다. 실제 닉네임은 그대로. */
+  const baseOrder = DEFAULT_NICK_BASES.slice();
+  const joinOrder = users.slice().sort((a, b) => {
+    const ta = String(a.createdAt || ""), tb = String(b.createdAt || "");
+    if (ta !== tb) return ta < tb ? -1 : 1;
+    return String(a.uid || "") < String(b.uid || "") ? -1 : 1;
+  });
+  const nickSeq = {};
+  for (const u of joinOrder) {
+    const base = String(u.nick || "").trim() || "수험생";
+    if (baseOrder.indexOf(base) >= 0) {
+      nickSeq[base] = (nickSeq[base] || 0) + 1;
+      u.displayNick = base + " " + nickSeq[base];
+    } else {
+      u.displayNick = base;
+    }
+  }
   const nickOf = {};
-  for (const u of users) nickOf[u.uid] = u.nick;
+  for (const u of users) nickOf[u.uid] = u.displayNick || u.nick;
   const events = (evRows || []).map((r) => ({ ts: r.created_at, uid8: String(r.uid || "").slice(0, 8), nick: nickOf[r.uid] || "", kind: r.kind, detail: r.detail || "" }));
 
   const payload = {
@@ -1049,7 +1103,7 @@ function adminPage(authed) {
     ".col .bar.exam{background:#7C3AED}.col .bar.new{background:#F59E0B}" +
     ".col .lb{font-size:8.5px;color:#94A3B8;font-weight:700;white-space:nowrap;line-height:1.2;height:11px}" +
     ".col .lb.hide{visibility:hidden}" +
-    ".cols{display:flex;gap:4px;max-width:100%;min-width:0}.cols .c{flex:1;min-width:0;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 4px;background:#F8FAFC;border-radius:8px;overflow:hidden}.cols .c b{display:block;font-size:14px;color:#0F172A;overflow-wrap:anywhere}" +
+    ".cols{display:flex;gap:4px;max-width:100%;min-width:0}.cols .c{flex:1;min-width:0;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 2px;background:#F8FAFC;border-radius:8px;overflow:hidden;white-space:nowrap;letter-spacing:-.02em}.cols .c b{display:block;font-size:14px;color:#0F172A;overflow-wrap:anywhere}" +
     ".tbl{width:100%;max-width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;padding:8px 6px;font-size:10.5px;color:#64748B;border-bottom:1px solid #E2E8F0;white-space:nowrap}" +
     ".tbl td{padding:8px 6px;border-bottom:1px solid #F1F5F9;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}" +
     ".u-mob{display:none}.um-s{list-style:none;cursor:pointer;-webkit-tap-highlight-color:transparent;display:block}.um-s::-webkit-details-marker{display:none}" +
@@ -1057,6 +1111,7 @@ function adminPage(authed) {
     ".um-seen{flex:0 0 auto;font-size:10px;font-weight:800;color:#94A3B8;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     ".um-arrow{flex:0 0 auto;width:14px;text-align:center;font-size:11px;line-height:1;color:#94A3B8;transition:transform .15s}details.um[open] .um-arrow{transform:rotate(180deg)}" +
     ".um-l2{display:block;margin-top:5px;font-size:11.5px;font-weight:800;color:#475569;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}" +
+    ".um-ad{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;font-weight:800;color:#475569;line-height:1.3;white-space:nowrap}.um-ad .lb{font-size:9.5px;font-weight:800;color:#94A3B8;letter-spacing:-.01em}.um-ad .chip{padding:2px 7px;border-radius:99px;background:#F1F5F9;border:1px solid #E2E8F0;color:#475569;font-variant-numeric:tabular-nums}.um-ad .chip b{font-weight:900;color:#0F172A}.um-ad .chip.rw{background:#ECFDF5;border-color:#A7F3D0;color:#047857}.um-ad .chip.rw b{color:#047857}" +
     ".um-d{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-top:9px;padding:9px 10px;border-radius:11px;background:#F8FAFC;border:1px solid #E2E8F0}" +
     ".um-d>div{min-width:0}.um-d i{display:block;font-style:normal;font-size:9.5px;font-weight:800;color:#94A3B8;letter-spacing:-.01em}.um-d b{display:block;margin-top:1px;font-size:11.5px;font-weight:800;color:#334155;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}" +
     ".tbl tr:hover td{background:#F8FAFC}.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900}" +
@@ -1115,14 +1170,14 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
     "<h2 class=\"h\" style=\"margin-top:14px\">오늘 이용</h2><div class=\"cols\" id=\"todayUse\"></div></div>" +
     "</div>" +
     "<div class=\"card\" style=\"margin-bottom:14px\"><h2 class=\"h\">가입자 목록 <small id=\"uCount\"></small><input class=\"search\" id=\"usearch\" type=\"search\" placeholder=\"닉네임 · 경로 검색\"></h2>" +
-    "<div class=\"scroll\"><table class=\"tbl\"><thead><tr><th>닉네임</th><th>경로</th><th>가입일시</th><th>최근 접속</th><th>접속</th><th>시험</th><th>OX</th><th>파트</th><th>사주</th><th>타로</th><th>기록</th></tr></thead><tbody id=\"uBody\"><tr><td colspan=\"11\" class=\"muted\">불러오는 중…</td></tr></tbody></table></div></div>" +
+    "<div class=\"scroll\"><table class=\"tbl\"><thead><tr><th>닉네임</th><th>경로</th><th>가입일시</th><th>최근 접속</th><th>접속</th><th>시험</th><th>OX</th><th>파트</th><th>사주</th><th>타로</th><th>광고</th><th>기록</th></tr></thead><tbody id=\"uBody\"><tr><td colspan=\"12\" class=\"muted\">불러오는 중…</td></tr></tbody></table></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">최근 이용 기록</h2><div class=\"scroll\" id=\"evList\"></div></div>" +
     "<p style=\"font-size:11px;color:#94A3B8;font-weight:700;margin-top:14px\" id=\"genAt\"></p>" +
     "</div>" +
@@ -1167,7 +1222,7 @@ function adminPage(authed) {
     "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+(c[4]?' '+c[4]:'')+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b>'+(c[5]?c[2]:'<i>'+esc(c[2])+'</i>')+'</div>';}).join(\"\");" +
     "renderChart();" +
     "var pv=d.providers;$(\"provs\").innerHTML=[\"kakao\",\"google\",\"naver\",\"other\"].map(function(k){return '<div class=\"c\">'+(({kakao:\"카카오\",google:\"구글\",naver:\"네이버\",other:\"기타\"})[k])+'<b>'+pv[k]+'</b></div>';}).join(\"\");" +
-    "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"전면 완료\",s.adDoneToday||0],[\"보상형 완료\",s.rewardDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
+    "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"전면 완료\",s.adDoneToday||0],[\"보상 완료\",s.rewardDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
     "$(\"uCount\").textContent=\"총 \"+d.users.length+\"명\";renderUsers();" +
     "var PARTN=[\"손해보험\",\"공통·법규\",\"제3보험\",\"생명보험\"];" +
     "function evSum(e){var d=null;try{d=e.detail?JSON.parse(e.detail):null;}catch(x){d=null;}if(!d||typeof d!==\"object\")return \"\";" +
@@ -1180,8 +1235,8 @@ function adminPage(authed) {
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
-    "var rows=DATA.users.filter(function(u){return !q||(u.nick||\"\").toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
-    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"11\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\">'+esc(sum.join(\" · \"))+'</span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"11\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
+    "var rows=DATA.users.filter(function(u){return !q||((u.displayNick||u.nick||\"\")).toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
+    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\">'+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
     "var CACHE_KEY=\"sonhae_admin_stats.v1\";function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY)||\"null\");return (o&&o.ok)?o:null;}catch(e){return null;}}" +
     "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
     "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +

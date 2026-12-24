@@ -7,7 +7,7 @@
 - account `3aa1808ce48fe353550932178ebaf9b4` / project `sonhae-exam` / `https://sonhae-exam.pages.dev`
 - Functions: `uses_functions: true` (advanced mode `_worker.bundle`). Direct Upload API 로 배포 (`wrangler` 미설치).
 - D1 바인딩 `DB` → **`sonhae-exam-db`** (`2387a0d7-edc2-4710-a044-fa0b6a833436`, 2026-12-22 생성)
-  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음), `daily_metrics`(day·metric·count), `photo_explain_usage`(uid·day·count·updated_at — AI 사진 해설 일일 횟수만) — 전체 스키마는 `oauth/schema.sql`
+  - 테이블: `users`(uid·provider·nick·agreed·created_at·last_seen_at·visit_count), `user_state`(uid·data·updated_at), `events`(id·uid·kind·detail·created_at), `withdrawn`(uid·withdrawn_at — 탈퇴 표시만, 개인정보 없음), `daily_metrics`(day·metric·count), `user_ad_metrics`(uid·metric·count·updated_at — 회원별 광고 완료 횟수, 2026-12-24 자동 생성), `photo_explain_usage`(uid·day·count·updated_at — AI 사진 해설 일일 횟수만) — 전체 스키마는 `oauth/schema.sql`
 - 환경변수(secret 은 대시보드에서만 보임, vault 에도 있음):
   - `AUTH_SECRET` (secret) — 세션·OAuth 상태·관리자 쿠키 HMAC 키. vault `SONHAE_AUTH_SECRET`
   - `KAKAO_REST_API_KEY` / `KAKAO_CLIENT_SECRET` — 카카오 디벨로퍼스 앱 `1691375`(일하잡) — 일하잡과 공유
@@ -33,7 +33,7 @@
 | `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
 | `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
-| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`. 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
+| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`. 광고 완료(`ad_done`·`reward_exam_done`·`reward_photo_done`)는 유효한 로그인 세션(`sonhae_sid`)이 있고 실제 회원일 때 `user_ad_metrics`(uid 해시별)에도 +1(`userAttributed:true`). 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
 
 ### 오늘 예상 수익(추정) 계산식 (2026-12-24 보정)
 - `/admin`의 `오늘 예상 수익 (추정)` 메인 숫자 = **오늘의 실제 광고 완료 카운터** 기준: 전면광고 완료(`daily_metrics.ad_done`) × 6원 + 보상형 광고 완료(`reward_exam_done` + `reward_photo_done`) × 15원.
@@ -44,9 +44,15 @@
 | `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
 | `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
-| `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록·최근 기록 |
+| `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록(회원별 `adDone`·`rewardExamDone`·`rewardPhotoDone`·`rewardDone`, 기본 닉네임은 가입순 `displayNick` 예: `카카오 수험생 1`)·최근 기록 |
 | `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
 | `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수(OAuth 세션 또는 서버 검증 관리자 세션 `sonhae_admin`). `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). 일반 회원은 D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. **관리자 세션은 로그인 요구·일일 한도·이용 기록 없이 통과**(클라이언트 플래그 아님 · 서버가 비밀번호로 발급한 쿠키만). 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
+
+## /admin 가입자 목록 — 회원별 광고 횟수·기본 닉네임 번호 (2026-12-24)
+- 각 회원 행(모바일 요약 2번째 소줄·데스크톱 `광고` 열)에 **`전면 N · 보상 N`** (전면광고 완료·보상형 광고 완료 횟수) 표시. 값은 `user_ad_metrics`(로그인 세션 uid 해시별)에서 읽으며, 이 업데이트 이전에 본 광고는 0으로 표시된다.
+- 귀속 규칙: `/api/metrics/hit`의 `ad_done`·`reward_exam_done`·`reward_photo_done`만, 유효한 `sonhae_sid` 세션의 회원 uid로 +1. 본문의 uid 등 추가 필드는 무시, 비로그인·관리자·봇은 미귀속. 회원 탈퇴 시 `user_ad_metrics`도 삭제.
+- 기본 닉네임(`카카오 수험생`·`구글 수험생`·`네이버 수험생`·`수험생`)은 **가입 순서(`created_at ASC`)**대로 같은 기본 닉네임 안에서 `카카오 수험생 1`, `카카오 수험생 2` … 로 표시(`displayNick`). 목록이 최근 접속순이어도 번호는 가입순으로 고정. 실제 닉네임(`안종한` 등)은 그대로.
+- `오늘 이용` 6칸 마지막 라벨은 `보상 완료`(1줄 고정, `white-space:nowrap`)로 바꿔 `보상형 완 / 료` 두 줄 꺾임 제거.
 
 ## 관리자 본인 기기 집계 제외 (2026-12-23)
 - `/admin`을 로그인 상태로 열면 브라우저 `localStorage.sonhae_ignore_metrics = "1"` 설정(로그아웃 후 유지). 관리자 페이지의 1줄 안내에서 해제 가능.
