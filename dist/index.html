@@ -4197,15 +4197,19 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
       if(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)return;
       var layer=box.querySelector(".ans-conf"); if(!layer)return;
       var colors=["#10B981","#34D399","#FBBF24","#FB7185","#60A5FA","#A78BFA","#F472B6","#22D3EE"];
-      var html="";
+      var bw=box.clientWidth, bh=box.clientHeight, html="";
       for(var n=0;n<16;n++){
-        var ang=-Math.PI/2+(Math.random()-.5)*Math.PI*1.5;
-        var dist=20+Math.random()*34;
-        var dx=Math.cos(ang)*dist, dy=Math.sin(ang)*dist+18;
-        var w=(4+Math.random()*4).toFixed(1), h=(6+Math.random()*5).toFixed(1);
-        html+='<i style="--x:'+(30+Math.random()*32).toFixed(1)+'%;--y:'+(60+(Math.random()-.5)*18).toFixed(1)+'%;'+
-          '--dx:'+dx.toFixed(1)+'px;--dy:'+dy.toFixed(1)+'px;--rot:'+Math.round((Math.random()*2-1)*320)+'deg;'+
-          '--c:'+colors[n%colors.length]+';--w:'+w+'px;--h:'+h+'px;--r:'+(Math.random()<.35?'50%':'2px')+';'+
+        var w=4+Math.random()*4, h=6+Math.random()*5;
+        /* 배너 박스 안에서만(overflow:hidden과 이중 안전장치) — 최종 좌표를 박스 안으로 클램프 */
+        var sx=bw*(.12+Math.random()*.26), sy=bh*(.42+Math.random()*.24);
+        var ang=-Math.PI/2+(Math.random()-.5)*Math.PI*1.25;
+        var dist=Math.min(bw*.24, 16+Math.random()*26);
+        var ex=sx+Math.cos(ang)*dist, ey=sy+Math.sin(ang)*dist;
+        ex=Math.max(w/2+4,Math.min(bw-w/2-4,ex));
+        ey=Math.max(h/2+4,Math.min(bh-h/2-4,ey));
+        html+='<i style="--x:'+sx.toFixed(1)+'px;--y:'+sy.toFixed(1)+'px;'+
+          '--dx:'+(ex-sx).toFixed(1)+'px;--dy:'+(ey-sy).toFixed(1)+'px;--rot:'+Math.round((Math.random()*2-1)*320)+'deg;'+
+          '--c:'+colors[n%colors.length]+';--w:'+w.toFixed(1)+'px;--h:'+h.toFixed(1)+'px;--r:'+(Math.random()<.35?'50%':'2px')+';'+
           '--d:'+(0.86+Math.random()*.28).toFixed(2)+'s;--dl:'+(Math.random()*.08).toFixed(2)+'s"></i>';
       }
       layer.innerHTML=html;
