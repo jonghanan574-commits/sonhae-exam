@@ -789,6 +789,18 @@ const lessonStyle=`
 #scrParts .pl-risk strong{font-size:14px;background:#fffd;padding:3px 7px;border-radius:9px}
 #scrParts .pl-risk em{font-style:normal;display:inline-block;margin-left:5px;font-size:10px;font-weight:800}
 #scrParts .pe-controls .pl-speed{background:var(--bg);color:var(--fg);font-size:12px;letter-spacing:-.03em;width:44px;padding:0}
+#scrParts .pe-done{display:flex;flex-direction:column;gap:8px;padding:10px 11px 4px;border-radius:18px;background:#fffffff2;border:1px solid #e4ebf3;box-shadow:0 4px 14px #1b355b10;position:relative;z-index:2}
+#scrParts .pe-done[hidden]{display:none!important}
+#scrParts .pe-done-h{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:900;color:#1c2747;letter-spacing:-.01em}
+#scrParts .pe-done-ic{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:#10b981;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(16,185,129,.32)}
+#scrParts .pe-done-ic svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#scrParts .pe-done-b{display:flex;gap:7px}
+#scrParts .pe-done-b button{flex:1 1 0;min-width:0;min-height:46px;padding:0 6px;border-radius:14px;border:1.4px solid #d9e3f2;background:#fff;color:#2b3a58;font-family:inherit;font-size:13.5px;font-weight:900;letter-spacing:-.025em;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+#scrParts .pe-done-b button.pe-done-next{flex:1.55 1 0;border-color:var(--pl);color:#fff;background:linear-gradient(120deg,var(--pl),var(--pl2));box-shadow:0 4px 12px #3634a233}
+#scrParts .pe-done-b button svg{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+#scrParts .pe-movie .pe-controls{transition:transform .26s cubic-bezier(.3,.7,.3,1),opacity .2s ease}
+#scrParts .pe-movie.ctl-away .pe-controls{transform:translateY(22px);opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#scrParts .pe-movie .pe-controls{transition:none}}
 #scrParts .pe-controls{gap:6px}
 #scrParts .pe-controls input{width:0}
 #scrParts .pe-controls small{white-space:nowrap;letter-spacing:-.04em}
@@ -814,7 +826,8 @@ const lessonStyle=`
 `;
 
 
-export function movie(root,q,choice,playIcon,pauseIcon){
+export function movie(root,q,choice,playIcon,pauseIcon,opts){
+  opts=opts||{};
   if(!document.getElementById('partLessonStyle')){
     const sheet=document.createElement('style');
     sheet.id='partLessonStyle';sheet.textContent=lessonStyle.replaceAll('#scrParts',':is(#scrParts,#lifeVod)');document.head.append(sheet);
@@ -826,6 +839,10 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const names=['1 핵심','2 '+(q.m?'계산':'풀이'),'3 정답·함정'];
   root.innerHTML=`<div class="pe-tabs" role="group" aria-label="풀이 단계">${names.map((name,i)=>`<button type="button" data-phase="${i}"><b>${i+1}</b>${name.slice(2)}</button>`).join('')}</div>
     <div class="pe-stage pe-card"></div><div class="pe-caption"></div>
+    <div class="pe-done" role="status" hidden>
+      <div class="pe-done-h"><span class="pe-done-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5.2 12.6 10 17.4 19 7.8"/></svg></span><b>영상 해설을 다 들었어요</b></div>
+      <div class="pe-done-b">${opts.onNext?`<button type="button" class="pe-done-next"><span>${esc(opts.nextLabel||"다음 문제")} 보기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>`:""}<button type="button" class="pe-done-again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.2 10a8 8 0 1 1 1.5 7"/></svg>다시 듣기</button><button type="button" class="pe-done-list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>${esc(opts.backLabel||"목록으로")}</button></div>
+    </div>
     <div class="pe-controls"><button type="button" class="pe-solid" aria-label="일시정지">${pauseIcon}</button>
       <input aria-label="영상 진행" type="range" min="0" max="${duration}" step="0.05" value="0">
       <small></small><button type="button" class="pl-speed" aria-label="재생 속도"></button><button type="button" aria-label="처음부터 재생" class="pl-reset"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4.2 10a8 8 0 1 1 1.5 7"/></svg></button>
@@ -835,9 +852,37 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   const bar=root.querySelector('input'),time=root.querySelector('.pe-controls small');
   const voice=narration(root,list);
   const [toggle,speed,restart,audio]=root.querySelectorAll('.pe-controls button');
+  const done=root.querySelector('.pe-done'), doneNext=done&&done.querySelector('.pe-done-next'),
+    doneAgain=done&&done.querySelector('.pe-done-again'), doneList=done&&done.querySelector('.pe-done-list');
+  const host=(root.closest&&root.closest('#lifeVod'))||root;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false;
+  let t=0,playing=false,raf=0,active=-1,items=[],cuts=[],bars=[],dragging=false,ended=false,ctlTimer=0;
   let media,canvas,ctx,disposed=false,filmLead=0,filmStart=0;
+  /* 2026-12-24: 재생 중 마지막 조작 2초 뒤 하단 재생바 자동 숨김 · 완료 시 완료 액션 바 */
+  function showBar(){
+    clearTimeout(ctlTimer);
+    root.classList.remove('ctl-away');
+    if(disposed||!playing||ended)return;
+    ctlTimer=setTimeout(function(){
+      if(disposed||!playing||ended||document.hidden)return;
+      if(root.querySelector('.pe-controls:hover')||root.querySelector('.pe-controls :focus-visible')){showBar();return;}
+      root.classList.add('ctl-away');
+    },2000);
+  }
+  function wake(){showBar();}
+  host.addEventListener('pointerdown',wake,{passive:true});
+  host.addEventListener('pointermove',wake,{passive:true});
+  host.addEventListener('focusin',wake);
+  host.addEventListener('keydown',wake);
+  function hideDone(){
+    if(!ended&&!root.hasAttribute('data-ended'))return;
+    ended=false; root.removeAttribute('data-ended'); if(done)done.hidden=true; showBar();
+  }
+  function finishDone(){
+    ended=true; root.setAttribute('data-ended','');
+    if(done)done.hidden=false;
+    showBar();
+  }
   // Optional photographic examples never block the original graphics or audio.
   if(window.CaseMedia){
     try{media=window.CaseMedia.create(q.t||q.k||'',q.q);}catch{}
@@ -929,15 +974,18 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   function frame(){
     if(!dragging)t=Math.min(duration,voice.now());
     draw();
-    if(t>=duration)setPlaying(false);
+    if(t>=duration){setPlaying(false);finishDone();}
     else if(playing)raf=requestAnimationFrame(frame);
   }
   function setPlaying(next){
     cancelAnimationFrame(raf);
     if(!next&&playing&&!dragging&&t<duration)t=Math.min(duration,voice.now());
     playing=next;
+    if(next){
+      hideDone();
+      if(t>=duration)t=0;
+    }
     root.toggleAttribute('data-paused',!next);
-    if(next && t>=duration)t=0;
     toggle.innerHTML=next?pauseIcon:playIcon;
     toggle.setAttribute('aria-label',next?'일시정지':'재생');
     if(next&&!dragging){
@@ -945,13 +993,15 @@ export function movie(root,q,choice,playIcon,pauseIcon){
       if(!t)filmLead=0;
       voice.play(t);
     }else {voice.stop();pauseMedia();}
+    showBar();
     draw();
     if(playing)raf=requestAnimationFrame(frame);
   }
   function seek(value){
     filmLead=filmStart=0;
     t=Math.max(0,Math.min(duration,value));
-    if(t>=duration){setPlaying(false);return;}
+    if(t>=duration){setPlaying(false);finishDone();return;}
+    hideDone();
     if(playing&&!dragging)voice.play(t);
     draw();
   }
@@ -968,13 +1018,17 @@ export function movie(root,q,choice,playIcon,pauseIcon){
     showRate();
     if(playing)setPlaying(t<duration);
   };
-  toggle.onclick=()=>setPlaying(!playing);
-  restart.onclick=()=>{seek(0);if(!playing)setPlaying(true);};
+  toggle.onclick=()=>{showBar();setPlaying(!playing);};
+  restart.onclick=()=>{hideDone();seek(0);if(!playing)setPlaying(true);showBar();};
   audio.onclick=()=>{
     if(playing&&!dragging)t=Math.min(duration,voice.now());
     const retry=voice.toggle();
     if(retry||playing)setPlaying(true);
+    showBar();
   };
+  if(doneNext&&opts.onNext)doneNext.onclick=function(){hideDone();try{opts.onNext();}catch(e){}};
+  if(doneAgain)doneAgain.onclick=function(){hideDone();seek(0);setPlaying(true);showBar();};
+  if(doneList)doneList.onclick=function(){hideDone();try{if(opts.onBack)opts.onBack();else history.back();}catch(e){}};
   bar.onpointerdown=()=>{dragging=true;voice.stop();};
   const release=()=>{
     if(!dragging)return;
@@ -1001,6 +1055,11 @@ export function movie(root,q,choice,playIcon,pauseIcon){
   setPlaying(true);
   return ()=>{
     disposed=true;playing=false;voice.stop();cancelAnimationFrame(raf);
+    clearTimeout(ctlTimer);
+    host.removeEventListener('pointerdown',wake);
+    host.removeEventListener('pointermove',wake);
+    host.removeEventListener('focusin',wake);
+    host.removeEventListener('keydown',wake);
     document.removeEventListener('visibilitychange',onHide);
     window.removeEventListener('resize',resize);
     releaseMedia();

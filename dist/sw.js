@@ -3,7 +3,7 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261224g";
+const VERSION = "sonhae-cbt-v20261224h";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
@@ -41,6 +41,7 @@ const CORE_ASSETS = [
   "/assets/art_hero.webp",
   "/assets/art_study.webp",
   "/assets/art_pass.webp",
+  "/assets/note_book.webp",
 ];
 
 self.addEventListener("install", (event) => {

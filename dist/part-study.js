@@ -1,7 +1,7 @@
 let lesson,loading;
 function loadLesson(){
   if(!loading)import('/case-media.js?v=20261221e').catch(()=>{});
-  return loading??=import('./part-lesson.js?v=20261221e').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261224a').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js?v=20261219c';
 import { createMap } from './part-map.js?v=20261219c';
@@ -230,7 +230,11 @@ export function createParts(el,subjects,read,save,go,back,home) {
       function playLesson(){
         if(id!==loadID)return;
         el.innerHTML=header(label,(i+1)+'번 · 해석 영상')+'<div class="pe-movie"></div>';
-        stopMovie=lesson.movie(el.querySelector('.pe-movie'),questions[i],answers[i],playIcon,pauseIcon);
+        stopMovie=lesson.movie(el.querySelector('.pe-movie'),questions[i],answers[i],playIcon,pauseIcon,{
+          nextLabel:'다음 문제', backLabel:'세트 목록',
+          onNext:i+1<questions.length?()=>move('movie',i+1):null,
+          onBack:()=>go({s:state.s,view:'sets'})
+        });
       }
       if(lesson)playLesson();
       else loadLesson().then(playLesson).catch(()=>{
@@ -317,7 +321,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
 }
 
 // Reuse the part lesson without changing the user's part-study progress.
-export function examMovie(module,root,question,choice){
+export function examMovie(module,root,question,choice,opts){
   if(!document.getElementById('examLessonStyle')){
     const css=document.createElement('style');
     css.id='examLessonStyle';
@@ -325,5 +329,5 @@ export function examMovie(module,root,question,choice){
     const lessonStyle=document.getElementById('partLessonStyle');
     document.head.insertBefore(css,lessonStyle);
   }
-  return module.movie(root,question,choice,playIcon,pauseIcon);
+  return module.movie(root,question,choice,playIcon,pauseIcon,opts);
 }
