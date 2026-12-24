@@ -4055,7 +4055,8 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       s.partsDone[solveSubject]=true;
       s.submitted=[0,1,2].every(function(f){return s.partsDone[f]===true;});
     }
-    if(s.submitted)grade(cur);
+    /* 2026-12-24: 채점 결과 ID — 다시 풀고 재채점하면 새 결과 ID가 되어 이탈 전면광고도 새 결과당 1회 다시 센다 */
+    if(s.submitted){ s.resultId = Date.now().toString(36) + Math.random().toString(36).slice(2,6); grade(cur); }
     save();
     renderSolve(); showResult();
     /* 2026-12-23: 보상형 광고 게이트가 떠 있으면 토스트에 점수를 먼저 노출하지 않는다 */
@@ -4085,6 +4086,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
     saveMap(PKEY, pen); saveMap(CKEY, checks);
     save();
     delete AD_SEEN["exam:" + examKind + ":" + cur];
+    delete examExitArmed[examKind + ":" + cur];   /* 2026-12-24: 결과를 지우면 이탈 전면광고 대기 상태도 해제 */
     closeSheet("res"); closeSheet("omr");
     retrying=false; retryPick=null; qIdx=g.ids[0]; state.lastQ=qIdx; save();
     renderSolve();
@@ -4135,6 +4137,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
       if(part)return; // 과목 연습을 전체 시험 통계로 보내지 않는다.
       adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok});
       if(es.ok) adRequestReview(Math.min(es.sScore, es.tScore));
+      armExamExit(cur);   /* 2026-12-24: 실전 모의고사 채점 결과를 본 뒤 이 결과 화면을 떠날 때 전면광고 1회 */
     }
     /* 일반 웹(AndroidAd 브릿지 없음): 기존 Google Play 앱 유도 카드 그대로 (관리자·개발자 기기만 우회) */
     if(!adBridge() && !examWebBypass()){ showExamWebGate(cur); return; }
@@ -7103,6 +7106,8 @@ var PENTS78 = [
   /* =========================================================
      AdMob 광고 게이트 · 구글 인앱 리뷰 · 전면 전용(배너 비활성화) · 2026-12-22
      - 시험 채점 완료(결과 열기 직전) 와 사주/타로 결과 보기 직전에 전면광고를 한 번 거친다.
+     - 2026-12-24: 실전 모의고사(41~51회)는 채점 직후 전면광고 대신 기본 점수·합불을 먼저 보여 주고,
+       결과 화면을 떠날 때("exam_exit") 전면광고 1회 — 결과 ID당 1회, 보상형 상세 해설(15원)을 끝까지 본 결과는 스킵.
      - 배너 광고는 사용하지 않는다(2026-12-22 결정). 어느 탭·어느 화면에서도 배너를 띄우지 않고,
        네이티브에 배너 자리가 남아 있으면 hideBanner() 로 숨김만 요청한다. 배너용 여백·패딩은 두지 않는다.
      - 안드로이드 앱(WebView) 브릿지 계약 (같은 window.AndroidAd 객체):
@@ -7198,6 +7203,68 @@ var PENTS78 = [
       if(adBridge()) AD_SEEN[key] = 1;   /* 웹에는 광고가 없으므로 봤음 표시를 남기지 않는다 */
     }
     adGate(reason, done);
+  }
+  /* =========================================================
+     2026-12-24: 채점 완료 후 이탈 전면광고 1회 — exam_exit (실전 모의고사 41~51회 · 전체 회차)
+     - exam_result 결과 화면이 열린 실전 회차를 떠날 때(뒤로가기 → 회차 목록·홈·통계) 전면광고 1회.
+     - 결과 ID(채점할 때마다 새로 생기는 resultId)당 1회 — 기기 localStorage(sonhae_exam_exit_seen.v1)에 본 결과 ID를 기억한다.
+     - 이미 그 회차의 문항별 상세 해설 보상형 광고(15원)를 끝까지 본 결과(examExplainUnlocked)면 나갈 때 전면광고를 스킵한다.
+     - 결과 시트를 닫는 것(닫기·바깥 탭·뒤로가기로 시트만 닫기)·틀린 문제 보기·다시 풀기는 이탈이 아니므로 광고를 띄우지 않는다.
+     - 일반 웹(AndroidAd 브릿지 없음)·관리자 모드(lgIsAdmin)는 광고 없이 바로 이동.
+     ========================================================= */
+  var examExitArmed = {};   /* "자격:회차" → 결과 ID — exam_result 결과 화면이 열렸을 때만 채워진다 */
+  var examExitBusy = false;
+  var EXAM_EXIT_SEEN_KEY = "sonhae_exam_exit_seen.v1";
+  function examExitResultId(r){
+    var s = rs(r);
+    if(!s.resultId){ s.resultId = Date.now().toString(36) + Math.random().toString(36).slice(2,6); try{ save(); }catch(e){} }
+    return examKind + ":" + r + ":" + s.resultId;
+  }
+  function armExamExit(r){
+    try{
+      if(!isExam(r) || solveSubject !== "all") return;
+      var s = rs(r); if(!s.submitted) return;
+      examExitArmed[examKind + ":" + r] = examExitResultId(r);
+    }catch(e){}
+  }
+  function examExitSeenList(){
+    try{ var a = JSON.parse(localStorage.getItem(EXAM_EXIT_SEEN_KEY) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+  }
+  function examExitSeenMark(id){
+    try{
+      var a = examExitSeenList().filter(function(x){ return x !== id; });
+      a.push(id); if(a.length > 60) a = a.slice(-60);
+      localStorage.setItem(EXAM_EXIT_SEEN_KEY, JSON.stringify(a));
+    }catch(e){}
+  }
+  function examExitPendingId(){
+    if(!navOn("scrSolve")) return null;
+    if(navOn("resultSheet")) return null;   /* 결과 시트만 닫는 뒤로가기 — 아직 결과를 떠난 것이 아니다 */
+    if(solveSubject !== "all") return null;
+    if(!isExam(cur)) return null;           /* 실전 모의고사(41~51회)만 — 학습 모드(1~40회)는 즉시 해설 무료라 그대로 */
+    var s = rs(cur);
+    if(!s.submitted) return null;
+    var armed = examExitArmed[examKind + ":" + cur];
+    if(!armed) return null;                 /* 이번 결과 화면(exam_result)을 연 적이 없으면 광고 없음 */
+    if(lgIsAdmin()) return null;
+    if(!adBridge()) return null;            /* 일반 웹: 광고 브릿지 없음 → 바로 이동 */
+    if(examExplainUnlocked("exam:" + examKind + ":" + cur)) return null;   /* 보상형 상세 해설(15원)을 이미 끝까지 본 회차 → 스킵 */
+    var rid = s.resultId ? (examKind + ":" + cur + ":" + s.resultId) : armed;
+    if(examExitSeenList().indexOf(rid) >= 0) return null;   /* 결과 ID당 1회 */
+    return rid;
+  }
+  /* 게이트를 띄웠으면 true, 바로 이동해도 되면 false. 광고가 닫히면 next() 로 이동을 이어 간다. */
+  function examExitGate(next){
+    var rid = examExitPendingId();
+    if(rid === null) return false;
+    if(examExitBusy) return true;
+    examExitBusy = true;
+    adGateOnce("exam_exit", "exam_exit:" + rid, function(){
+      examExitBusy = false;
+      examExitSeenMark(rid);
+      next();
+    });
+    return true;
   }
   /* =========================================================
      모의고사 채점 결과 — AdMob 보상형 정책에 맞춘 분리 (2026-12-23 · 1.1.1)
@@ -7302,6 +7369,9 @@ var PENTS78 = [
       examRewardPaint(EXAM_REWARD_FAIL, false);   /* 미로드·다른 광고 표시 중 — 막지 않고 안내만 */
       return;
     }
+    /* 2026-12-24: 보상형 해설 광고가 실제로 시작된 순간(showRewarded()===true)에만 ad_start 1회.
+       중복 클릭은 위 busy 가드로 막고, 미로드(false)·중도 닫김·재시도는 ad_start를 더 보내지 않는다. */
+    metricHit("ad_start");
     st.timer = setTimeout(function(){
       if(examRewardState !== st || !st.active || !st.busy) return;
       st.timer = null; st.busy = false;
@@ -8044,7 +8114,7 @@ var PENTS78 = [
      ========================================================= */
   var SonhaeSync = (function(){
     var METAKEY = "sonhae_sync.v1";
-    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1,"sonhae_ignore_metrics":1};
+    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1,"sonhae_ignore_metrics":1,"sonhae_exam_exit_seen.v1":1};
     var uid = "", timer = null, applying = false, inflight = false, again = false;
     function isDataKey(k){ return typeof k === "string" && ((k.indexOf("sonhae_") === 0 && !EXCLUDE[k]) || k.indexOf("partExam.v1.") === 0); }
     function snapshot(){
@@ -8899,6 +8969,11 @@ var PENTS78 = [
     // OX·핵심카드 채점 결과·채점 중 화면에서 뒤로가기는 홈으로
     if(navOn("scrDrill") && (DL.phase === "result" || DL.phase === "grade")){ clearTimeout(DL.t2); goHomeAfterLeave(); return; }
     if(navOn("scrDrill") && DL.phase === "load"){ dlOpenPick(DL.mode); return; }
+    /* 2026-12-24: 실전 모의고사 채점 결과를 본 뒤 결과 화면을 떠날 때 전면광고 1회 (결과 ID당 1회) */
+    if(examExitGate(goBackOneNow)) return;
+    goBackOneNow();
+  }
+  function goBackOneNow(){
     if(navIndex === 0){ goTab("home"); return; }
     if(navNative) history.back();
     else restoreView(navIndex-1);
@@ -8963,6 +9038,11 @@ var PENTS78 = [
         // popstate는 이미 한 칸 이동한 후에 발생한다. 화면을 다시 그리지 않고 가드를 먼저 복구한다.
         writePosition(false);
         askToLeave();
+        return;
+      }else if(closing === null && s.step < navIndex && examExitPendingId() !== null){
+        // 2026-12-24: 실전 모의고사 결과 화면을 떠나는 브라우저 뒤로가기 — 위치를 되돌리고 전면광고 1회 뒤 이동한다.
+        writePosition(false);
+        examExitGate(goBackOneNow);
         return;
       }else if(s.step === closing){
         // 닫기 버튼으로 이미 처리한 history.go의 응답은 새 뒤로가기가 아니다.
