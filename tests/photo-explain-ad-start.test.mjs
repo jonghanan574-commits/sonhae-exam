@@ -97,6 +97,7 @@ console.log("[1] 사진 해설 버튼 → 보상형 실제 재생 시작 시 ad_
   eq(rewardedCalls(env).length, 1, "showRewarded 1회 호출");
   eq(rewardedCalls(env)[0] && rewardedCalls(env)[0].reason, "photo_explain", "reason = photo_explain");
   eq(count(env._metrics, "ad_start"), 1, "ad_start 정확히 1회");
+  eq(count(env._metrics, "reward_start"), 1, "reward_start 정확히 1회(보상형 실제 재생 시작)");
   eq(count(env._metrics, "reward_photo_done"), 0, "시청 완료 전에는 reward_photo_done 없음");
   eq(env._gateCalls.length, 0, "보상형이 뜨면 전면광고 폴백 없음");
   eq(env._startApi, 1, "광고 시작과 함께 AI 요청 병렬 출발(기존 흐름 유지)");
@@ -110,6 +111,7 @@ console.log("[1] 사진 해설 버튼 → 보상형 실제 재생 시작 시 ad_
   /* 중도 닫기(shown=true, earned=false) */
   env.peOnRewarded(false, true);
   eq(count(env._metrics, "reward_photo_done"), 0, "중도 닫기 → reward_photo_done 미전송");
+  eq(count(env._metrics, "reward_early"), 1, "중도 닫기 → reward_early 1회");
   eq(count(env._metrics, "ad_start"), 1, "중도 닫기 콜백 → ad_start 추가 없음");
   eq(env._gateCalls.length, 0, "중도 닫기 → 전면광고 폴백 없음");
   eq(env.PE.discarded, true, "중도 닫기 → 결과 폐기");
@@ -118,6 +120,7 @@ console.log("[1] 사진 해설 버튼 → 보상형 실제 재생 시작 시 ad_
   env.peTap();
   eq(rewardedCalls(env).length, 2, "재시도 → showRewarded 다시 1회");
   eq(count(env._metrics, "ad_start"), 2, "재시도로 실제 재생 시작 → ad_start +1");
+  eq(count(env._metrics, "reward_start"), 2, "재시도로 실제 재생 시작 → reward_start +1");
 
   /* 끝까지 시청(earned=true) */
   env.peOnRewarded(true, true);
@@ -132,6 +135,8 @@ console.log("[2] showRewarded=false·예외 → 전면광고 폴백, ad_start �
   bridge(env, { rewardedRet: () => false });
   env.peTap();
   eq(rewardedCalls(env).length, 1, "showRewarded 1회 시도");
+  eq(count(env._metrics, "reward_noload"), 1, "showRewarded=false → reward_noload 1회");
+  eq(count(env._metrics, "reward_start"), 0, "미로드 → reward_start 없음");
   eq(env._gateCalls.length, 1, "미로드 → adGate(photo_explain) 폴백 1회");
   eq(env._gateCalls[0], "photo_explain", "폴백 reason = photo_explain");
   eq(count(env._metrics, "ad_start"), 1, "ad_start 는 adGate 기록 1회만(우리 줄이 중복하지 않음)");
@@ -142,8 +147,19 @@ console.log("[2] showRewarded=false·예외 → 전면광고 폴백, ad_start �
   bridge(env, { rewardedRet: () => { throw new Error("bridge error"); } });
   env.peTap();
   eq(env._gateCalls.length, 1, "showRewarded 예외 → adGate 폴백 1회");
+  eq(count(env._metrics, "reward_noload"), 1, "showRewarded 예외 → reward_noload 1회");
   eq(count(env._metrics, "ad_start"), 1, "예외 → ad_start 1회(중복 없음)");
   eq(env._afterEarned, 1, "폴백 닫힘 → peAfterAdEarned 로 진행");
+}
+{
+  /* 재생 시작(true) 뒤 표시 실패(shown=false) 콜백 → reward_noload + 전면광고 폴백 */
+  const env = makeEnv();
+  bridge(env);
+  env.peTap();
+  env.peOnRewarded(false, false);
+  eq(count(env._metrics, "reward_noload"), 1, "표시 실패(shown=false) → reward_noload 1회");
+  eq(count(env._metrics, "reward_early"), 0, "표시 실패 → reward_early 없음");
+  eq(env._gateCalls.length, 1, "표시 실패 → 전면광고 폴백 1회");
 }
 
 /* ============ [3] 제외: 웹·관리자·세션 만료 ============ */
@@ -195,7 +211,7 @@ console.log("[4] wiring · sw.js 캐시 버전");
   const onRew = peCode.slice(peCode.indexOf("  function peOnRewarded("));
   eq(count([...onRew.matchAll(/metricHit\("ad_start"\)/g)].map((m) => m[0]), 'metricHit("ad_start")'), 0, "peOnRewarded 안에는 ad_start 없음");
   ok(html.includes('if(reason === "photo_explain"){ peOnRewarded(earned, shown); return; }'), "__sonhaeRewardedResult → photo_explain 은 peOnRewarded 로 연결");
-  ok(/const VERSION = "sonhae-cbt-v20261224c";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224c");
+  ok(/const VERSION = "sonhae-cbt-v20261224d";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224d");
 }
 
 console.log(`\n${fail ? "FAIL" : "PASS"}  pass=${pass} fail=${fail}`);

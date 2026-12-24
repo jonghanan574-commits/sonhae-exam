@@ -14,9 +14,9 @@
         "saju",
         "tarot",
         "photo_explain",
-        "exam_exit"
+        "exam_result"
       ],
-      "note": "exam_result는 1.1.1부터 채점 직후 전면광고를 쓰지 않는다(기본 점수 무료 즉시 · 상세 해설만 선택형 보상형). 2026-12-24부터 실전 모의고사(41~51회·전체 회차)는 exam_result 결과 화면을 열어 본 뒤 결과 화면을 떠날 때(회차 목록·홈·통계로 이동) exam_exit 전면광고를 결과 ID당 1회 띄운다. 결과 시트 닫기·틀린 문제 보기·다시 풀기는 띄우지 않고, 이미 문항별 상세 해설 보상형 광고(15원)를 끝까지 본 회차는 스킵한다. 일반 웹(브릿지 없음)·관리자 모드(lgIsAdmin)는 광고 없이 바로 이동한다."
+      "note": "2026-12-24: 회차 전체 채점 결과는 점수 시트를 열기 직전(exam_result)에 전면광고 1회 — 결과 ID당 1회(기기 localStorage에 본 결과 ID 기억). 채점하기·결과 보기 버튼에서 결과 화면으로 넘어가는 자연스러운 전환 시점이다. 결과 화면을 떠날 때의 전면광고(exam_exit)는 두지 않는다(한 시험에 전면광고를 두 번 보지 않는다). 문항별 상세 해설·오답 이유 보기만 선택형 보상형(showRewarded('exam_result'))으로 따로 두고 강제하지 않는다. 미로드·실패·타임아웃이어도 20초 안전장치로 결과가 막히지 않으며, 일반 웹(브릿지 없음)·관리자 모드(lgIsAdmin)·과목별 풀이 결과는 광고 없이 바로 연다."
     },
     "rewarded": {
       "name": "채점_보상형",
@@ -39,7 +39,7 @@
   },
   "androidBridge": {
     "object": "window.AndroidAd",
-    "showInterstitial": "window.AndroidAd.showInterstitial(reason) — reason: exam_exit | drill_result | part_result | saju | tarot | photo_explain. 광고가 닫히면 네이티브에서 window.__sonhaeAdClosed(reason) 호출(또는 Promise 반환). 웹에는 브릿지가 없어 즉시 이동한다.",
+    "showInterstitial": "window.AndroidAd.showInterstitial(reason) — reason: exam_result | drill_result | part_result | saju | tarot | photo_explain. 광고가 닫히면 네이티브에서 window.__sonhaeAdClosed(reason) 호출(또는 Promise 반환). 웹에는 브릿지가 없어 즉시 이동한다.",
     "showRewarded": "window.AndroidAd.showRewarded(reason) — reason: exam_result | photo_explain | (기존 drill_result | part_result | saju | tarot). 반환값 true=보상형 광고를 띄우고 결과를 window.__sonhaeRewardedResult(reason, earned, shown) 로 알려 준다. false=지금 띄울 수 없음(미로드·다른 광고 표시 중·구버전) → 웹은 전면광고 또는 결과 바로 열기로 폴백. earned=true 는 끝까지 보고 보상을 받음, shown=false 는 표시 실패.",
     "requestReview": "window.AndroidAd.requestReview() — 시험 결과가 합격 기준(60점 이상)을 충족하면 기기당 1회 호출. Google Play In-App Review API에 연결.",
     "showBanner": "window.AndroidAd.showBanner(unitId) — 홈, 모의고사 목록, 오답노트, 합격통계에서 표시. 배너 위치와 여백은 Android에서 관리한다.",

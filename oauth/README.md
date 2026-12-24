@@ -33,20 +33,27 @@
 | `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
 | `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
-| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`. 광고 완료(`ad_done`·`reward_exam_done`·`reward_photo_done`)는 유효한 로그인 세션(`sonhae_sid`)이 있고 실제 회원일 때 `user_ad_metrics`(uid 해시별)에도 +1(`userAttributed:true`). 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
+| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`·`ad_noload`·`reward_start`·`reward_noload`·`reward_early`. 광고 완료(`ad_done`·`reward_exam_done`·`reward_photo_done`)는 유효한 로그인 세션(`sonhae_sid`)이 있고 실제 회원일 때 `user_ad_metrics`(uid 해시별)에도 +1(`userAttributed:true`). 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
 
 ### 오늘 예상 수익(추정) 계산식 (2026-12-24 보정)
 - `/admin`의 `오늘 예상 수익 (추정)` 메인 숫자 = **오늘의 실제 광고 완료 카운터** 기준: 전면광고 완료(`daily_metrics.ad_done`) × 6원 + 보상형 광고 완료(`reward_exam_done` + `reward_photo_done`) × 15원.
 - `reward_exam_done`: 모의고사 상세 해설 보상형 광고를 끝까지 본 순간(`__sonhaeRewardedResult('exam_result', earned=true, …)`) 클라이언트가 기록.
 - `reward_photo_done`: 사진 해설 보상형 광고를 끝까지 본 순간(`peOnRewarded(earned=true)`) 클라이언트가 기록.
 - `exam_result`·`photo_explain`·`photo_explain_db` 이벤트(채점·해설 이용 기록)는 광고 미시청 건까지 포함되므로 수익 계산에 쓰지 않는다. 보상형 완료 집계는 2026-12-24(sw v20261224a)부터 시작되어 그 이전 기간은 포함되지 않는다.
-- `/admin` 통계 카드(14장): `보상형 광고 완료`(오늘 / 누적, 부제 `모의고사 N · 사진 N · 08:45 이후 집계`)와 `오늘 예상 수익 (추정)`은 `grid-column:1/-1` 전체 폭 wide 카드(나머지 12장은 2열/4열 정렬 — 반쪽 빈자리 없음). 수익 카드 메인 숫자는 오늘 합계(`estTodayKrw`)이고, 안에 `오늘 전면광고 N회 × 6원 = N원` · `오늘 보상형 광고 N회 × 15원 = N원` · `누적 집계(전면 N · 보상형 N): ₩N`(이번 달 누적 추정치) · `2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준` 안내 · `AdMob 콘솔 바로가기`(https://apps.admob.com) 링크를 표시한다 (2026-12-24).
+- `/admin` 통계 카드(15장): `보상형 광고 완료`(오늘 / 누적, 부제 `모의고사 N · 사진 N · 08:45 이후 집계`) · `광고 미로드 (전면 / 보상형) · 오늘`(광고 미로드·스킵 진단) · `오늘 예상 수익 (추정)`은 `grid-column:1/-1` 전체 폭 wide 카드(나머지 12장은 2열/4열 정렬 — 반쪽 빈자리 없음). 수익 카드 메인 숫자는 오늘 합계(`estTodayKrw`)이고, 안에 `오늘 전면광고 N회 × 6원 = N원` · `오늘 보상형 광고 N회 × 15원 = N원` · `누적 집계(전면 N · 보상형 N): ₩N`(이번 달 누적 추정치) · `2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준` 안내 · `AdMob 콘솔 바로가기`(https://apps.admob.com) 링크를 표시한다 (2026-12-24).
 | `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
 | `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
 | `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록(회원별 `adDone`·`rewardExamDone`·`rewardPhotoDone`·`rewardDone`, 기본 닉네임은 가입순 `displayNick` 예: `카카오 수험생 1`)·최근 기록 |
 | `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
 | `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수(OAuth 세션 또는 서버 검증 관리자 세션 `sonhae_admin`). `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). 일반 회원은 D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. **관리자 세션은 로그인 요구·일일 한도·이용 기록 없이 통과**(클라이언트 플래그 아님 · 서버가 비밀번호로 발급한 쿠키만). 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
+
+## 광고 미로드·스킵 진단 (2026-12-24 · sw v20261224d)
+- **점수 보기 직전 전면광고 복원**: 회차 전체 채점 결과(`showResult`)는 결과 시트를 열기 직전에 `adGateOnce("exam_result", "exam_result:" + rid, …)`로 전면광고 1회 — 결과 ID(채점마다 새로 생기는 `resultId`)당 1회, 본 결과 ID는 기기 `localStorage.sonhae_exam_result_seen.v1`에 기억한다. 미로드·실패·타임아웃이어도 20초 안전장치가 결과 시트를 연다. 과목별 풀이(과목 연습) 결과·일반 웹(브릿지 없음)·관리자 모드(`lgIsAdmin`)는 광고 없이 바로 연다.
+- **이탈 전면광고(exam_exit) 제거**: 결과 화면을 떠날 때 전면광고를 따로 띄우지 않는다(한 결과에 전면광고 2번 없음). 보상형 상세 해설(`showRewarded('exam_result')`)은 선택형 그대로.
+- **추가 카운터**(`daily_metrics`, 익명): `ad_noload`(전면 미로드·실패·타임아웃 + 호출 뒤 0.8초 안 즉시 닫힘 콜백) · `reward_start`(보상형 `showRewarded()===true` 실제 재생 시작) · `reward_noload`(보상형 `showRewarded()===false`·표시 실패 `shown=false`) · `reward_early`(보상형 `earned=false && shown=true` 중도 닫김). `ad_done`은 실제로 표시된 전면광고(즉시 닫힘 제외)만 센다.
+- **`/admin` 표시**: wide 카드 `광고 미로드 (전면 / 보상형) · 오늘` — 메인 숫자 `오늘 전면 미로드 / 오늘 보상형 미로드`, 안에 `전면광고 미로드`·`보상형 시작`·`보상형 미로드`·`보상형 중도 닫김`의 오늘/누적 횟수. `summary` 필드: `adNoloadToday/Total`·`rewardStartToday/Total`·`rewardNoloadToday/Total`·`rewardEarlyToday/Total`.
+- 이 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계되며 수익 추정(`ad_done`·`reward_exam_done`·`reward_photo_done`)에는 쓰지 않는다.
 
 ## /admin 가입자 목록 — 회원별 광고 횟수·기본 닉네임 번호 (2026-12-24)
 - 각 회원 행(모바일 요약 2번째 소줄·데스크톱 `광고` 열)에 **`전면 N · 보상 N`** (전면광고 완료·보상형 광고 완료 횟수) 표시. 값은 `user_ad_metrics`(로그인 세션 uid 해시별)에서 읽으며, 이 업데이트 이전에 본 광고는 0으로 표시된다.
@@ -62,7 +69,7 @@
 
 ## 기기에 남는 것
 - 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, 앱 관리자 모드 `remember:true`는 30일, `/api/admin/login`·`/api/admin/refresh` 시)
-- `localStorage`: `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}` · `sonhae_sync.v1` `{uid, updatedAt}` · 학습 기록 `sonhae_*` / `partExam.v1.*` · `sonhae_review.v1`(리뷰 1회 표시)
+- `localStorage`: `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}` · `sonhae_sync.v1` `{uid, updatedAt}` · 학습 기록 `sonhae_*` / `partExam.v1.*` · `sonhae_review.v1`(리뷰 1회 표시) · `sonhae_exam_result_seen.v1`(점수 직전 전면광고를 이미 본 결과 ID 목록, 최근 60개 · 동기화 제외)
 - 제공자 고유 ID는 `SHA-256(JSON.stringify([provider, clientId, id]))` 해시로만 저장. **이메일·이름·토큰은 저장하지 않음**(닉네임만 표시용으로 저장).
 
 ## 기록 동기화 (프론트 `SonhaeSync`)
@@ -80,7 +87,7 @@
   - `window.AndroidAd.requestReview()` — 시험 결과 합격 기준(손해·제3 각 60점 이상, OX·파트 60% 이상) 충족 시 기기당 1회 호출. Google Play In-App Review API 연결.
   - `window.AndroidAd.showBanner(unitId)`와 `hideBanner()`로 탭 화면과 풀이 화면의 표시 상태를 전환한다. Android가 배너 위치와 여백을 관리하며 웹에서는 하단 공간을 따로 확보하지 않는다.
   - 브릿지가 없는 웹에서는 모두 오류 없이 통과(즉시 결과 열림, 배너 숨김).
-- 호출 지점: `showResult()`(모의고사 채점 결과 시트 열기 직전) · `dlFinishGrade()`(OX 세트 결과) · `part-study.js move('result')`(파트 세트 결과) · `rwGo()`(사주·타로 결과 보기 — 기존 `AndroidReward.showRewarded` 보다 `AndroidAd.showInterstitial` 우선).
+- 호출 지점: `showResult()`(회차 전체 채점 결과 시트 열기 직전 — `exam_result`, 결과 ID당 1회) · `dlFinishGrade()`(OX 세트 결과) · `part-study.js move('result')`(파트 세트 결과) · `rwGo()`(사주·타로 결과 보기 — 기존 `AndroidReward.showRewarded` 보다 `AndroidAd.showInterstitial` 우선). 결과 화면을 떠날 때의 전면광고(`exam_exit`)는 2026-12-24 제거.
 
 ## 배포
 - 배포 스크립트: `/workspace/scratch/sonhae-auth/deploy.py` (dist 전체 해시 → `check-missing` → 변경분만 업로드 → `upsert-hashes` → manifest + `_worker.bundle` 로 deployments 생성, branch `main`).

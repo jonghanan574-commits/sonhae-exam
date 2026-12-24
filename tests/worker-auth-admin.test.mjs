@@ -192,6 +192,8 @@ console.log("[4b] metrics");
   eq((await jsonBody(await hit("uv_total"))).ok, true, "uv_total ok (no login)");
   await hit("ad_start"); await hit("ad_start"); await hit("ad_done"); await hit("ad_fallback");
   await hit("reward_exam_done"); await hit("reward_exam_done"); await hit("reward_photo_done");
+  /* 2026-12-24: 미로드·스킵 진단 카운터 */
+  await hit("ad_noload"); await hit("ad_noload"); await hit("reward_start"); await hit("reward_start"); await hit("reward_noload"); await hit("reward_early");
   const intr = await hit("ad_done", { uid: "secret-uid", ip: "1.2.3.4", email: "a@b.c", device: "dev-1" });
   eq((await jsonBody(intr)).ok, true, "metric ignores extra fields");
   eq((await hit("hack")).status, 400, "unknown metric rejected");
@@ -204,6 +206,10 @@ console.log("[4b] metrics");
   eq(m.ad_fallback, 1, "ad_fallback=1");
   eq(m.reward_exam_done, 2, "reward_exam_done=2");
   eq(m.reward_photo_done, 1, "reward_photo_done=1");
+  eq(m.ad_noload, 2, "ad_noload=2");
+  eq(m.reward_start, 2, "reward_start=2");
+  eq(m.reward_noload, 1, "reward_noload=1");
+  eq(m.reward_early, 1, "reward_early=1");
   eq(Object.keys(db.prepare("SELECT * FROM daily_metrics").get()).sort().join(","), "count,day,metric", "daily_metrics has no personal columns");
   ok(!JSON.stringify(db.prepare("SELECT * FROM daily_metrics").all()).includes("1.2.3.4"), "no ip stored");
 }
@@ -231,6 +237,16 @@ console.log("[5] admin");
   ok(page.includes("grid-column:1/-1") && page.includes("wide rw") && page.includes("wide rev"), "admin page has wide rewarded + revenue cards (no half-empty slot)");
   ok(page.includes("08:45 이후 집계") && page.includes("2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준"), "admin page shows 08:45 rewarded tracking start");
   ok(page.includes("AdMob 콘솔 바로가기") && page.includes("https://apps.admob.com") && page.includes("_blank") && page.includes("noopener noreferrer"), "admin page links to AdMob console (new tab, safe rel)");
+  ok(page.includes("광고 미로드 (전면 / 보상형) · 오늘") && page.includes("diagHtml") && page.includes("wide diag"), "admin page has ad noload/skip diagnostics wide card");
+  ok(page.includes("전면광고 미로드") && page.includes("보상형 시작") && page.includes("보상형 미로드") && page.includes("보상형 중도 닫김"), "admin page diagnostics card lists 전면 미로드·보상형 시작·미로드·중도 닫김");
+  ok(page.includes("s.adNoloadToday") && page.includes("s.adNoloadTotal") && page.includes("s.rewardStartToday") && page.includes("s.rewardNoloadToday") && page.includes("s.rewardEarlyToday"), "admin page reads new summary metric fields");
+  ok(page.includes("v20261224d) 배포 이후부터 집계") && page.includes("0.8초 안"), "admin page notes v20261224d diagnostics start + fast-close rule");
+  {
+    const sc = page.slice(page.indexOf("<script>") + 8, page.lastIndexOf("</script>"));
+    let synOk = true, synErr = "";
+    try { new Function(sc); } catch (e) { synOk = false; synErr = e.message; }
+    ok(synOk, "admin dashboard script parses as valid JS", synErr);
+  }
   ok(page.includes("오늘 예상 수익 (추정)") && !page.includes("이달 예상 수익 (추정)"), "admin revenue card titled today estimate");
   ok(page.includes('num(s.estTodayKrw||0)') && page.includes("오늘 전면광고</em>") && page.includes("오늘 보상형 광고</em>") && page.includes("누적 집계(전면 "), "admin page shows today breakdown + cumulative estimate");
   ok(page.includes("@media(max-width:760px)") && page.includes("white-space:nowrap"), "admin page has mobile header css");
@@ -254,6 +270,14 @@ console.log("[5] admin");
   eq(stats.summary.rewardPhotoDoneTotal, 1, "stats rewardPhotoDoneTotal=1");
   eq(stats.summary.rewardDoneTotal, 3, "stats rewardDoneTotal=3");
   eq(stats.summary.rewardDoneToday, 3, "stats rewardDoneToday=3");
+  eq(stats.summary.adNoloadTotal, 2, "stats adNoloadTotal=2");
+  eq(stats.summary.adNoloadToday, 2, "stats adNoloadToday=2");
+  eq(stats.summary.rewardStartTotal, 2, "stats rewardStartTotal=2");
+  eq(stats.summary.rewardStartToday, 2, "stats rewardStartToday=2");
+  eq(stats.summary.rewardNoloadTotal, 1, "stats rewardNoloadTotal=1");
+  eq(stats.summary.rewardNoloadToday, 1, "stats rewardNoloadToday=1");
+  eq(stats.summary.rewardEarlyTotal, 1, "stats rewardEarlyTotal=1");
+  eq(stats.summary.rewardEarlyToday, 1, "stats rewardEarlyToday=1");
   /* 수익 추정은 실제 광고 완료만 반영: 전면 2×6 + 보상형 3×15 = 57원 (exam_result 이벤트 1건은 미포함) */
   eq(stats.summary.estMonthKrw, 57, "estMonthKrw=57 (ad_done 2×6 + reward 3×15, no exam_result)");
   eq(stats.summary.estTodayKrw, 57, "estTodayKrw=57");
@@ -311,7 +335,7 @@ console.log("[5b] admin self-exclusion");
   }), env);
 
   /* 1) 관리자 쿠키 → metrics/hit 미집계 */
-  for (const mk of ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done"]) {
+  for (const mk of ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done", "ad_noload", "reward_start", "reward_noload", "reward_early"]) {
     const r = await hitWith(mk, { Cookie: adminCookie });
     const d = await jsonBody(r);
     ok(r.status === 200 && d && d.ok === true && d.stored === false && d.ignored === "admin", "admin cookie metrics " + mk + " ignored", d);
@@ -511,7 +535,8 @@ console.log("[10] admin default nickname numbering");
 {
   const ins = db.prepare("INSERT OR REPLACE INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,?)");
   ins.run("k-old", "kakao", "카카오 수험생", 1, "2026-12-20T01:00:00.000Z", "2026-12-21T01:00:00.000Z", 1);
-  ins.run("k-mid", "kakao", "카카오 수험생", 1, "2026-12-21T01:00:00.000Z", "2026-12-24T05:00:00.000Z", 5);
+  /* k-mid 는 목록 맨 위(최근 접속)여야 한다 — 테스트를 돌리는 실제 현재 시각보다 항상 뒤가 되도록 상대 시각으로 둔다 */
+  ins.run("k-mid", "kakao", "카카오 수험생", 1, "2026-12-21T01:00:00.000Z", new Date(Date.now() + 86400000).toISOString(), 5);
   ins.run("k-new", "kakao", "카카오 수험생", 1, "2026-12-22T01:00:00.000Z", "2026-12-23T01:00:00.000Z", 2);
   ins.run("g-one", "google", "구글 수험생", 1, "2026-12-22T02:00:00.000Z", "2026-12-22T03:00:00.000Z", 1);
   ins.run("n-real", "naver", "안종한", 1, "2026-12-22T03:00:00.000Z", "2026-12-22T04:00:00.000Z", 6);

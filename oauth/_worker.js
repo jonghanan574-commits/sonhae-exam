@@ -516,7 +516,10 @@ async function postEvent(request, env) {
 /* ---------- 익명 일별 지표 (daily_metrics) ----------
  *  개인정보(IP·이메일·전화번호·기기 식별자)는 받지도 저장하지도 않는다.
  *  KST 날짜별 anonymous counter 만 1씩 증가한다. */
-const METRIC_KEYS = ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done"];
+/* 2026-12-24: 미로드·스킵 진단 카운터 추가 — ad_noload(전면 미로드·실패·타임아웃·즉시닫힘) ·
+ * reward_start(보상형 실제 재생 시작) · reward_noload(보상형 미로드·표시 실패) · reward_early(보상형 중도 닫김).
+ * 기존 완료·수익 카운터(ad_done·reward_exam_done·reward_photo_done)는 그대로 유지한다. */
+const METRIC_KEYS = ["uv_total", "pv_total", "ad_start", "ad_done", "ad_fallback", "reward_exam_done", "reward_photo_done", "ad_noload", "reward_start", "reward_noload", "reward_early"];
 let METRICS_TABLE_READY = false;
 async function ensureMetricsTable(env) {
   if (METRICS_TABLE_READY || !dbReady(env)) return;
@@ -903,8 +906,8 @@ async function adminStats(request, env) {
   }
 
   /* 익명 일별 지표 — 오늘/누적 */
-  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0 };
-  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0 };
+  const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0, ad_noload: 0, reward_start: 0, reward_noload: 0, reward_early: 0 };
+  const metricTodays = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0, ad_noload: 0, reward_start: 0, reward_noload: 0, reward_early: 0 };
   for (const r of (metricRows || [])) {
     if (metricTotals[r.metric] != null) { metricTotals[r.metric] = Number(r.n) || 0; metricTodays[r.metric] = Number(r.today) || 0; }
   }
@@ -1034,6 +1037,10 @@ async function adminStats(request, env) {
       rewardExamDoneTotal: metricTotals.reward_exam_done, rewardExamDoneToday: metricTodays.reward_exam_done,
       rewardPhotoDoneTotal: metricTotals.reward_photo_done, rewardPhotoDoneToday: metricTodays.reward_photo_done,
       rewardDoneTotal: metricTotals.reward_exam_done + metricTotals.reward_photo_done, rewardDoneToday: metricTodays.reward_exam_done + metricTodays.reward_photo_done,
+      adNoloadTotal: metricTotals.ad_noload, adNoloadToday: metricTodays.ad_noload,
+      rewardStartTotal: metricTotals.reward_start, rewardStartToday: metricTodays.reward_start,
+      rewardNoloadTotal: metricTotals.reward_noload, rewardNoloadToday: metricTodays.reward_noload,
+      rewardEarlyTotal: metricTotals.reward_early, rewardEarlyToday: metricTodays.reward_early,
       rewardTrackSince: REWARD_TRACK_SINCE,
       estMonthKrw: estMonth.total, estTodayKrw: estToday.total,
       estMonth: estMonth, estToday: estToday, estRates: EST_KRW,
@@ -1170,7 +1177,7 @@ function adminPage(authed) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다. 광고 미로드(전면광고 미로드·실패·타임아웃 · 보상형 미로드)·보상형 시작·중도 닫김 진단 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계합니다. 전면광고 미로드에는 브릿지가 광고 없이 호출 직후(0.8초 안) 닫힘을 알린 경우도 포함합니다.</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1203,12 +1210,14 @@ function adminPage(authed) {
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var tm=s.estToday||{};var adN=Number(tm.adDone||0),rwN=Number(tm.rewardDone||0);var rates=s.estRates||{};var adRate=Number(rates.interstitial||6),rwRate=Number(rates.rewarded||15);var adKrw=Math.round(adN*adRate),rwKrw=Math.round(rwN*rwRate);var mm=s.estMonth||{};var mAdN=Number(mm.adDone||0),mRwN=Number(mm.rewardDone||0);var mTotal=Math.round(Number(mm.total!=null?mm.total:(mAdN*adRate+mRwN*rwRate)));" +
     "var revHtml='<div class=\"rvb\"><div class=\"it\"><em>오늘 전면광고</em><b>'+num(adN)+'회 × '+num(adRate)+'원 = <span class=\"eq\">'+num(adKrw)+'원</span></b></div><div class=\"it\"><em>오늘 보상형 광고</em><b>'+num(rwN)+'회 × '+num(rwRate)+'원 = <span class=\"eq\">'+num(rwKrw)+'원</span></b></div><div class=\"it\"><em>누적 집계(전면 '+num(mAdN)+' · 보상형 '+num(mRwN)+')</em><b>₩'+num(mTotal)+'</b></div></div><div class=\"rvw\">2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준</div><a class=\"rvl\" href=\"https://apps.admob.com\" target=\"_blank\" rel=\"noopener noreferrer\">AdMob 콘솔 바로가기</a>';" +
+    "var diagHtml='<div class=\"rvb\"><div class=\"it\"><em>전면광고 미로드</em><b>오늘 '+num(s.adNoloadToday||0)+'회 · 누적 '+num(s.adNoloadTotal||0)+'회</b></div><div class=\"it\"><em>보상형 시작</em><b>오늘 '+num(s.rewardStartToday||0)+'회 · 누적 '+num(s.rewardStartTotal||0)+'회</b></div><div class=\"it\"><em>보상형 미로드</em><b>오늘 '+num(s.rewardNoloadToday||0)+'회 · 누적 '+num(s.rewardNoloadTotal||0)+'회</b></div><div class=\"it\"><em>보상형 중도 닫김</em><b>오늘 '+num(s.rewardEarlyToday||0)+'회 · 누적 '+num(s.rewardEarlyTotal||0)+'회</b></div></div><div class=\"rvw\">미로드 = 광고가 뜨지 않음(전면은 호출 뒤 0.8초 안 즉시 닫힘 포함)·실패·타임아웃 · 보상형 시작 = 실제 재생 시작 · 중도 닫김 = 끝까지 보지 않고 닫음</div>';" +
     "var cards=[" +
     " [\"총 가입자\",num(s.users),\"오늘 신규 \"+(s.newToday||0)+\"명\",\"c-violet\"]," +
     " [\"오늘 전체 방문자\",num(s.uvToday),\"비로그인 포함 · 누적 \"+num(s.uvTotal)+\"명\",\"c-sky\"]," +
     " [\"오늘 접속\",num(s.activeToday),\"로그인 기준 · 최근 24시간\",\"c-mint\"]," +
     " [\"전면광고 재생 / 완료\",\"<span class=\\\"adpairv\\\"><em>\"+(s.adStartToday||0)+\"</em> / <em>\"+(s.adDoneToday||0)+\"</em></span>\",\"오늘 재생 / 완료 · 누적 \"+(s.adStartTotal||0)+\" / \"+(s.adDoneTotal||0)+((s.adStartTotal||0)>0?\" (\"+rate+\"%)\":\"\"),\"c-amber\"]," +
     " [\"보상형 광고 완료\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.rewardDoneToday||0)+\"</em> / <em>\"+num(s.rewardDoneTotal||0)+\"</em></span>\",\"오늘 / 누적 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0)+\" · 08:45 이후 집계\",\"c-mint\",\"wide rw\"]," +
+    " [\"광고 미로드 (전면 / 보상형) · 오늘\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.adNoloadToday||0)+\"</em> / <em>\"+num(s.rewardNoloadToday||0)+\"</em></span>\",diagHtml,\"c-amber\",\"wide diag\",true]," +
     " [\"시험 채점\",num(s.examTotal),\"오늘 \"+(s.examToday||0)+\"회\",\"c-sky\"]," +
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
