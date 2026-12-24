@@ -4,12 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#3833B2">
-<!-- AdMob 앱·광고 단위 ID (안드로이드 .aab 패키징 연결용 · 2026-12-22) -->
+<!-- AdMob ID -->
 <meta name="admob-app-id" content="ca-app-pub-8027085294061970~5869813195">
 <meta name="admob-interstitial-unit" content="ca-app-pub-8027085294061970/8455100583">
 <meta name="admob-banner-unit" content="ca-app-pub-8027085294061970/6031108065">
 <style>
-  /* Match the installed app even before the rest of the page arrives. */
   html.launch body{background:transparent}
   html.launch{height:100%}
   html.launch,.splash{
@@ -30,10 +29,10 @@
 <title>보험설계사 쪽집게 · 2026 최신 개정판 (4과목 암기 4,000문항)</title>
 <meta name="description" content="2026 손해보험·생명보험 설계사 모의고사 각 51회, 회당 손해보험 50문항·생명보험 40문항, 볼펜 필기와 보기 소거, 즉시 해설과 실전 채점, 나와 보험 사주팔자와 오늘의 타로 3장.">
 <script>window.__errs=[];addEventListener("error",function(e){window.__errs.push(String(e.message||e.error))});addEventListener("unhandledrejection",function(e){window.__errs.push("promise:"+String(e.reason))});</script>
-<script>/* 2026-12-23: 안드로이드 앱은 네이티브가 시스템 바만큼 WebView를 패딩하므로 웹 인셋(var(--sat/--sab))을 0으로(1.0.0~1.0.2 모두) */
+<script>/* 앱 WebView 인셋 0 */
 try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.classList.add("sonhae-inset-app");}catch(e){}</script>
 <style>
-  /* ---------- splash · 1단계 금빛 체크 → 2단계 흰색 + (ㅡ→ㅣ) ---------- */
+  /* splash: 체크 → + */
   .splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;overflow:hidden;
     line-height:1.5;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",Arial,sans-serif;
     will-change:opacity;animation:splashOut .32s cubic-bezier(.4,0,.6,1) .66s forwards}
@@ -41,9 +40,7 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .splash.skip{animation:none;opacity:0;transition:opacity .18s ease}
   .splash .sp-stage{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px}
   .splash .sp-ck{opacity:0;animation:spCkStage .36s cubic-bezier(.32,.5,.3,1) forwards}
-  /* 2026-12-23: 금빛 v(체크)와 흰색 +(플러스) 아이콘 중심을 화면 정중앙 같은 점에 맞춘다.
-     두 svg 를 같은 108px 로 두고(sp-stage 가 각 svg 하나만 가운데 정렬), 안내 문구 2줄은
-     절대 배치(.sp-bn/.sp-bs)로 빼서 아이콘 중심 계산에 끼지 않게 한다. */
+  /* 체크(v)·+(플러스) 중심 정렬: 같은 108px svg, 문구 2줄은 절대 배치 */
   .splash .sp-ck svg,.splash .sp-pl svg{width:108px;height:108px;overflow:visible;display:block;margin:0 auto}
   .splash .sp-ck path{fill:none;stroke:#fff0ad;stroke-width:15;stroke-linecap:round;stroke-linejoin:round;
     stroke-dasharray:1;stroke-dashoffset:1}
@@ -99,6 +96,17 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 (function(){
   var sp = document.getElementById("splash");
   var theme = document.querySelector('meta[name="theme-color"]');
+  /* 2026-12-24: SW 자동 리로드 직후(sonhae_sw_reload 20초 이내)엔 스플래시를 다시 재생하지 않는다. */
+  try{
+    var swAt = Number(sessionStorage.getItem("sonhae_sw_reload") || 0);
+    var swGap = Date.now() - swAt;
+    if(swAt > 0 && swGap >= 0 && swGap < 20000){
+      if(sp && sp.parentNode) sp.remove();
+      document.documentElement.classList.remove("launch");
+      if(theme) theme.content = "#F6F6FF";
+      return;
+    }
+  }catch(e){}
   var ready = false, ended = false, skipWanted = false, fallback;
   var born = performance.now();
   /* 2026-12-23: 인위적 2.72s 대기를 없앤다 — 앱 준비(sonhae-ready)가 끝나면 최소 0.6초만 보여 주고 부드럽게 페이드 아웃. */
