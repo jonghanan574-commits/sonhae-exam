@@ -7756,7 +7756,7 @@ var PENTS78 = [
     try{
       if(metricsIgnored()) return;   /* 관리자 본인 기기 — 방문자·광고 지표를 보내지 않음 */
       fetch("/api/metrics/hit", {method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
-        headers:{"Content-Type":"application/json"}, body: JSON.stringify({metric: metric})}).catch(function(){});
+        headers:{"Content-Type":"application/json"}, body: JSON.stringify({metric: metric, platform: platformNow()})}).catch(function(){});
     }catch(e){}
   }
   function metricVisitOnce(){
@@ -7773,6 +7773,8 @@ var PENTS78 = [
     return null;
   }
   function adHasBridge(){ return !!adBridge(); }
+  /* 2026-12-25: 접속 환경 — 안드로이드 앱(광고 브리지 window.AndroidAd 있음)=app, 웹=web */
+  function platformNow(){ try{ return adHasBridge() ? "app" : "web"; }catch(e){ return "web"; } }
   var AD_NOLOAD_FAST_MS = 800;   /* 2026-12-24: 전면광고 호출 뒤 이 시간 안에 닫힘 콜백이 오면 실제로 뜨지 않은 것(미로드)으로 본다 */
   function adGate(reason, done){
     /* 2026-12-23: 관리자 모드(● 관리자) — 광고 잠금 없이 바로 결과로 (광고 집계도 보내지 않는다) */
@@ -8310,7 +8312,7 @@ var PENTS78 = [
     var done = false;
     function fin(ok){ if(done) return; done = true; cb(!!ok); }
     try{
-      fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store"})
+      fetch("/api/auth/me?platform=" + platformNow(), {credentials:"same-origin", cache:"no-store"})
         .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok && d.uid && d.provider); }); })
         .then(fin, function(){ fin(false); });
     }catch(e){ fin(false); }
@@ -8678,7 +8680,7 @@ var PENTS78 = [
     try{
       if(metricsIgnored()) return;   /* 관리자 본인 기기 — 사주·타로·시험·OX·파트 이용 기록을 보내지 않음 */
       if(!(lgRec && lgRec.mode === "social" && lgRec.uid)) return;
-      var payload = JSON.stringify({kind: kind, detail: detail ? JSON.stringify(detail) : ""});
+      var payload = JSON.stringify({kind: kind, detail: detail ? JSON.stringify(detail) : "", platform: platformNow()});
       fetch("/api/user/event", {method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
         headers:{"Content-Type":"application/json"}, body: payload}).catch(function(){});
     }catch(e){}
@@ -8767,7 +8769,7 @@ var PENTS78 = [
       clearTimeout(timer); timer = null;
       if(!uid || applying) return;
       if(inflight){ again = true; return; }
-      var body = JSON.stringify({keys: snapshot()});
+      var body = JSON.stringify({keys: snapshot(), platform: platformNow()});
       if(body.length > 190000) return;
       inflight = true;
       fetch("/api/user/state", {method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
@@ -9016,7 +9018,7 @@ var PENTS78 = [
     });
     try{ if(history.replaceState) history.replaceState(null, "", location.pathname + location.hash); }catch(e){}
     if(q.oauth === "ok"){
-      fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store"})
+      fetch("/api/auth/me?platform=" + platformNow(), {credentials:"same-origin", cache:"no-store"})
         .then(function(r){ return r.json(); })
         .then(function(d){
           if(d && d.ok && d.provider){
@@ -9197,7 +9199,7 @@ var PENTS78 = [
     /* OAuth 콜백 복귀는 lgOAuthReturn() 이 /api/auth/me 로 이어서 처리한다 */
     if(oauthBack || !FORCE_LOGIN_BOOT){ return; }
     /* 서버 로그인 세션(30일 쿠키)이 살아 있으면 로그인 화면 없이 이어서 시작 (2026-12-22) */
-    fetch("/api/auth/me", {credentials:"same-origin", cache:"no-store"})
+    fetch("/api/auth/me?platform=" + platformNow(), {credentials:"same-origin", cache:"no-store"})
       .then(function(r){ return r.json(); })
       .then(function(d){
         if(d && d.ok && d.provider && d.uid){

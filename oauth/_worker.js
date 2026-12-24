@@ -273,6 +273,26 @@ async function sessionFromRequest(request, env) {
   if (!s || !s.p || !s.u || !s.e || Date.now() > s.e) return null;
   return s;
 }
+/* ---------- 접속 환경(앱/웹) 기록 (2026-12-25) ----------
+ * 프런트가 /api/auth/me?platform= · /api/metrics/hit · /api/user/event · /api/user/state 본문에
+ * platform: "app" | "web" 을 보내면(앱 = window.AndroidAd 브리지 있음) 회원별 최근 접속 환경을
+ * users.last_platform 에 저장한다. 기존 회원처럼 값이 없으면 NULL → 관리자 화면 '미확인'. */
+let PLATFORM_COL_READY = false;
+async function ensurePlatformColumn(env) {
+  if (PLATFORM_COL_READY || !dbReady(env)) return;
+  try { await dbRun(env, "ALTER TABLE users ADD COLUMN last_platform TEXT"); } catch (e) {}
+  PLATFORM_COL_READY = true;
+}
+function cleanPlatform(v) {
+  const p = typeof v === "string" ? v.trim().toLowerCase() : "";
+  return (p === "app" || p === "web") ? p : "";
+}
+async function saveLastPlatform(env, uid, platform) {
+  if (!uid || !platform || !dbReady(env)) return;
+  await ensurePlatformColumn(env);
+  try { await dbRun(env, "UPDATE users SET last_platform = ? WHERE uid = ?", [platform, uid]); } catch (e) {}
+}
+
 /* 로그인 세션이 실제 회원(또는 탈퇴하지 않은 회원)인지 확인하며, 필요하면 지난 쿠키 로그인을 회원으로 승격한다. */
 async function currentUser(request, env) {
   const s = await sessionFromRequest(request, env);
@@ -409,6 +429,9 @@ async function me(request, env) {
   if (!s) return json({ ok: false });
   const row = await currentUser(request, env);
   if (!row) return json({ ok: false, withdrawn: true }, [clearCookie(SESSION_COOKIE, "/")]);
+  /* 접속 환경(앱/웹) — 프런트가 보낸 ?platform= 값을 그대로 검증해 회원별 최근 접속 환경으로 저장 */
+  const platform = cleanPlatform(new URL(request.url).searchParams.get("platform"));
+  if (platform) await saveLastPlatform(env, s.u, platform);
   return json({
     ok: true,
     provider: row.provider || s.p,
@@ -467,6 +490,7 @@ async function postState(request, env) {
   const body = await readJson(request);
   if (body && body.__tooLarge) return json({ ok: false, error: "too_large" }, null, 413);
   if (!body || !body.keys || typeof body.keys !== "object") return json({ ok: false, error: "bad_request" }, null, 400);
+  const platform = cleanPlatform(body.platform);
   const cleaned = {};
   let count = 0;
   for (const k of Object.keys(body.keys)) {
@@ -487,6 +511,7 @@ async function postState(request, env) {
       "INSERT INTO user_state (uid, data, updated_at) VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
       [u.uid, data, now]);
     await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
+    if (platform) await saveLastPlatform(env, u.uid, platform);
   }
   return json({ ok: true, updatedAt: now });
 }
@@ -500,6 +525,7 @@ async function postEvent(request, env) {
    * 학습·운세 결과 표시와 개인 기록 sync(/api/user/state)는 그대로 유지된다. */
   const adminSess = await adminSession(request, env);
   if (adminSess || ignoreMetricsRequested(request, body)) return json({ ok: true, stored: false, ignored: "admin" });
+  const platform = cleanPlatform(body.platform);
   let detail = "";
   if (body.detail != null) {
     detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
@@ -509,6 +535,7 @@ async function postEvent(request, env) {
   if (dbReady(env)) {
     await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)", [u.uid, body.kind, detail, now]);
     await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
+    if (platform) await saveLastPlatform(env, u.uid, platform);
   }
   return json({ ok: true, stored: true });
 }
@@ -551,6 +578,7 @@ function isBotUserAgent(request) {
 async function metricsHit(request, env) {
   const body = await readJson(request);
   const metric = body && typeof body.metric === "string" ? body.metric : "";
+  const platform = cleanPlatform(body && body.platform);
   if (METRIC_KEYS.indexOf(metric) < 0) return json({ ok: false, error: "bad_request" }, null, 400);
   if (isBotUserAgent(request)) return json({ ok: true, stored: false, ignored: "bot" });
   const adminSess = await adminSession(request, env);
@@ -574,6 +602,11 @@ async function metricsHit(request, env) {
         userAttributed = !!ur;
       }
     }
+  }
+  /* 로그인 세션이 있으면 방문·광고 지표를 보낸 프런트의 접속 환경(앱/웹)도 최근 접속 환경으로 기록 */
+  if (platform) {
+    const sessP = await sessionFromRequest(request, env);
+    if (sessP && sessP.u) await saveLastPlatform(env, sessP.u, platform);
   }
   return json({ ok: true, stored: !!r, userAttributed: userAttributed });
 }
@@ -836,6 +869,7 @@ async function adminStats(request, env) {
   }
   const now = isoNow();
   await ensureMetricsTable(env);
+  await ensurePlatformColumn(env);
   const todayStart = kstDayStart(0);
   const start14 = kstDayStart(13);
   const todayK = kstDay(Date.now());
@@ -879,7 +913,7 @@ async function adminStats(request, env) {
     dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]),
     dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]),
     dbAll(env, "SELECT metric, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric IN ('ad_done','reward_exam_done','reward_photo_done') GROUP BY metric", [monthK + "-01"]),
-    dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
+    dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, u.last_platform, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
       "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500"),
     dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind"),
     dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60"),
@@ -988,6 +1022,7 @@ async function adminStats(request, env) {
       uid: r.uid, uid8: String(r.uid || "").slice(0, 8),
       provider: r.provider, nick: r.nick, agreed: !!r.agreed,
       createdAt: r.created_at, lastSeenAt: r.last_seen_at, visitCount: Number(r.visit_count) || 1,
+      lastPlatform: (r.last_platform === "app" || r.last_platform === "web") ? r.last_platform : null,
       exam: c.exam_result || 0, drill: c.drill_result || 0, part: c.part_result || 0,
       saju: c.saju || 0, tarot: c.tarot || 0,
       adDone: a.adDone || 0, rewardExamDone: a.rewardExamDone || 0, rewardPhotoDone: a.rewardPhotoDone || 0,
@@ -1130,6 +1165,7 @@ function adminPage(authed) {
     ".tbl tr:hover td{background:#F8FAFC}.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900}" +
     ".k{background:#FEE500;color:#3C1E1E}.g{background:#E0F2FE;color:#0369A1}.n{background:#DCFCE7;color:#166534}.o{background:#E2E8F0;color:#334155}" +
     ".num{font-variant-numeric:tabular-nums}.muted{color:#94A3B8;font-weight:700}" +
+    ".plb{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:99px;font-size:9.5px;font-weight:900;line-height:1.5;vertical-align:middle;white-space:nowrap}.plb-app{background:#DCFCE7;color:#166534;border:1px solid #A7F3D0}.plb-web{background:#E2E8F0;color:#475569;border:1px solid #CBD5E1}.plb-unk{background:#F8FAFC;color:#94A3B8;border:1px solid #E2E8F0}" +
     ".search{width:240px;height:34px;border:1px solid #CBD5E1;border-radius:10px;padding:0 10px;font-size:12px;font-weight:700;margin-left:auto}" +
     ".scroll{max-width:100%;min-width:0;max-height:420px;overflow-x:auto;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:auto}" +
     ".ev{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px;padding:9px 0;border-bottom:1px solid #F1F5F9;font-size:12px;font-weight:700;color:#334155;min-width:0;max-width:100%}" +
@@ -1250,9 +1286,10 @@ function adminPage(authed) {
     "if(e.kind===\"photo_explain_db\"){return \"기출 DB 일치 · 정확도 높음\"+(d.ms!=null?\" · \"+(d.ms/1000).toFixed(1)+\"초\":\"\");}return \"\";}" +
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
+    "function plb(u){var p=u&&u.lastPlatform;if(p===\"app\")return '<span class=\"plb plb-app\">앱</span>';if(p===\"web\")return '<span class=\"plb plb-web\">웹</span>';return '<span class=\"plb plb-unk\">미확인</span>';}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
     "var rows=DATA.users.filter(function(u){return !q||((u.displayNick||u.nick||\"\")).toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
-    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\">'+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
+    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+plb(u)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span>'+plb(u)+'<span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\">'+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
     "var CACHE_KEY=\"sonhae_admin_stats.v1\";function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY)||\"null\");return (o&&o.ok)?o:null;}catch(e){return null;}}" +
     "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
     "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +

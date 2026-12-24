@@ -560,5 +560,51 @@ console.log("[10] admin default nickname numbering");
   db.exec("DELETE FROM users WHERE uid IN ('k-old','k-mid','k-new','g-one','n-real'); DELETE FROM events WHERE uid='k-old';");
 }
 
+/* ---------- 11. 접속 환경(앱/웹) last_platform — 관리자 회원 목록 배지 (2026-12-25) ---------- */
+console.log("[11] platform badge (app/web)");
+{
+  /* 11-1. /api/auth/me?platform=app → 회원 last_platform = app */
+  const meApp = await jsonBody(await workerFetch(req("/api/auth/me?platform=app", { headers: { Cookie: sessionCookie } }), env));
+  eq(meApp.ok, true, "me?platform=app ok");
+  let row = db.prepare("SELECT uid, last_platform FROM users WHERE uid = ?").get(uid1);
+  eq(row && row.last_platform, "app", "me?platform=app → users.last_platform=app");
+
+  /* 11-2. 허용되지 않은 값은 무시 */
+  await workerFetch(req("/api/auth/me?platform=hack", { headers: { Cookie: sessionCookie } }), env);
+  row = db.prepare("SELECT last_platform FROM users WHERE uid = ?").get(uid1);
+  eq(row.last_platform, "app", "invalid platform ignored (stays app)");
+
+  /* 11-3. metrics/hit 본문 platform=web (로그인 세션) → web */
+  await workerFetch(req("/api/metrics/hit", { method: "POST", headers: { "Content-Type": "application/json", Cookie: sessionCookie }, body: JSON.stringify({ metric: "uv_total", platform: "web" }) }), env);
+  eq(db.prepare("SELECT last_platform FROM users WHERE uid = ?").get(uid1).last_platform, "web", "metrics/hit platform=web updates member");
+
+  /* 11-4. user/event 본문 platform=app → app */
+  await workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ kind: "drill_result", platform: "app" }) }), env);
+  eq(db.prepare("SELECT last_platform FROM users WHERE uid = ?").get(uid1).last_platform, "app", "user/event platform=app updates member");
+
+  /* 11-5. user/state 본문 platform=web → web */
+  await workerFetch(req("/api/user/state", { method: "POST", headers: { Cookie: sessionCookie }, body: JSON.stringify({ keys: { "sonhae_platform_test.v1": "1" }, platform: "web" }) }), env);
+  eq(db.prepare("SELECT last_platform FROM users WHERE uid = ?").get(uid1).last_platform, "web", "user/state platform=web updates member");
+
+  /* 11-6. 관리자 회원 목록 API: 값 있는 회원 app/web, 값 없는 기존 회원은 null(미확인) */
+  db.prepare("UPDATE users SET last_platform = 'app' WHERE uid = ?").run(uid1);
+  db.prepare("INSERT OR REPLACE INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,?)")
+    .run("old-null", "kakao", "기존회원", 1, "2026-12-01T01:00:00.000Z", "2026-12-02T01:00:00.000Z", 1);
+  const login2 = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
+  const adminCookie2 = "sonhae_admin=" + cookiesOf(login2).sonhae_admin;
+  const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie2 } }), env));
+  const by = Object.fromEntries(st.users.map(u => [u.uid, u]));
+  eq(by[uid1] && by[uid1].lastPlatform, "app", "admin stats users[].lastPlatform = app");
+  eq(by["old-null"] && by["old-null"].lastPlatform, null, "old member without value → lastPlatform null (미확인, not web)");
+
+  /* 11-7. 관리자 페이지 HTML: 앱/웹/미확인 배지 렌더 코드 포함 */
+  const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie2 } }), env));
+  ok(page.includes("plb plb-app") && page.includes("plb plb-web") && page.includes("plb plb-unk"), "admin page has app/web/unknown badge markup");
+  ok(page.includes("function plb(u)") && page.includes("lastPlatform"), "admin page renders lastPlatform badge");
+  ok(page.includes("'+seen+plb(u)+'</td>") && page.includes("esc(seenS)+'</span>'+plb(u)"), "badge attached to desktop 최근 접속 and mobile summary");
+  await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie2 } }), env);
+  db.exec("DELETE FROM users WHERE uid = 'old-null';");
+}
+
 console.log("\nRESULT pass=" + pass + " fail=" + fail);
 process.exit(fail ? 1 : 0);
