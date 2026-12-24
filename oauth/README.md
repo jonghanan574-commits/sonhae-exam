@@ -52,7 +52,7 @@
 - **점수 보기 직전 전면광고 복원**: 회차 전체 채점 결과(`showResult`)는 결과 시트를 열기 직전에 `adGateOnce("exam_result", "exam_result:" + rid, …)`로 전면광고 1회 — 결과 ID(채점마다 새로 생기는 `resultId`)당 1회, 본 결과 ID는 기기 `localStorage.sonhae_exam_result_seen.v1`에 기억한다. 미로드·실패·타임아웃이어도 20초 안전장치가 결과 시트를 연다. 과목별 풀이(과목 연습) 결과·일반 웹(브릿지 없음)·관리자 모드(`lgIsAdmin`)는 광고 없이 바로 연다.
 - **이탈 전면광고(exam_exit) 제거**: 결과 화면을 떠날 때 전면광고를 따로 띄우지 않는다(한 결과에 전면광고 2번 없음). 보상형 상세 해설(`showRewarded('exam_result')`)은 선택형 그대로.
 - **추가 카운터**(`daily_metrics`, 익명): `ad_noload`(전면 미로드·실패·타임아웃 + 호출 뒤 0.8초 안 즉시 닫힘 콜백) · `reward_start`(보상형 `showRewarded()===true` 실제 재생 시작) · `reward_noload`(보상형 `showRewarded()===false`·표시 실패 `shown=false`) · `reward_early`(보상형 `earned=false && shown=true` 중도 닫김). `ad_done`은 실제로 표시된 전면광고(즉시 닫힘 제외)만 센다.
-- **`/admin` 표시**: wide 카드 `광고 미로드 (전면 / 보상형) · 오늘` — 메인 숫자 `오늘 전면 미로드 / 오늘 보상형 미로드`, 안에 `전면광고 미로드`·`보상형 시작`·`보상형 미로드`·`보상형 중도 닫김`의 오늘/누적 횟수. `summary` 필드: `adNoloadToday/Total`·`rewardStartToday/Total`·`rewardNoloadToday/Total`·`rewardEarlyToday/Total`.
+- **`/admin` 표시**: wide 카드 `광고 미로드 (전면 / 보상형) · 오늘` — 2026-12-24(sw v20261224e)부터 4개 지표(`전면 미로드`·`보상형 시작`·`보상형 미로드`·`보상형 중도 닫힘`)를 2×2 타일 그리드로 압축(각 타일: 짧은 라벨 + 오늘 큰 숫자 + `누적 N` 작은 보조), 하단 한 줄 캡션 `미로드 = 로드 실패·0.8초 내 즉시 닫힘`. `summary` 필드: `adNoloadToday/Total`·`rewardStartToday/Total`·`rewardNoloadToday/Total`·`rewardEarlyToday/Total`.
 - 이 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계되며 수익 추정(`ad_done`·`reward_exam_done`·`reward_photo_done`)에는 쓰지 않는다.
 
 ## /admin 가입자 목록 — 회원별 광고 횟수·기본 닉네임 번호 (2026-12-24)

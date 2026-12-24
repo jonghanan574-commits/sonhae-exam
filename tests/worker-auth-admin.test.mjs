@@ -238,7 +238,8 @@ console.log("[5] admin");
   ok(page.includes("08:45 이후 집계") && page.includes("2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준"), "admin page shows 08:45 rewarded tracking start");
   ok(page.includes("AdMob 콘솔 바로가기") && page.includes("https://apps.admob.com") && page.includes("_blank") && page.includes("noopener noreferrer"), "admin page links to AdMob console (new tab, safe rel)");
   ok(page.includes("광고 미로드 (전면 / 보상형) · 오늘") && page.includes("diagHtml") && page.includes("wide diag"), "admin page has ad noload/skip diagnostics wide card");
-  ok(page.includes("전면광고 미로드") && page.includes("보상형 시작") && page.includes("보상형 미로드") && page.includes("보상형 중도 닫김"), "admin page diagnostics card lists 전면 미로드·보상형 시작·미로드·중도 닫김");
+  ok(page.includes("전면 미로드") && page.includes("보상형 시작") && page.includes("보상형 미로드") && page.includes("보상형 중도 닫힘"), "admin page diagnostics card lists 전면 미로드·보상형 시작·미로드·중도 닫힘");
+  ok(page.includes("dgrid") && page.includes("grid-template-columns:repeat(2,minmax(0,1fr))") && page.includes("class=\"dt\"") && page.includes("dcap"), "admin page diagnostics card uses 2x2 tile grid");
   ok(page.includes("s.adNoloadToday") && page.includes("s.adNoloadTotal") && page.includes("s.rewardStartToday") && page.includes("s.rewardNoloadToday") && page.includes("s.rewardEarlyToday"), "admin page reads new summary metric fields");
   ok(page.includes("v20261224d) 배포 이후부터 집계") && page.includes("0.8초 안"), "admin page notes v20261224d diagnostics start + fast-close rule");
   {

@@ -1100,6 +1100,12 @@ function adminPage(authed) {
     ".st .rvb .it .eq{color:#059669}" +
     ".st .rvw{margin-top:7px;padding:6px 9px;border:1px solid #FDE68A;border-radius:8px;background:#FFFBEB;font-size:10.5px;font-weight:700;color:#92400E;line-height:1.45;word-break:keep-all}" +
     ".st .rvl{display:inline-flex;align-items:center;justify-content:center;margin-top:8px;height:32px;padding:0 12px;border-radius:9px;background:#0F172A;color:#fff;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap}" +
+    ".st .dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:7px}" +
+    ".st .dt{min-width:0;padding:6px 9px 7px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC}" +
+    ".st .dt em{display:block;font-style:normal;font-size:10.5px;font-weight:800;color:#64748B;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".st .dt b{display:inline-block;margin:2px 0 0;font-size:20px;font-weight:900;line-height:1.1;letter-spacing:-.03em;color:#0F172A;vertical-align:baseline;overflow-wrap:normal}" +
+    ".st .dt i{display:inline-block;margin:0 0 0 5px;font-style:normal;font-size:10px;font-weight:800;color:#94A3B8;line-height:1.2;vertical-align:baseline;white-space:nowrap}" +
+    ".st .dcap{margin-top:5px;font-size:10px;font-weight:700;color:#94A3B8;line-height:1.35;word-break:keep-all}" +
     ".note{font-size:10.5px;font-weight:700;color:#7C8798;margin:2px 2px 12px;line-height:1.5;word-break:keep-all;max-width:100%;overflow-wrap:anywhere}" +
     ".grid2{display:grid;grid-template-columns:1.25fr .75fr;gap:12px;margin-bottom:12px;width:100%;max-width:100%;min-width:0}" +
     ".h{font-size:13px;font-weight:800;margin:0 0 10px;display:flex;align-items:center;gap:8px;max-width:100%;min-width:0}.h small{font-size:11px;color:#64748B;font-weight:700;min-width:0}" +
@@ -1133,6 +1139,7 @@ function adminPage(authed) {
     ".ev.muted{display:block}" +
     "@media(max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2{grid-template-columns:1fr}}" +
     "@media(min-width:821px){.st.wide.rw{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:4px 14px}.st.wide.rw small{grid-column:1}.st.wide.rw b{grid-column:2;margin-top:0}.st.wide.rw i{grid-column:3;margin-top:0}}" +
+    "@media(min-width:761px){.st.diag .dt{display:flex;align-items:baseline;gap:8px;padding:7px 11px}.st.diag .dt em{flex:0 0 auto;font-size:11px}.st.diag .dt b{margin-top:0;font-size:21px}.st.diag .dt i{margin-left:auto;font-size:10.5px}}" +
     "@media(max-width:760px){.wrap{padding:14px 12px 76px}.top{flex-wrap:wrap;gap:10px;margin-bottom:12px}.brand{flex:1 1 100%}.topbtns{flex:1 1 100%}.topbtns .btn{flex:1 1 0;height:36px;padding:0 6px;font-size:12.5px}.stats{gap:8px}.st{padding:12px 12px 10px}.st small{font-size:11px}.st b{font-size:22px}.st b.adpair{font-size:20px}.st i{font-size:10px}.card{padding:13px}.h{flex-wrap:wrap;gap:4px 8px}.search{width:100%;margin-left:0}.bars{height:116px;gap:2px}.col .bar{max-width:14px}" +
     ".tbl thead{display:none}.tbl,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}" +
     ".tbl tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 8px;padding:11px 2px;border-bottom:1px solid #E2E8F0;width:100%;max-width:100%;min-width:0}" +
@@ -1210,14 +1217,14 @@ function adminPage(authed) {
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var tm=s.estToday||{};var adN=Number(tm.adDone||0),rwN=Number(tm.rewardDone||0);var rates=s.estRates||{};var adRate=Number(rates.interstitial||6),rwRate=Number(rates.rewarded||15);var adKrw=Math.round(adN*adRate),rwKrw=Math.round(rwN*rwRate);var mm=s.estMonth||{};var mAdN=Number(mm.adDone||0),mRwN=Number(mm.rewardDone||0);var mTotal=Math.round(Number(mm.total!=null?mm.total:(mAdN*adRate+mRwN*rwRate)));" +
     "var revHtml='<div class=\"rvb\"><div class=\"it\"><em>오늘 전면광고</em><b>'+num(adN)+'회 × '+num(adRate)+'원 = <span class=\"eq\">'+num(adKrw)+'원</span></b></div><div class=\"it\"><em>오늘 보상형 광고</em><b>'+num(rwN)+'회 × '+num(rwRate)+'원 = <span class=\"eq\">'+num(rwKrw)+'원</span></b></div><div class=\"it\"><em>누적 집계(전면 '+num(mAdN)+' · 보상형 '+num(mRwN)+')</em><b>₩'+num(mTotal)+'</b></div></div><div class=\"rvw\">2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준</div><a class=\"rvl\" href=\"https://apps.admob.com\" target=\"_blank\" rel=\"noopener noreferrer\">AdMob 콘솔 바로가기</a>';" +
-    "var diagHtml='<div class=\"rvb\"><div class=\"it\"><em>전면광고 미로드</em><b>오늘 '+num(s.adNoloadToday||0)+'회 · 누적 '+num(s.adNoloadTotal||0)+'회</b></div><div class=\"it\"><em>보상형 시작</em><b>오늘 '+num(s.rewardStartToday||0)+'회 · 누적 '+num(s.rewardStartTotal||0)+'회</b></div><div class=\"it\"><em>보상형 미로드</em><b>오늘 '+num(s.rewardNoloadToday||0)+'회 · 누적 '+num(s.rewardNoloadTotal||0)+'회</b></div><div class=\"it\"><em>보상형 중도 닫김</em><b>오늘 '+num(s.rewardEarlyToday||0)+'회 · 누적 '+num(s.rewardEarlyTotal||0)+'회</b></div></div><div class=\"rvw\">미로드 = 광고가 뜨지 않음(전면은 호출 뒤 0.8초 안 즉시 닫힘 포함)·실패·타임아웃 · 보상형 시작 = 실제 재생 시작 · 중도 닫김 = 끝까지 보지 않고 닫음</div>';" +
+    "var diagHtml='<div class=\"dgrid\"><div class=\"dt\"><em>전면 미로드</em><b>'+num(s.adNoloadToday||0)+'</b><i>누적 '+num(s.adNoloadTotal||0)+'</i></div><div class=\"dt\"><em>보상형 시작</em><b>'+num(s.rewardStartToday||0)+'</b><i>누적 '+num(s.rewardStartTotal||0)+'</i></div><div class=\"dt\"><em>보상형 미로드</em><b>'+num(s.rewardNoloadToday||0)+'</b><i>누적 '+num(s.rewardNoloadTotal||0)+'</i></div><div class=\"dt\"><em>보상형 중도 닫힘</em><b>'+num(s.rewardEarlyToday||0)+'</b><i>누적 '+num(s.rewardEarlyTotal||0)+'</i></div></div><div class=\"dcap\">미로드 = 로드 실패·0.8초 내 즉시 닫힘</div>';" +
     "var cards=[" +
     " [\"총 가입자\",num(s.users),\"오늘 신규 \"+(s.newToday||0)+\"명\",\"c-violet\"]," +
     " [\"오늘 전체 방문자\",num(s.uvToday),\"비로그인 포함 · 누적 \"+num(s.uvTotal)+\"명\",\"c-sky\"]," +
     " [\"오늘 접속\",num(s.activeToday),\"로그인 기준 · 최근 24시간\",\"c-mint\"]," +
     " [\"전면광고 재생 / 완료\",\"<span class=\\\"adpairv\\\"><em>\"+(s.adStartToday||0)+\"</em> / <em>\"+(s.adDoneToday||0)+\"</em></span>\",\"오늘 재생 / 완료 · 누적 \"+(s.adStartTotal||0)+\" / \"+(s.adDoneTotal||0)+((s.adStartTotal||0)>0?\" (\"+rate+\"%)\":\"\"),\"c-amber\"]," +
     " [\"보상형 광고 완료\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.rewardDoneToday||0)+\"</em> / <em>\"+num(s.rewardDoneTotal||0)+\"</em></span>\",\"오늘 / 누적 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0)+\" · 08:45 이후 집계\",\"c-mint\",\"wide rw\"]," +
-    " [\"광고 미로드 (전면 / 보상형) · 오늘\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.adNoloadToday||0)+\"</em> / <em>\"+num(s.rewardNoloadToday||0)+\"</em></span>\",diagHtml,\"c-amber\",\"wide diag\",true]," +
+    " [\"광고 미로드 (전면 / 보상형) · 오늘\",\"\",diagHtml,\"c-amber\",\"wide diag\",true]," +
     " [\"시험 채점\",num(s.examTotal),\"오늘 \"+(s.examToday||0)+\"회\",\"c-sky\"]," +
     " [\"오늘의 운세\",num((s.sajuTotal||0)+(s.tarotTotal||0)),\"사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuTotal),\"오늘 \"+(s.sajuToday||0)+\"회\",\"c-violet\"]," +
@@ -1228,7 +1235,7 @@ function adminPage(authed) {
     " [\"기록 동기화\",num(s.stateUsers),\"서버에 저장된 사용자\",\"c-mint\"]," +
     " [\"오늘 예상 수익 (추정)\",\"₩\"+num(s.estTodayKrw||0),revHtml,\"c-mint\",\"wide rev\",true]" +
     "];" +
-    "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+(c[4]?' '+c[4]:'')+'\"><small>'+esc(c[0])+'</small><b>'+c[1]+'</b>'+(c[5]?c[2]:'<i>'+esc(c[2])+'</i>')+'</div>';}).join(\"\");" +
+    "$(\"statCards\").innerHTML=cards.map(function(c){return '<div class=\"st '+c[3]+(c[4]?' '+c[4]:'')+'\"><small>'+esc(c[0])+'</small>'+(c[1]?'<b>'+c[1]+'</b>':'')+(c[5]?c[2]:'<i>'+esc(c[2])+'</i>')+'</div>';}).join(\"\");" +
     "renderChart();" +
     "var pv=d.providers;$(\"provs\").innerHTML=[\"kakao\",\"google\",\"naver\",\"other\"].map(function(k){return '<div class=\"c\">'+(({kakao:\"카카오\",google:\"구글\",naver:\"네이버\",other:\"기타\"})[k])+'<b>'+pv[k]+'</b></div>';}).join(\"\");" +
     "$(\"todayUse\").innerHTML=[[\"방문\",s.uvToday||0],[\"시험\",s.examToday||0],[\"사주\",s.sajuToday||0],[\"타로\",s.tarotToday||0],[\"전면 완료\",s.adDoneToday||0],[\"보상 완료\",s.rewardDoneToday||0]].map(function(c){return '<div class=\"c\">'+c[0]+'<b>'+c[1]+'</b></div>';}).join(\"\");" +
