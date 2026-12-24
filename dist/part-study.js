@@ -1,7 +1,7 @@
 let lesson,loading;
 function loadLesson(){
   if(!loading)import('/case-media.js?v=20261221e').catch(()=>{});
-  return loading??=import('./part-lesson.js?v=20261224i').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
+  return loading??=import('./part-lesson.js?v=20261224j').then(mod=>lesson=mod).catch(err=>{loading=null;throw err;});
 }
 import { createBattle } from './part-battle.js?v=20261219c';
 import { createMap } from './part-map.js?v=20261219c';

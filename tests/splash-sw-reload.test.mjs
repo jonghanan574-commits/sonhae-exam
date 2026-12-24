@@ -3,7 +3,7 @@
  *
  * dist/index.html 의 스플래시 인라인 스크립트를 그대로 잘라 vm 에서 실행하고
  * sessionStorage·theme-color·html.launch 상태를 흉내 내 두 경우를 검증한다.
- *  - 정상 실행: 스플래시가 뜨고 sonhae-ready 뒤 0.6초 애니메이션으로 사라진다.
+ *  - 정상 실행: 스플래시(금빛 체크 → 흰 +)가 원래 타임라인(2.72초 + 페이드 0.42초)으로 재생된 뒤 사라진다.
  *  - 서비스 워커 controllerchange → location.reload() 직후(sessionStorage sonhae_sw_reload, 20초 이내):
  *    스플래시를 다시 재생하지 않고 즉시 제거하며 theme-color·launch 클래스도 정리하고 sonhae-ready 를 기다리지 않는다.
  */
@@ -81,27 +81,40 @@ function env({ swReload, now = 1700000000000, throwStorage = false } = {}) {
     }
   };
   const fire = (type, ev) => { if (state.docListeners[type]) state.docListeners[type](ev || {}); };
-  return { state, theme, spClasses, htmlClasses, runTimers, fire };
+  return { state, theme, spClasses, htmlClasses, runTimers, fire, sp };
 }
 
 const NOW = 1700000000000;
 
-console.log("[1] 정상 실행 — 스플래시가 뜨고 sonhae-ready 뒤 0.6초 애니메이션으로 사라진다");
+console.log("[1] 정상 실행 — 스플래시(체크 v → +) 원래 타임라인으로 재생되고 페이드아웃 후 사라진다");
 {
+  ok(/splashOut \.42s cubic-bezier\(\.4,0,\.6,1\) 2\.72s forwards/.test(html), "스플래시 원래 타임라인: 페이드아웃 2.72초 + 0.42초");
+  ok(/\.sp-ck \{?[^}]*spCkStage 1\.30s/.test(html.replace(/\.sp-ck\{/, ".sp-ck {")), "체크 단계 1.30초", null);
+  ok(/\.sp-ck \.k1\{animation:spDraw \.30s[^}]*\.16s/.test(html) && /\.sp-ck \.k2\{animation:spDraw \.46s[^}]*\.46s/.test(html), "체크 획 .30s(.16s) / .46s(.46s) — 속도 패치 값 아님");
+  ok(/\.sp-pl \.h\{animation:spDraw \.38s[^}]*1\.42s/.test(html) && /\.sp-pl \.v\{animation:spDraw \.34s[^}]*1\.82s/.test(html), "+ 획 .38s(1.42s) / .34s(1.82s)");
+  ok(!/MIN_VISIBLE/.test(splashCode), "0.6초 강제 종료 타이머(MIN_VISIBLE) 제거");
   const e = env({ now: NOW });
   ok(!e.state.spRemoved, "정상 실행: 스플래시 즉시 제거되지 않음");
   ok(e.htmlClasses.has("launch"), "정상 실행: html.launch 유지");
   ok(e.theme.content === "#3833B2", "정상 실행: theme-color #3833B2 유지", e.theme.content);
   ok(typeof e.state.docListeners["sonhae-ready"] === "function", "정상 실행: sonhae-ready 리스너 등록");
   ok(typeof e.state.spListeners["touchstart"] === "function" && typeof e.state.spListeners["click"] === "function", "정상 실행: 터치 건너뛰기 리스너 등록");
+  ok(typeof e.state.spListeners["animationend"] === "function", "정상 실행: animationend(스플래시 페이드아웃 종료) 리스너 등록");
   e.fire("sonhae-ready");
-  ok(!e.state.spRemoved && e.state.timers.length === 1 && e.state.timers[0].ms === 600, "sonhae-ready 직후: 0.6초 타이머 예약·아직 표시", e.state.timers.map(t => t.ms));
+  ok(!e.state.spRemoved && e.state.timers.length === 1 && e.state.timers[0].ms === 4200, "sonhae-ready 직후: 복구용 4200ms 타이머만 예약·아직 표시", e.state.timers.map(t => t.ms));
   ok(e.theme.content === "#3833B2", "sonhae-ready 직후: 아직 #3833B2", e.theme.content);
-  e.runTimers();
-  ok(e.state.spRemoved, "0.6초 뒤: 스플래시 제거");
-  ok(e.spClasses.has("skip"), "0.6초 뒤: skip(페이드) 클래스 적용");
-  ok(e.theme.content === "#F6F6FF", "0.6초 뒤: theme-color #F6F6FF", e.theme.content);
-  ok(!e.htmlClasses.has("launch"), "0.6초 뒤: html.launch 제거");
+  ok(!e.spClasses.has("skip"), "sonhae-ready 직후: skip(즉시 페이드) 클래스 없음 — CSS 애니메이션을 끝까지 재생");
+  // CSS 애니메이션 종료(splashOut) → 즉시 정리
+  e.state.spListeners["animationend"]({ target: e.sp, animationName: "splashOut" });
+  ok(e.state.spRemoved, "페이드아웃 종료: 스플래시 제거");
+  ok(e.theme.content === "#F6F6FF", "페이드아웃 종료: theme-color #F6F6FF", e.theme.content);
+  ok(!e.htmlClasses.has("launch"), "페이드아웃 종료: html.launch 제거");
+  // animationend 를 놓친 경우 → 복구 타이머가 skip 페이드 후 제거
+  const e2 = env({ now: NOW });
+  e2.fire("sonhae-ready");
+  e2.runTimers();
+  ok(e2.spClasses.has("skip"), "복구 타이머: skip(페이드) 클래스 적용");
+  ok(e2.state.spRemoved, "복구 타이머: 스플래시 제거");
 }
 
 console.log("[2] SW 자동 리로드 직후(20초 이내) — 스플래시 재생 없이 즉시 제거");
@@ -155,7 +168,7 @@ console.log("[4] controllerchange → sonhae_sw_reload 기록 후 리로드 · s
   ok(/now - last < 20000/.test(block), "20초 안 두 번 연속 자동 리로드 방지 가드 유지");
   ok(/sessionStorage\.getItem\("sonhae_sw_reload"\)/.test(splashCode), "스플래시 스크립트가 같은 키(sonhae_sw_reload)를 읽는다");
   ok(/swGap < 20000/.test(splashCode), "스플래시 스킵 창 20초 일치");
-  ok(/const VERSION = "sonhae-cbt-v20261224i";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224i");
+  ok(/const VERSION = "sonhae-cbt-v20261224j";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261224j");
   ok(/self\.skipWaiting\(\)/.test(swJs) && /self\.clients\.claim\(\)/.test(swJs), "새 워커가 즉시 활성화(clients.claim)되어 controllerchange 가 발생하는 구조 유지");
 }
 
