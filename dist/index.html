@@ -2400,7 +2400,8 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-guest[hidden]{display:none!important}
 #scrHome .t-guest .t-ric{flex:0 0 32px;width:32px;height:32px;border-radius:10px;background:#fff;color:#3182F6}
 #scrHome .t-guest .t-ric svg{width:17px;height:17px}
-#scrHome .t-guest .t-tx b{font-size:13.5px;font-weight:700;color:#1B64DA;letter-spacing:-.02em}
+#scrHome .t-guest .t-tx{display:block;font-size:13.5px;font-weight:700;color:#1B64DA;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scrHome .t-guest .t-tx b{font-weight:800;color:#1B64DA}
 #scrHome .t-guest .t-chev{color:#7FB2F5}
 /* ---------- 아래 보조 섹션 ---------- */
 #scrHome .t-sec{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:40px 20px 10px}
@@ -2467,6 +2468,7 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
 @media(max-width:359px){
   #scrHome .h-bt b{font-size:16px}
   #scrHome .t-tx b{font-size:14.5px}
+  #scrHome .t-guest .t-tx{font-size:12.5px}
   #tabbar button span,#tabbar .t-cam-t{font-size:9.5px}
 }
 </style>
