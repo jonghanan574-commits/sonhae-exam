@@ -326,7 +326,7 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
 
   /* banner (study/pass) */
   .banner{position:relative;overflow:hidden;border-radius:24px;padding:18px 16px;margin:4px 0 14px;
-    box-shadow:var(--sh);border:1px solid rgba(255,255,255,.6)}
+    box-shadow:0 1px 2px rgba(25,31,40,.04),0 8px 22px rgba(25,31,40,.05);border:0}
   .banner .b-art{position:absolute;right:-6%;top:-12%;width:50%;max-width:210px;pointer-events:none;
     -webkit-mask-image:radial-gradient(circle at 50% 50%,#000 50%,rgba(0,0,0,.5) 70%,transparent 80%);
             mask-image:radial-gradient(circle at 50% 50%,#000 50%,rgba(0,0,0,.5) 70%,transparent 80%)}
@@ -334,11 +334,11 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .banner .b-k{font-size:10px;font-weight:900;letter-spacing:.02em;border-radius:99px;padding:4px 9px;display:inline-block}
   .banner .b-t{margin:10px 0 0;font-size:18px;font-weight:900;letter-spacing:-.045em;line-height:1.3}
   .banner .b-s{font-size:11.5px;font-weight:700;margin-top:5px;line-height:1.5}
-  .banner.study{background:#FFFFFF;border:1px solid #BAE6FD}
+  .banner.study{background:radial-gradient(120% 140% at 100% 0%,rgba(124,199,255,.34),rgba(124,199,255,0) 62%),radial-gradient(110% 130% at 0% 100%,rgba(118,231,199,.22),rgba(118,231,199,0) 60%),linear-gradient(135deg,#F3FAFF 0%,#F7FCFF 100%);border:0}
   .banner.study .b-k{background:#E0F2FE;color:#0369A1}
   .banner.study .b-t{color:#111827}
   .banner.study .b-s{color:#4B5563}
-  .banner.pass{background:#FFFFFF;border:1px solid #FDE68A}
+  .banner.pass{background:radial-gradient(120% 140% at 100% 0%,rgba(255,214,120,.4),rgba(255,214,120,0) 62%),radial-gradient(110% 130% at 0% 100%,rgba(124,199,255,.26),rgba(124,199,255,0) 60%),linear-gradient(135deg,#FFFAF0 0%,#F5FAFF 100%);border:0}
   .banner.pass .b-k{background:#FEF3C7;color:#B45309}
   .banner.pass .b-t{color:#111827}
   .banner.pass .b-s{color:#4B5563}
@@ -347,10 +347,12 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .banner .b-ico svg{width:100%;height:100%;display:block}
 
   /* ---------- 오답노트 히어로: 시험 문제지 + OMR 카드 + 수성 사인펜 (2026-12-25 컴팩트) ---------- */
-  #scrNotes .nb-hero{position:relative;margin:2px 0 12px;padding:11px 10px 11px 15px;border-radius:22px;border:1px solid #CDE0FB;
-    background:linear-gradient(135deg,#EAF4FF 0%,#FFF3E4 100%);box-shadow:var(--sh);overflow:hidden;
+  #scrNotes .nb-hero{position:relative;margin:2px 0 12px;padding:11px 10px 11px 15px;border-radius:22px;border:0;
+    background:radial-gradient(120% 150% at 4% 0%,rgba(124,199,255,.36),rgba(124,199,255,0) 60%),radial-gradient(120% 140% at 100% 10%,rgba(255,205,140,.32),rgba(255,205,140,0) 62%),linear-gradient(135deg,#F4FAFF 0%,#FFF8EE 100%);
+    box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.05);overflow:hidden;
     display:flex;align-items:center;gap:6px;text-align:left}
-  #scrNotes[data-track="life"] .nb-hero{border-color:#FBCFDD;background:linear-gradient(135deg,#FFF0F4 0%,#EAFBF4 100%)}
+  #scrNotes[data-track="life"] .nb-hero{border:0;
+    background:radial-gradient(120% 150% at 4% 0%,rgba(255,170,210,.3),rgba(255,170,210,0) 60%),radial-gradient(120% 140% at 100% 10%,rgba(118,231,199,.3),rgba(118,231,199,0) 62%),linear-gradient(135deg,#FFF4F8 0%,#F0FBF6 100%)}
   #scrNotes .nb-hero::before{content:"";position:absolute;right:-30px;top:-40px;width:150px;height:150px;border-radius:50%;pointer-events:none;
     background:radial-gradient(circle,rgba(245,158,11,.22),rgba(245,158,11,0) 70%)}
   #scrNotes[data-track="life"] .nb-hero::before{background:radial-gradient(circle,rgba(16,185,129,.22),rgba(16,185,129,0) 70%)}
@@ -430,8 +432,8 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   /* ---------- 오답노트 과목 필터: 버튼 1개(● 전체 ▾) + 선택 시트 (2026-12-25) ---------- */
   #scrNotes .note-filter{display:flex;align-items:center;margin:2px 0 10px}
   .nf-btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 13px;border-radius:999px;
-    border:1.5px solid #CBDDF5;background:#fff;color:#1E293B;font-size:13.5px;font-weight:900;letter-spacing:-.02em;cursor:pointer;
-    box-shadow:0 2px 0 #e2eaf5}
+    border:0;background:#fff;color:#1E293B;font-size:13.5px;font-weight:900;letter-spacing:-.02em;cursor:pointer;
+    box-shadow:0 1px 2px rgba(25,31,40,.05),0 4px 12px rgba(25,31,40,.06)}
   .nf-btn .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
   .nf-btn .car{font-size:10px;color:#64748B;line-height:1;margin-left:-1px}
   .nf-btn .num{font-size:12px;font-weight:800;color:#475569;background:#F1F5F9;border-radius:99px;padding:4px 10px;margin-left:2px}
@@ -449,8 +451,8 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   #noteFilterSheet .nf-opt[data-zero="1"] .cnt{color:#94A3B8}
 
   /* note list */
-  .note{background:#fff;border-radius:16px;border:1px solid var(--line);padding:14px 15px;margin-bottom:10px;cursor:pointer;
-    display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(17,24,39,.04);transition:transform .1s}
+  .note{background:#fff;border-radius:16px;border:0;padding:14px 15px;margin-bottom:10px;cursor:pointer;
+    display:flex;flex-direction:column;gap:6px;box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04);transition:transform .1s}
   .note:active{transform:scale(.99)}
   .note .nh{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;color:#5B6678}
   .note .nh .rid{color:#374151}
@@ -2503,13 +2505,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #scrHome .h-hr{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 #scrHome .h-adm{display:inline-flex;align-items:center;gap:4px;height:30px;margin:0;padding:0 9px;border-radius:10px;
-  background:#fff;border:1px solid #E5E8EB;box-shadow:none;font-family:inherit;font-size:11.5px;font-weight:600;color:#4E5968;
+  background:#fff;border:0;box-shadow:0 1px 2px rgba(25,31,40,.06);font-family:inherit;font-size:11.5px;font-weight:600;color:#4E5968;
   letter-spacing:-.01em;cursor:pointer}
 #scrHome .h-adm[hidden]{display:none!important}
 #scrHome .h-adm i{display:none}
 #scrHome .h-adm svg{flex:0 0 auto;width:13px;height:13px;fill:none;stroke:#8B95A1;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#scrHome .h-acc{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;background:#fff;border:1px solid #E5E8EB;
-  box-shadow:none;display:flex;align-items:center;justify-content:center;color:#4E5968;cursor:pointer}
+#scrHome .h-acc{flex:0 0 auto;width:34px;height:34px;padding:0;border-radius:50%;background:#fff;border:0;
+  box-shadow:0 1px 2px rgba(25,31,40,.06);display:flex;align-items:center;justify-content:center;color:#4E5968;cursor:pointer}
 #scrHome .h-acc svg{width:18px;height:18px}
 #scrHome #verBadge{display:none!important}
 /* ---------- 인사 · 진도 · 지표 ---------- */
@@ -2532,8 +2534,10 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04)}
 #scrHome .t-resume::before{content:"";position:absolute;right:-46px;top:-62px;width:186px;height:186px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 52% 48%,rgba(124,196,255,.26),rgba(172,152,255,.14) 46%,rgba(255,255,255,0) 72%)}
+#scrHome .t-r-main{position:relative;display:flex;align-items:flex-start;gap:6px}
+#scrHome .t-r-copy{flex:1 1 auto;min-width:0}
 #scrHome .t-r-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px}
-#scrHome .t-r-tags{display:flex;align-items:center;gap:7px;min-width:0;padding-right:62px}
+#scrHome .t-r-tags{display:flex;align-items:center;gap:7px;min-width:0}
 #scrHome .t-dday{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 8px;border-radius:8px;
   background:linear-gradient(135deg,#3182F6,#4E6BFF);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:-.01em;
   box-shadow:0 2px 6px rgba(49,130,246,.24)}
@@ -2548,13 +2552,26 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-resume h2{position:relative;z-index:2;margin:4px 0 0;font-size:25px;font-weight:800;letter-spacing:-.04em;color:#191F28;line-height:1.25;
   word-break:keep-all}
 #scrHome .t-resume p{position:relative;z-index:2;margin:4px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
-/* 미니 3D 합격 방패 — 아이콘만 5.6초 주기로 둥실(translateY) */
-#scrHome .t-hero-art{position:absolute;right:14px;top:12px;z-index:1;width:58px;height:58px;pointer-events:none}
-#scrHome .t-hero-ic{position:relative;display:block;width:56px;height:56px;transform:translateY(0);
-  animation:tHeroFloat 5.6s ease-in-out infinite;will-change:transform}
-#scrHome .t-hero-sh{position:absolute;left:50%;bottom:4px;width:32px;height:7px;margin-left:-16px;border-radius:50%;
-  background:radial-gradient(ellipse at center,rgba(36,86,214,.26),rgba(36,86,214,0) 72%)}
-@keyframes tHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+/* 2026-12-25: 열공 캐릭터 — 카드 텍스트 오른쪽 아래에 세로 정렬, 살랑살랑 까딱(transform/opacity만) */
+#scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:none}
+#scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:112px;height:auto;transform-origin:50% 90%;
+  mix-blend-mode:multiply;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
+  animation:tStudySway 3.5s ease-in-out infinite;will-change:transform}
+#scrHome .t-hero-sh{position:absolute;left:50%;bottom:0;width:72px;height:10px;margin-left:-36px;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(36,86,214,.22),rgba(36,86,214,0) 72%);
+  animation:tHeroSh 3.5s ease-in-out infinite;will-change:transform,opacity}
+#scrHome .t-hero-art .t-spk{position:absolute;z-index:3;display:block;font-style:normal;line-height:1;pointer-events:none;opacity:0;
+  will-change:transform,opacity;text-shadow:0 0 6px rgba(255,255,255,.95)}
+#scrHome .t-hero-art .t-spk.s1{left:13%;top:53%;font-size:11px;color:#FFC94D;animation:tSpk 3.2s ease-in-out infinite}
+#scrHome .t-hero-art .t-spk.s2{right:3%;top:30%;font-size:9px;color:#7DC0FF;animation:tSpk 3.2s ease-in-out .9s infinite}
+@keyframes tStudySway{
+  0%,100%{transform:translate3d(0,0,0) rotate(-1.4deg) scale(1)}
+  25%{transform:translate3d(0,-3px,0) rotate(.2deg) scale(1.012)}
+  50%{transform:translate3d(0,-5px,0) rotate(1.6deg) scale(1.02)}
+  75%{transform:translate3d(0,-2px,0) rotate(.4deg) scale(1.012)}
+}
+@keyframes tHeroSh{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(.86);opacity:.55}}
+@keyframes tSpk{0%,100%{opacity:0;transform:scale(.4) rotate(0deg)}35%{opacity:1;transform:scale(1.15) rotate(22deg)}55%{opacity:.8;transform:scale(.9) rotate(34deg)}75%{opacity:0;transform:scale(.4) rotate(44deg)}}
 /* 약점 복습 — 틀린 문제 5개 이상일 때만 한 줄 */
 #scrHome .t-weak{position:relative;z-index:2;display:inline-flex;align-items:center;gap:5px;height:32px;margin-top:11px;padding:0 11px 0 9px;border:0;border-radius:10px;
   background:#FFF1F3;color:#D92B5A;font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:-.02em;cursor:pointer}
@@ -2629,14 +2646,15 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .hp .bar{flex:1 1 auto;height:5px;border-radius:3px;background:#EEF1F4;overflow:hidden}
 #scrHome .hp .bar i{display:block;height:100%;border-radius:3px;background:var(--hue)}
 #scrHome .hp .pct{flex:0 0 auto;min-width:0;font-size:11px;font-weight:600;color:#8B95A1;text-align:right}
-#scrHome .inst{margin:24px 16px 0;padding:12px 14px;border-radius:18px;border:1px solid #E5E8EB;background:#fff;color:#191F28;
-  box-shadow:0 1px 2px rgba(25,31,40,.04);gap:11px}
+#scrHome .inst{margin:24px 16px 0;padding:12px 14px;border-radius:18px;border:0;background:#fff;color:#191F28;
+  box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04);gap:11px}
 #scrHome .inst::after{display:none}
 #scrHome .inst-badge{width:36px;height:36px;border-radius:11px;background:#E8F3FF;border:0;color:#3182F6}
 #scrHome .inst-t b{font-size:14px;font-weight:700;letter-spacing:-.02em;color:#191F28}
 #scrHome .inst-t span{margin-top:2px;font-size:11.5px;font-weight:500;color:#8B95A1}
 #scrHome .inst-btn{height:34px;padding:0 14px;border-radius:10px;background:#3182F6;color:#fff;font-size:12.5px;font-weight:700;box-shadow:none}
-#scrHome .tips{margin:12px 16px 0;padding:13px 14px;border:1px solid #E5E8EB;border-radius:18px;background:#fff;
+#scrHome .tips{margin:12px 16px 0;padding:13px 14px;border:0;border-radius:18px;background:#fff;
+  box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04);
   font-size:11.5px;color:#8B95A1;line-height:1.65}
 #scrHome .tips b{color:#4E5968}
 #scrHome .tips .tw i{color:#8B95A1}
@@ -2654,15 +2672,15 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-amb .a3{left:18%;top:28px;width:310px;height:250px;border-radius:50%;
   background:radial-gradient(closest-side,rgba(170,152,255,.34),rgba(170,152,255,0) 72%);
   animation:tAmb3 9.2s ease-in-out infinite alternate}
-#scrHome .t-amb .o1{right:-34px;top:70px;width:150px;height:150px;border-radius:50%;
-  border:1.5px solid rgba(255,255,255,.85);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.34),rgba(255,255,255,.04) 62%);
-  box-shadow:inset 0 0 22px rgba(140,190,255,.25),0 6px 18px rgba(120,160,255,.10);
+/* 2026-12-25: 원형 테두리 선 제거 — 테두리 없는 부드러운 반투명 radial-gradient 도형만 */
+#scrHome .t-amb .o1{right:-34px;top:70px;width:150px;height:150px;border-radius:50%;border:0;
+  background:radial-gradient(circle at 38% 32%,rgba(255,255,255,.62),rgba(255,255,255,.24) 40%,rgba(196,224,255,.14) 62%,rgba(255,255,255,0) 74%);
   animation:tOrb1 11s ease-in-out infinite alternate}
-#scrHome .t-amb .o2{left:-52px;top:118px;width:104px;height:104px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.8);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.3),rgba(255,255,255,.02) 65%);
+#scrHome .t-amb .o2{left:-52px;top:118px;width:104px;height:104px;border-radius:50%;border:0;
+  background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.56),rgba(255,255,255,.2) 42%,rgba(210,232,255,.12) 64%,rgba(255,255,255,0) 75%);
   animation:tOrb2 9.6s ease-in-out infinite alternate}
-#scrHome .t-amb .o3{right:84px;top:16px;width:64px;height:64px;border-radius:50%;
-  border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);
+#scrHome .t-amb .o3{right:84px;top:16px;width:64px;height:64px;border-radius:50%;border:0;
+  background:radial-gradient(circle at 38% 34%,rgba(255,255,255,.5),rgba(255,255,255,.16) 46%,rgba(255,255,255,0) 74%);
   animation:tOrb3 12s ease-in-out infinite alternate}
 @keyframes tAmb1{from{transform:translate3d(0,0,0);opacity:.72}to{transform:translate3d(22px,12px,0) scale(1.06);opacity:1}}
 @keyframes tAmb2{from{transform:translate3d(0,0,0);opacity:.68}to{transform:translate3d(-24px,10px,0) scale(1.07);opacity:.98}}
@@ -2671,14 +2689,15 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 @keyframes tOrb2{from{transform:translate3d(0,0,0);opacity:.6}to{transform:translate3d(10px,-6px,0);opacity:.9}}
 @keyframes tOrb3{from{transform:translate3d(0,0,0);opacity:.55}to{transform:translate3d(-8px,6px,0);opacity:.88}}
 @media (prefers-reduced-motion:reduce){
-  #scrHome .t-amb i,#scrHome .t-amb b,#scrHome .t-hero-ic{animation:none!important}
+  #scrHome .t-amb i,#scrHome .t-amb b,#scrHome .t-hero-ic,#scrHome .t-hero-sh,#scrHome .t-hero-art .t-spk{animation:none!important}
+  #scrHome .t-hero-art .t-spk{display:none}
 }
 /* 스플래시·로그인·영상 해설·시트가 홈 위를 덮고 있으면 멈춘다(다른 화면은 #scrHome 자체가 display:none) */
-html.launch #scrHome .t-amb i,html.launch #scrHome .t-amb b,html.launch #scrHome .t-hero-ic,
-body:has(#login.on) #scrHome .t-amb i,body:has(#login.on) #scrHome .t-amb b,body:has(#login.on) #scrHome .t-hero-ic,
-body:has(#vod.on) #scrHome .t-amb i,body:has(#vod.on) #scrHome .t-amb b,body:has(#vod.on) #scrHome .t-hero-ic,
-body:has(#lifeVod.on) #scrHome .t-amb i,body:has(#lifeVod.on) #scrHome .t-amb b,body:has(#lifeVod.on) #scrHome .t-hero-ic,
-body:has(.sheet.on) #scrHome .t-amb i,body:has(.sheet.on) #scrHome .t-amb b,body:has(.sheet.on) #scrHome .t-hero-ic{animation-play-state:paused}
+html.launch #scrHome .t-amb i,html.launch #scrHome .t-amb b,html.launch #scrHome .t-hero-ic,html.launch #scrHome .t-hero-art i,
+body:has(#login.on) #scrHome .t-amb i,body:has(#login.on) #scrHome .t-amb b,body:has(#login.on) #scrHome .t-hero-ic,body:has(#login.on) #scrHome .t-hero-art i,
+body:has(#vod.on) #scrHome .t-amb i,body:has(#vod.on) #scrHome .t-amb b,body:has(#vod.on) #scrHome .t-hero-ic,body:has(#vod.on) #scrHome .t-hero-art i,
+body:has(#lifeVod.on) #scrHome .t-amb i,body:has(#lifeVod.on) #scrHome .t-amb b,body:has(#lifeVod.on) #scrHome .t-hero-ic,body:has(#lifeVod.on) #scrHome .t-hero-art i,
+body:has(.sheet.on) #scrHome .t-amb i,body:has(.sheet.on) #scrHome .t-amb b,body:has(.sheet.on) #scrHome .t-hero-ic,body:has(.sheet.on) #scrHome .t-hero-art i{animation-play-state:paused}
 /* ---------- 5칸 탭바 · 중앙 카메라 (01 토스형) ---------- */
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-start;
   height:calc(84px + var(--sab));max-width:720px;margin-inline:auto;padding:8px 6px var(--sab);
@@ -2738,6 +2757,65 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
   #scrHome .t-tx b{font-size:14.5px}
   #scrHome .t-guest .t-tx{font-size:12.5px}
   #tabbar button span,#tabbar .t-cam-t{font-size:9.5px}
+}
+</style>
+<style id="tabAurora">
+/* =====================================================================
+   2026-12-25 · 테두리 선 없는 파스텔 오로라 — 시험·문제 풀이(#scrSolve·#vod·#lifeVod·파트 풀이)를
+   제외한 모든 탭·목록 화면(오답노트·합격통계·실전/모의고사 목록·OX 목록·파트 지도·내 정보)에
+   홈과 같은 결의 은은한 움직임(transform/opacity만 · 테두리 0)을 얹는다.
+   ===================================================================== */
+#scrNotes,#scrStats{background:#F2F4F6}
+#scrNotes .appbar,#scrStats .appbar{background:rgba(242,244,246,.82);-webkit-backdrop-filter:saturate(1.35) blur(16px);backdrop-filter:saturate(1.35) blur(16px)}
+#scrNotes::before,#scrStats::before,#scrExams::before,#scrDrill.pick-mode::before,#scrParts.pe-map::before{
+  content:"";position:absolute;left:0;right:0;top:0;height:430px;z-index:-1;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(58% 64% at 8% -6%, rgba(124,199,255,.42), rgba(124,199,255,0) 72%),
+    radial-gradient(54% 60% at 94% -4%, rgba(118,231,199,.36), rgba(118,231,199,0) 72%),
+    radial-gradient(56% 58% at 50% 8%, rgba(170,152,255,.26), rgba(170,152,255,0) 74%);
+  animation:tAurA 11s ease-in-out infinite alternate;will-change:transform,opacity}
+#scrNotes::after,#scrStats::after,#scrExams::after,#scrDrill.pick-mode::after,#scrParts.pe-map::after{
+  content:"";position:absolute;left:0;right:0;top:0;height:430px;z-index:-1;pointer-events:none;overflow:hidden;
+  background:
+    radial-gradient(40% 42% at 22% 14%, rgba(255,255,255,.55), rgba(255,255,255,0) 70%),
+    radial-gradient(38% 40% at 82% 20%, rgba(186,230,255,.34), rgba(186,230,255,0) 72%);
+  animation:tAurB 13.5s ease-in-out infinite alternate;will-change:transform,opacity}
+#scrExams[data-kind="life"]::before{background:
+    radial-gradient(58% 64% at 8% -6%, rgba(196,170,255,.4), rgba(196,170,255,0) 72%),
+    radial-gradient(54% 60% at 94% -4%, rgba(255,170,210,.3), rgba(255,170,210,0) 72%),
+    radial-gradient(56% 58% at 50% 8%, rgba(124,199,255,.26), rgba(124,199,255,0) 74%)}
+@keyframes tAurA{from{transform:translate3d(0,0,0) scale(1);opacity:.85}to{transform:translate3d(12px,8px,0) scale(1.05);opacity:1}}
+@keyframes tAurB{from{transform:translate3d(0,0,0);opacity:.72}to{transform:translate3d(-14px,10px,0);opacity:.96}}
+/* 내 정보(로그인·계정) — 기존 그라데이션 위에 아주 옅은 오로라 한 겹 */
+#login::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(52% 30% at 12% 10%, rgba(124,199,255,.34), rgba(124,199,255,0) 72%),
+    radial-gradient(48% 28% at 90% 6%, rgba(118,231,199,.28), rgba(118,231,199,0) 72%),
+    radial-gradient(50% 30% at 50% 30%, rgba(255,214,170,.22), rgba(255,214,170,0) 74%);
+  animation:tAurA 12.5s ease-in-out infinite alternate;will-change:transform,opacity}
+@media (prefers-reduced-motion:reduce){
+  #scrNotes::before,#scrNotes::after,#scrStats::before,#scrStats::after,#scrExams::before,#scrExams::after,
+  #scrDrill.pick-mode::before,#scrDrill.pick-mode::after,#scrParts.pe-map::before,#scrParts.pe-map::after,
+  #login::after{animation:none!important}
+}
+html.launch #scrNotes::before,html.launch #scrNotes::after,html.launch #scrStats::before,html.launch #scrStats::after,
+html.launch #scrExams::before,html.launch #scrExams::after,html.launch #scrDrill.pick-mode::before,
+html.launch #scrDrill.pick-mode::after,html.launch #scrParts.pe-map::before,html.launch #scrParts.pe-map::after,html.launch #login::after,
+body:has(#vod.on) #scrNotes::before,body:has(#vod.on) #scrNotes::after,body:has(#vod.on) #scrStats::before,body:has(#vod.on) #scrStats::after,
+body:has(#vod.on) #scrExams::before,body:has(#vod.on) #scrExams::after,body:has(#vod.on) #scrDrill.pick-mode::before,
+body:has(#vod.on) #scrDrill.pick-mode::after,body:has(#vod.on) #scrParts.pe-map::before,body:has(#vod.on) #scrParts.pe-map::after,
+body:has(#lifeVod.on) #scrNotes::before,body:has(#lifeVod.on) #scrNotes::after,body:has(#lifeVod.on) #scrStats::before,
+body:has(#lifeVod.on) #scrStats::after,body:has(#lifeVod.on) #scrExams::before,body:has(#lifeVod.on) #scrExams::after,
+body:has(#lifeVod.on) #scrDrill.pick-mode::before,body:has(#lifeVod.on) #scrDrill.pick-mode::after,
+body:has(#lifeVod.on) #scrParts.pe-map::before,body:has(#lifeVod.on) #scrParts.pe-map::after,
+body:has(.sheet.on) #scrNotes::before,body:has(.sheet.on) #scrNotes::after,body:has(.sheet.on) #scrStats::before,
+body:has(.sheet.on) #scrStats::after,body:has(.sheet.on) #scrExams::before,body:has(.sheet.on) #scrExams::after,
+body:has(.sheet.on) #scrDrill.pick-mode::before,body:has(.sheet.on) #scrDrill.pick-mode::after,
+body:has(.sheet.on) #scrParts.pe-map::before,body:has(.sheet.on) #scrParts.pe-map::after{animation-play-state:paused}
+@media (max-width:374px){
+  #scrHome .t-hero-art{flex-basis:104px;width:104px;height:158px}
+  #scrHome .t-hero-ic{width:104px}
+  #scrHome .t-resume h2{font-size:23px}
 }
 </style>
 <!-- ============ LOGIN / ONBOARDING ============ -->
@@ -2831,35 +2909,25 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
     </section>
 
     <section class="t-resume" id="tRoutine" aria-label="오늘의 합격 루틴">
-      <span class="t-hero-art" aria-hidden="true">
-        <i class="t-hero-sh"></i>
-        <svg class="t-hero-ic" viewBox="0 0 64 64" focusable="false">
-          <defs>
-            <linearGradient id="tShRim" x1="10" y1="5" x2="54" y2="59" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E4F3FF"/><stop offset=".42" stop-color="#7BB9FF"/><stop offset="1" stop-color="#2B55E0"/></linearGradient>
-            <linearGradient id="tShFill" x1="16" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7CC6FF"/><stop offset=".46" stop-color="#3B82F6"/><stop offset="1" stop-color="#1D44C9"/></linearGradient>
-            <linearGradient id="tShGloss" x1="32" y1="7" x2="32" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
-            <linearGradient id="tStarG" x1="48" y1="4" x2="60" y2="16" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF3A8"/><stop offset="1" stop-color="#FFB21C"/></linearGradient>
-          </defs>
-          <path d="M32 4.6 53 12v15.5c0 13.7-8.6 23.5-21 29-12.4-5.5-21-15.3-21-29V12L32 4.6Z" fill="url(#tShRim)"/>
-          <path d="M32 8.4 49.6 14.6v12.8c0 11.4-7 19.6-17.6 24.4-10.6-4.8-17.6-13-17.6-24.4V14.6L32 8.4Z" fill="url(#tShFill)"/>
-          <path d="M32 8.4 49.6 14.6v12.8c0 2.1-.2 4-.7 5.9-3.2-9.8-12.2-16.4-24.5-17.7v-1L32 8.4Z" fill="url(#tShGloss)"/>
-          <path d="M15.4 15.6 32 9.6" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
-          <path d="M24 33.5 29.6 39.1 40.8 27.4" fill="none" stroke="#1740B8" stroke-opacity=".35" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M24 32.3 29.6 37.9 40.8 26.2" fill="none" stroke="#FFFFFF" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M53.2 5.6c.45 3 1.2 3.75 4.2 4.2-3 .45-3.75 1.2-4.2 4.2-.45-3-1.2-3.75-4.2-4.2 3-.45 3.75-1.2 4.2-4.2Z" fill="url(#tStarG)"/>
-          <circle cx="47.2" cy="7.4" r="1.25" fill="#FFE27A"/>
-        </svg>
-      </span>
-      <div class="t-r-top">
-        <div class="t-r-tags">
-          <span class="t-dday" id="qDDay">손보 D-4</span>
-          <span class="t-r-exam" id="qResumeMeta">손해보험 · 1회</span>
+      <div class="t-r-main">
+        <div class="t-r-copy">
+          <div class="t-r-top">
+            <div class="t-r-tags">
+              <span class="t-dday" id="qDDay">손보 D-4</span>
+              <span class="t-r-exam" id="qResumeMeta">손해보험 · 1회</span>
+            </div>
+          </div>
+          <div class="t-r-eye">오늘의 합격 루틴</div>
+          <h2 id="qResumeT">이어 풀기</h2>
+          <p id="qResumeSub">1회 · 1번부터</p>
+          <button type="button" class="t-weak" id="qWeak" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="m16.4 7.6 4.6-4.6"/></svg><span>약점 복습 <b id="qWeakN">5문제</b></span></button>
         </div>
+        <span class="t-hero-art" aria-hidden="true">
+          <i class="t-hero-sh"></i>
+          <img class="t-hero-ic" src="/study-char.webp" width="360" height="531" alt="" decoding="async" fetchpriority="high">
+          <i class="t-spk s1">✦</i><i class="t-spk s2">✦</i>
+        </span>
       </div>
-      <div class="t-r-eye">오늘의 합격 루틴</div>
-      <h2 id="qResumeT">이어 풀기</h2>
-      <p id="qResumeSub">1회 · 1번부터</p>
-      <button type="button" class="t-weak" id="qWeak" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="m16.4 7.6 4.6-4.6"/></svg><span>약점 복습 <b id="qWeakN">5문제</b></span></button>
       <button type="button" class="t-cta" id="qResume"><span id="qResumeCta">이어서 풀기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
     </section>
 
@@ -5876,6 +5944,8 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
     var ph = DL.phase;
     if(ph !== "solve"){ drSliding = false; card.classList.remove("dr-in","dr-in-l","dr-out","dr-out-r"); }
     pick.hidden = (ph !== "pick");
+    /* 2026-12-25: OX 목록(과목 선택) 화면에만 오로라 배경 — 문제 카드 풀이 중에는 0%(정적) */
+    $("scrDrill").classList.toggle("pick-mode", ph === "pick");
     card.hidden = !(ph === "solve" || ph === "result" || ph === "load");
     grade.hidden = !(ph === "grade");
     foot.hidden = (ph !== "solve");
