@@ -33,6 +33,14 @@ const button = (action,label,cls='',attrs='') =>
   `<button type="button" class="${cls}" data-action="${action}" ${attrs}>${label}</button>`;
 const glyph=d=>`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const backIcon=glyph('M15 5l-7 7 7 7'),nextIcon=glyph('M9 5l7 7-7 7');
+/* 2026-12-25: 해설 카드 결과 캐릭터 — 홈·로그인과 같은 3D 클레이 열공 아줌마.
+   오답은 양팔로 X를 만들어 흔들고, 정답은 머리 위 O를 만들어 바운스한다.
+   투명 배경 WebP 2프레임(손·팔 움직임)을 같은 자리에서 교차 페이드한다. */
+const resultChar = right => `<span class="pe-res-char ${right?'pe-res-ok':'pe-res-no'}" aria-hidden="true">`+
+  `<img class="pe-res-ic" src="/result-char-${right?'right':'wrong'}-a.webp" width="290" height="440" alt="" decoding="async">`+
+  `<img class="pe-res-ic pe-res-ic-b" src="/result-char-${right?'right':'wrong'}-b.webp" width="290" height="440" alt="" decoding="async">`+
+  (right?'<i class="pe-res-spk s1">✦</i><i class="pe-res-spk s2">✦</i>':'')+
+  `</span>`;
 const meter = (n,total) => `<div class="pe-meter"><i style="width:${100*n/total}%"></i></div>`;
 const style = `
 #scrParts{background:linear-gradient(170deg,var(--ps),#f8fafc 300px);padding:0 0 calc(env(safe-area-inset-bottom) + 20px);color:#172139;word-break:keep-all;overflow-wrap:anywhere}
@@ -163,6 +171,29 @@ const style = `
  #scrParts .pe-opt:enabled:hover{border-color:var(--pc)}
  #scrParts :is(.pe-film,.is-start,.pe-nav button,.pe-controls button):enabled:hover{filter:brightness(1.055)}
 }
+/* 2026-12-25: 해설 카드 결과 캐릭터 — 오답 X 흔들림 / 정답 O 바운스 + 2프레임 손 움직임 */
+#scrParts .pe-res-line{align-items:center;gap:8px}
+#scrParts .pe-res-line .pe-res-t{flex:0 0 auto;line-height:1.25}
+#scrParts .pe-res-line .pe-chip{margin-left:auto}
+#scrParts .pe-res-char{position:relative;display:block;flex:0 0 auto;width:48px;height:72px;margin:-14px 4px -8px;pointer-events:none;transform-origin:50% 94%;will-change:transform}
+#scrParts .pe-res-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#scrParts .pe-res-ic-b{opacity:0}
+#scrParts .pe-res-no{animation:peResWobble 1.05s ease-in-out infinite}
+#scrParts .pe-res-no .pe-res-ic-b{animation:peResHand .56s linear infinite}
+#scrParts .pe-res-ok{animation:peResBounce .82s cubic-bezier(.3,.7,.4,1) infinite}
+#scrParts .pe-res-ok .pe-res-ic-b{animation:peResHand .44s linear infinite}
+#scrParts .pe-res-spk{position:absolute;display:block;font-style:normal;line-height:1;pointer-events:none;opacity:0;will-change:transform,opacity;text-shadow:0 0 5px rgba(255,255,255,.92)}
+#scrParts .pe-res-spk.s1{left:-7px;top:3px;font-size:11px;color:#FFC94D;animation:peResSpk 1.5s ease-in-out infinite}
+#scrParts .pe-res-spk.s2{right:-6px;top:16px;font-size:9px;color:#5BB8FF;animation:peResSpk 1.5s ease-in-out .55s infinite}
+@keyframes peResHand{0%,42%{opacity:0}50%,88%{opacity:1}96%,100%{opacity:0}}
+@keyframes peResWobble{0%,100%{transform:rotate(-6deg) translateY(0)}25%{transform:rotate(-2deg) translateY(-1px)}50%{transform:rotate(6deg) translateY(0)}75%{transform:rotate(2deg) translateY(-1px)}}
+@keyframes peResBounce{0%,100%{transform:translateY(0) scaleY(1)}30%{transform:translateY(-5px) scaleY(1.03)}55%{transform:translateY(0) scaleY(.97)}70%{transform:translateY(-2px)}}
+@keyframes peResSpk{0%,100%{opacity:0;transform:scale(.4) rotate(0deg)}35%{opacity:1;transform:scale(1.15) rotate(24deg)}65%{opacity:.7;transform:scale(.85) rotate(36deg)}80%,100%{opacity:0;transform:scale(.4) rotate(44deg)}}
+@media(prefers-reduced-motion:reduce){
+ #scrParts .pe-res-char{animation:none!important}
+ #scrParts .pe-res-ic-b{animation:none!important;opacity:0}
+ #scrParts .pe-res-spk{display:none}
+}
 `;
 
 export function createParts(el,subjects,read,save,go,back,home) {
@@ -264,7 +295,7 @@ export function createParts(el,subjects,read,save,go,back,home) {
           'pe-opt '+(status?(n===q.a?'pe-good':'pe-bad'):''),`data-choice="${n}" ${answered?'disabled':''}`);
       }).join('')}</div>
       ${answered?`<div class="pe-card pe-analysis" aria-live="polite">
-        <div class="pe-line"><b style="color:${right?'#047857':'#bc3147'}">${right?'정답이에요':'오답이에요'}</b><span class="pe-chip">정답 ${symbols[q.a]}</span></div>
+        <div class="pe-line pe-res-line"><b class="pe-res-t" style="color:${right?'#047857':'#bc3147'}">${right?'정답이에요':'오답이에요'}</b>${resultChar(right)}<span class="pe-chip">정답 ${symbols[q.a]}</span></div>
         ${button('movie',playIcon+'<span class="pe-film-t">해석 영상 보기</span>','pe-film')}
         ${q.m?`<div class="pe-key">${esc(q.m.f)}</div>`:''}
         <div style="margin-top:10px">${esc(q.e)}</div><div class="pe-alert"><strong>함정 체크</strong><br>${esc(q.c)}</div>

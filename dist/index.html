@@ -5141,7 +5141,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
   function loadLifePlayer(){
     if(!lifeModules)import("/case-media.js?v=20261221e").catch(function(){});
     if(!lifeModules)lifeModules=Promise.all([
-      import("./part-study.js?v=20261225a"), import("./part-lesson.js?v=20261225a")
+      import("./part-study.js?v=20261225i"), import("./part-lesson.js?v=20261225a")
     ]).then(function(mods){
       lifeStudy=mods[0]; lifeLesson=mods[1]; return mods;
     }).catch(function(error){lifeModules=null;throw error;});
@@ -8033,7 +8033,7 @@ var PENTS78 = [
     partUI.render(page);
   }
   function partModule(){
-    return import("./part-study.js?v=20261225a");
+    return import("./part-study.js?v=20261225i");
   }
   var partRequest=0;
   $("partGrid").addEventListener("pointerdown",function(e){
