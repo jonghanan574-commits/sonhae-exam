@@ -981,7 +981,7 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   @keyframes vodBar{0%,100%{height:4px;opacity:.45}50%{height:13px;opacity:1}}
 
   /* 판서(캔버스) */
-  .vodBoardWrap{position:relative;flex:1 1 auto;min-height:0;background:#F4F7FD;overflow:hidden}
+  .vodBoardWrap{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;background:radial-gradient(circle at 12% 6%,rgba(120,160,255,.16),rgba(120,160,255,0) 75%),radial-gradient(circle at 95% 92%,rgba(255,196,120,.14),rgba(255,196,120,0) 72%),linear-gradient(123deg,#FBFCFF 0%,#F4F7FD 45%,#EDF2FA 100%)}
   #vodBoard{position:absolute;inset:0;width:100%;height:100%;display:block}
   .vodBoardWrap{touch-action:manipulation;user-select:none;-webkit-user-select:none}
   .vodBoardWrap{cursor:pointer}
@@ -9286,7 +9286,7 @@ var PENTS78 = [
      브라우저에는 현재 페이지의 식별자와 순번만 넣고, 새로고침 전 기록은 재사용하지 않는다. */
   var navSession = Date.now().toString(36), navFrames = [], navIndex = 0, navFloor = 0;
   var navRestoring = false, navQueued = false, navClosing = null, navNative = false;
-  var navDialogs = ["lifeVod","omrSheet","resultSheet","installSheet","modal","lkFull","vod","login","adminSheet","docSheet","photoSheet"];
+  var navDialogs = ["lifeVod","omrSheet","resultSheet","installSheet","noteFilterSheet","modal","lkFull","vod","login","adminSheet","docSheet","photoSheet"];
   function navOn(id){ return $(id).classList.contains("on"); }
   function navView(){
     var screen = SCR.find(navOn), layers = [];
@@ -9432,6 +9432,9 @@ var PENTS78 = [
       }
     }
     if(navOn("photoSheet") && !has("photoSheet")) closeSheet("photo");
+    /* 2026-12-25: 오답노트 필터 시트도 뒤로가기 한 단계로 닫힌다(홈으로 튀며 시트가 남지 않게). */
+    if(navOn("noteFilterSheet") && !has("noteFilterSheet")) closeSheet("nf");
+    else if(has("noteFilterSheet") && !navOn("noteFilterSheet") && navOn("scrNotes")) openSheet("noteFilterSheet");
     if(!has("installSheet")) closeSheet("inst");
     if(!has("omrSheet")) closeSheet("omr");
     if(!has("resultSheet")) closeSheet("res");
@@ -9545,17 +9548,45 @@ var PENTS78 = [
       var v = navFrames[navIndex]; if(v && v.scroller === sc) v.top = 0;
     }catch(e){}
   }
+  /* 2026-12-25: '나가기'는 홈으로 튀지 않고 실제로 들어왔던 목록(회차 목록·세트 목록·홈)으로 돌아간다.
+     문항·영상·답안지 같은 중간 화면은 건너뛰고, 선택한 과목·탭·회차 범위는 그 화면 그대로 복원한다. */
+  function leaveListIndex(){
+    var target = navIndex - 1;
+    while(target > 0){
+      var v = navFrames[target];
+      if(v && !v.layers.length && (v.screen === "scrHome" || v.screen === "scrExams" ||
+        v.screen === "scrNotes" || v.screen === "scrStats" ||
+        (v.screen === "scrDrill" && !v.drill) ||
+        (v.screen === "scrParts" && v.parts && ["sets","find"].indexOf(v.parts.view) >= 0))) return target;
+      target--;
+    }
+    return Math.max(0, target);
+  }
+  function goBackAfterLeave(){
+    var target = leaveListIndex();
+    if(target === navIndex){ restoreView(target); return; }
+    var steps = Math.max(navFloor, target) - navIndex;
+    if(navNative && steps < 0){
+      exitTarget = target;
+      history.go(steps);
+      return;
+    }
+    restoreView(target);
+    navFrames.length = target + 1;
+    if(target < navFloor) navFloor = target;
+    writePosition(true);
+  }
   $("exitSolve").onclick = function(){
     leaveDialog.close();
     saveProgressBeforeLeave();
-    goHomeAfterLeave();
+    goBackAfterLeave();
   };
   function goBackOne(){
     // history.go/popstate 응답이 유실돼 잠긴 상태가 남으면 뒤로가기가 통째로 막히므로 스스로 푼다.
     if(navClosing !== null || exitTarget !== null){ navClosing = null; exitTarget = null; }
     if(leaveDialog.open || solvingNow()){ askToLeave(); return; }
-    // OX·핵심카드 채점 결과·채점 중 화면에서 뒤로가기는 홈으로
-    if(navOn("scrDrill") && (DL.phase === "result" || DL.phase === "grade")){ clearTimeout(DL.t2); goHomeAfterLeave(); return; }
+    // OX·핵심카드 채점 결과·채점 중 화면에서 뒤로가기는 들어왔던 목록(세트 선택·홈)으로
+    if(navOn("scrDrill") && (DL.phase === "result" || DL.phase === "grade")){ clearTimeout(DL.t2); goBackAfterLeave(); return; }
     if(navOn("scrDrill") && DL.phase === "load"){ dlOpenPick(DL.mode); return; }
     if(navIndex === 0){ goTab("home"); return; }
     if(navNative) history.back();
@@ -9668,16 +9699,30 @@ var PENTS78 = [
     var c = navigator.connection;
     return !(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || "")));
   }
-  idleLater(function(){
+  /* 2026-12-25: 스플래시 애니메이션이 끝난 뒤로 미룬다 — 첫 3.1초 안에 810KB part JSON 파싱·폰트
+     교체가 겹치면 스플래시(체크→+)가 끊겨 보였다. 스플래시가 사라진 다음 유휴 시간에 하나씩. */
+  function afterSplash(fn, delay){
+    function arm(){
+      var sp = document.getElementById("splash");
+      if(sp && sp.parentNode){ setTimeout(arm, 200); return; }
+      if(window.requestIdleCallback) requestIdleCallback(fn, {timeout:1500});
+      else setTimeout(fn, delay || 0);
+    }
+    setTimeout(arm, delay || 0);
+  }
+  afterSplash(function(){
     if(!lightNetwork()) return;
     var l = document.getElementById("pdFontCss");
     if(l){ try{ l.media = "all"; }catch(e){} }
-  }, 500);
-  idleLater(function(){
+  }, 250);
+  afterSplash(function(){
     if(!lightNetwork()) return;
     try{ partModule().then(function(mod){ return mod.prepareSubject(0); }).catch(function(){}); }catch(e){}
+  }, 650);
+  afterSplash(function(){
+    if(!lightNetwork()) return;
     try{ dlLoad("ox", 0).catch(function(){}); dlLoad("blank", 0).catch(function(){}); }catch(e){}
-  }, 400);
+  }, 1050);
 })();
 </script>
 <!-- ================= VOD JS ================= -->
@@ -10248,6 +10293,9 @@ var PENTS78 = [
     rate: 1, voice: true, sfx: snd.on, mode: "audio", lastPg: 1, lastSfx: -9, t: 0
   };
   var audio = null, board = null, bctx = null, BW = 0, BH = 0, dpr = 1;
+  /* 2026-12-25: 프레임이 밀리면(저사양 기기·소프트웨어 캔버스) 해상도를 한 단계씩 내려 60fps에 가깝게.
+     기본 상한 2배(2.5배→2배로 줄여도 글씨는 선명), 느리면 1.5→1.25배로 자동 하향. */
+  var dprCap = 2, fpsMark = 0, fpsCount = 0;
   var bg = null, rafId = 0;
   var vc = { base: 0, start: 0, running: false };
 
@@ -10281,7 +10329,7 @@ var PENTS78 = [
     var ctl=$("vodControls"), barStyle=getComputedStyle(ctl);
     if(ctl.classList.contains("away") && ctl.style.getPropertyValue("--bar-height")!==barStyle.height)
       ctl.style.setProperty("--bar-height",barStyle.height);
-    var w=wrap.clientWidth, h=wrap.clientHeight, ratio=Math.min(2.5,window.devicePixelRatio||1);
+    var w=wrap.clientWidth, h=wrap.clientHeight, ratio=Math.min(dprCap,window.devicePixelRatio||1);
     if(!w || !h)return;
     var cv=$("vodBoard"), drop=-parseFloat(barStyle.marginBottom);
     var newView=!board || BW!==w || dpr!==ratio || board.wide!==wide;
@@ -10297,8 +10345,7 @@ var PENTS78 = [
       if(cv.width!==pxW)cv.width=pxW;
       if(cv.height!==pxH)cv.height=pxH;
       bctx = cv.getContext("2d");
-      // 같은 화면 크기에서 다음 문항을 열 때 그라데이션 캔버스를 재사용한다.
-      if(!bg || bg.width!==pxW || bg.height!==pxH)bg=paintBg();
+      /* 2026-12-25: 배경 그라데이션은 .vodBoardWrap CSS로 옮겼다 — 매 프레임 전체 화면 비트맵 블릿 제거 */
     }
     // 긴 가로 화면에서도 배경과 터치 영역은 유지하고 판서만 가운데 모은다.
     // 양쪽 여백은 각각 최대 1/6, 작은 화면은 조작부 너비를 확보한다.
@@ -10398,7 +10445,6 @@ var PENTS78 = [
     if (!bctx || !board || (!st.opening && !st.ops.length)) return;
     bctx.setTransform(dpr, 0, 0, bctx.canvas.height / BH, 0, 0);
     bctx.clearRect(0, 0, BW, BH);
-    if (bg) bctx.drawImage(bg, 0, 0, BW, BH);
     bctx.save();
     bctx.translate((BW - board.W) / 2, 0);
 
@@ -10487,8 +10533,19 @@ var PENTS78 = [
     st.lastSfx = st.t - 1;
   }
 
+  function noteFrame(now) {
+    if (!fpsMark) { fpsMark = now; fpsCount = 0; return; }
+    if (++fpsCount < 40) return;
+    var avg = (now - fpsMark) / fpsCount;
+    fpsMark = now; fpsCount = 0;
+    if (avg > 23 && dprCap > 1.26) {
+      dprCap = Math.max(1.25, dprCap - 0.5);
+      resize();
+    }
+  }
   function frame() {
     if (!st.open || !st.playing) return;
+    noteFrame(performance.now());
     var t;
     if (st.mode === "audio" && audio) {
       t = audio.currentTime || 0;
@@ -10966,6 +11023,7 @@ var PENTS78 = [
     function openingFrame(){
       if(!st.open || st.opening!==q)return;
       var now=performance.now();
+      noteFrame(now);
       if(autoStart){
         filmLead=Math.min(6,filmLead+(now-openedAt)*st.rate/1000);
         drawAt(0);
