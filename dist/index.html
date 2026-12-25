@@ -2490,8 +2490,8 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome{--ink:#191F28;--line:#E5E8EB;color:#191F28;background:#F2F4F6;
   padding-bottom:calc(var(--tabh) + var(--sab) + 34px);letter-spacing:-.01em}
 /* ---------- 헤더 ---------- */
-#scrHome .h-top{position:sticky;top:0;z-index:20;padding-top:var(--sat);background:#F2F4F6;border:0;box-shadow:none;
-  -webkit-backdrop-filter:none;backdrop-filter:none}
+#scrHome .h-top{position:sticky;top:0;z-index:20;padding-top:var(--sat);background:rgba(242,244,246,.8);border:0;box-shadow:none;
+  -webkit-backdrop-filter:saturate(1.35) blur(16px);backdrop-filter:saturate(1.35) blur(16px)}
 #scrHome .h-top-in{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto;
   height:52px;padding:8px 20px 0}
 #scrHome .h-brand{display:flex;align-items:center;gap:0;min-width:0;margin-right:auto}
@@ -2513,7 +2513,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .h-acc svg{width:18px;height:18px}
 #scrHome #verBadge{display:none!important}
 /* ---------- 인사 · 진도 · 지표 ---------- */
-#scrHome .h-page{display:block;max-width:720px;margin:0 auto;padding:0 0 8px}
+#scrHome .h-page{position:relative;z-index:1;display:block;max-width:720px;margin:0 auto;padding:0 0 8px}
 #scrHome .t-hello{padding:14px 20px 0}
 #scrHome .t-hello h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.32;color:#191F28}
 #scrHome .t-pg{display:flex;align-items:center;gap:9px;margin-top:11px}
@@ -2527,16 +2527,41 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-meta{margin-top:9px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:#8B95A1}
 #scrHome .t-meta b{font-weight:600;color:#4E5968}
 #scrHome .t-meta i{font-style:normal;color:#C4CAD4}
-/* ---------- 이어 풀기 카드 ---------- */
-#scrHome .t-resume{margin:16px 16px 0;padding:18px;background:#fff;border-radius:22px;
+/* ---------- 이어 풀기 카드 → 오늘의 합격 루틴 카드 (2026-12-25) ---------- */
+#scrHome .t-resume{position:relative;overflow:hidden;margin:16px 16px 0;padding:17px 18px 18px;background:#fff;border-radius:22px;
   box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04)}
-#scrHome .t-r-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-#scrHome .t-chip{flex:0 0 auto;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:8px;
-  background:#E8F3FF;color:#1B64DA;font-size:11.5px;font-weight:700;letter-spacing:-.01em}
+#scrHome .t-resume::before{content:"";position:absolute;right:-46px;top:-62px;width:186px;height:186px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 52% 48%,rgba(124,196,255,.26),rgba(172,152,255,.14) 46%,rgba(255,255,255,0) 72%)}
+#scrHome .t-r-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#scrHome .t-r-tags{display:flex;align-items:center;gap:7px;min-width:0;padding-right:62px}
+#scrHome .t-dday{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px 0 8px;border-radius:8px;
+  background:linear-gradient(135deg,#3182F6,#4E6BFF);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:-.01em;
+  box-shadow:0 2px 6px rgba(49,130,246,.24)}
+#scrHome .t-dday::before{content:"";width:5px;height:5px;border-radius:50%;background:#B9F3FF;box-shadow:0 0 0 2px rgba(255,255,255,.28)}
+#scrHome .t-dday.today{background:linear-gradient(135deg,#F04452,#FF6B57);box-shadow:0 2px 6px rgba(240,68,82,.24)}
+#scrHome .t-dday.today::before{background:#FFE27A}
+#scrHome .t-dday.prep{background:#F1F3F7;color:#4E5968;box-shadow:none}
+#scrHome .t-dday.prep::before{background:#9AA7FF;box-shadow:none}
 #scrHome .t-r-exam{min-width:0;font-size:12px;font-weight:500;color:#8B95A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#scrHome .t-resume h2{margin:10px 0 0;font-size:25px;font-weight:800;letter-spacing:-.04em;color:#191F28;line-height:1.25;
+#scrHome .t-r-eye{position:relative;z-index:2;margin-top:12px;font-size:11px;font-weight:700;letter-spacing:-.01em;color:#7A89A6}
+#scrHome .t-r-eye::before{content:"\2726";margin-right:4px;color:#5B8CFF;font-size:10px}
+#scrHome .t-resume h2{position:relative;z-index:2;margin:4px 0 0;font-size:25px;font-weight:800;letter-spacing:-.04em;color:#191F28;line-height:1.25;
   word-break:keep-all}
-#scrHome .t-resume p{margin:3px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
+#scrHome .t-resume p{position:relative;z-index:2;margin:4px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
+/* 미니 3D 합격 방패 — 아이콘만 5.6초 주기로 둥실(translateY) */
+#scrHome .t-hero-art{position:absolute;right:14px;top:12px;z-index:1;width:58px;height:58px;pointer-events:none}
+#scrHome .t-hero-ic{position:relative;display:block;width:56px;height:56px;transform:translateY(0);
+  animation:tHeroFloat 5.6s ease-in-out infinite;will-change:transform}
+#scrHome .t-hero-sh{position:absolute;left:50%;bottom:4px;width:32px;height:7px;margin-left:-16px;border-radius:50%;
+  background:radial-gradient(ellipse at center,rgba(36,86,214,.26),rgba(36,86,214,0) 72%)}
+@keyframes tHeroFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+/* 약점 복습 — 틀린 문제 5개 이상일 때만 한 줄 */
+#scrHome .t-weak{position:relative;z-index:2;display:inline-flex;align-items:center;gap:5px;height:32px;margin-top:11px;padding:0 11px 0 9px;border:0;border-radius:10px;
+  background:#FFF1F3;color:#D92B5A;font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:-.02em;cursor:pointer}
+#scrHome .t-weak[hidden]{display:none!important}
+#scrHome .t-weak b{font-weight:800;color:#C81E4F}
+#scrHome .t-weak svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#scrHome .t-weak:active{background:#FFE3E8}
 #scrHome .t-cta{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:52px;margin-top:15px;padding:0;
   border:0;border-radius:14px;background:#3182F6;color:#fff;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.02em;
   box-shadow:0 2px 6px rgba(49,130,246,.22);cursor:pointer}
@@ -2617,6 +2642,43 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .tips .tw i{color:#8B95A1}
 #scrHome .tips .tw i svg{stroke:currentColor}
 #scrHome button:focus-visible,#login button:focus-visible{outline:3px solid #3182F6;outline-offset:2px}
+/* ---------- 2026-12-25: 홈 전용 오로라 · 반투명 원형 오브제 (홈 상단/바깥 여백에만 · 다른 화면 0%) ---------- */
+#scrHome .t-amb{position:absolute;left:0;right:0;top:0;z-index:0;height:430px;overflow:hidden;pointer-events:none;contain:layout paint}
+#scrHome .t-amb i,#scrHome .t-amb b{position:absolute;display:block;pointer-events:none;will-change:transform,opacity}
+#scrHome .t-amb .a1{left:-70px;top:-90px;width:330px;height:280px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(124,199,255,.46),rgba(124,199,255,0) 72%);
+  animation:tAmb1 10.5s ease-in-out infinite alternate}
+#scrHome .t-amb .a2{right:-90px;top:-80px;width:320px;height:270px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(118,231,199,.40),rgba(118,231,199,0) 72%);
+  animation:tAmb2 12s ease-in-out infinite alternate}
+#scrHome .t-amb .a3{left:18%;top:28px;width:310px;height:250px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(170,152,255,.34),rgba(170,152,255,0) 72%);
+  animation:tAmb3 9.2s ease-in-out infinite alternate}
+#scrHome .t-amb .o1{right:-34px;top:70px;width:150px;height:150px;border-radius:50%;
+  border:1.5px solid rgba(255,255,255,.85);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.34),rgba(255,255,255,.04) 62%);
+  box-shadow:inset 0 0 22px rgba(140,190,255,.25),0 6px 18px rgba(120,160,255,.10);
+  animation:tOrb1 11s ease-in-out infinite alternate}
+#scrHome .t-amb .o2{left:-52px;top:118px;width:104px;height:104px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.8);background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.3),rgba(255,255,255,.02) 65%);
+  animation:tOrb2 9.6s ease-in-out infinite alternate}
+#scrHome .t-amb .o3{right:84px;top:16px;width:64px;height:64px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.12);
+  animation:tOrb3 12s ease-in-out infinite alternate}
+@keyframes tAmb1{from{transform:translate3d(0,0,0);opacity:.72}to{transform:translate3d(22px,12px,0) scale(1.06);opacity:1}}
+@keyframes tAmb2{from{transform:translate3d(0,0,0);opacity:.68}to{transform:translate3d(-24px,10px,0) scale(1.07);opacity:.98}}
+@keyframes tAmb3{from{transform:translate3d(0,0,0);opacity:.6}to{transform:translate3d(14px,-10px,0) scale(1.05);opacity:.92}}
+@keyframes tOrb1{from{transform:translate3d(0,0,0);opacity:.7}to{transform:translate3d(-10px,8px,0);opacity:.95}}
+@keyframes tOrb2{from{transform:translate3d(0,0,0);opacity:.6}to{transform:translate3d(10px,-6px,0);opacity:.9}}
+@keyframes tOrb3{from{transform:translate3d(0,0,0);opacity:.55}to{transform:translate3d(-8px,6px,0);opacity:.88}}
+@media (prefers-reduced-motion:reduce){
+  #scrHome .t-amb i,#scrHome .t-amb b,#scrHome .t-hero-ic{animation:none!important}
+}
+/* 스플래시·로그인·영상 해설·시트가 홈 위를 덮고 있으면 멈춘다(다른 화면은 #scrHome 자체가 display:none) */
+html.launch #scrHome .t-amb i,html.launch #scrHome .t-amb b,html.launch #scrHome .t-hero-ic,
+body:has(#login.on) #scrHome .t-amb i,body:has(#login.on) #scrHome .t-amb b,body:has(#login.on) #scrHome .t-hero-ic,
+body:has(#vod.on) #scrHome .t-amb i,body:has(#vod.on) #scrHome .t-amb b,body:has(#vod.on) #scrHome .t-hero-ic,
+body:has(#lifeVod.on) #scrHome .t-amb i,body:has(#lifeVod.on) #scrHome .t-amb b,body:has(#lifeVod.on) #scrHome .t-hero-ic,
+body:has(.sheet.on) #scrHome .t-amb i,body:has(.sheet.on) #scrHome .t-amb b,body:has(.sheet.on) #scrHome .t-hero-ic{animation-play-state:paused}
 /* ---------- 5칸 탭바 · 중앙 카메라 (01 토스형) ---------- */
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-start;
   height:calc(84px + var(--sab));max-width:720px;margin-inline:auto;padding:8px 6px var(--sab);
@@ -2740,6 +2802,10 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
 
 <!-- ============ HOME · 01 토스 홈 리스트형 (2026-12-24) ============ -->
 <section class="screen on" id="scrHome">
+  <div class="t-amb" aria-hidden="true">
+    <i class="a1"></i><i class="a2"></i><i class="a3"></i>
+    <b class="o1"></b><b class="o2"></b><b class="o3"></b>
+  </div>
   <header class="h-top">
     <div class="h-top-in">
       <div class="h-brand">
@@ -2764,13 +2830,36 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
       <div class="t-meta" id="heroStats"></div>
     </section>
 
-    <section class="t-resume">
+    <section class="t-resume" id="tRoutine" aria-label="오늘의 합격 루틴">
+      <span class="t-hero-art" aria-hidden="true">
+        <i class="t-hero-sh"></i>
+        <svg class="t-hero-ic" viewBox="0 0 64 64" focusable="false">
+          <defs>
+            <linearGradient id="tShRim" x1="10" y1="5" x2="54" y2="59" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#E4F3FF"/><stop offset=".42" stop-color="#7BB9FF"/><stop offset="1" stop-color="#2B55E0"/></linearGradient>
+            <linearGradient id="tShFill" x1="16" y1="10" x2="50" y2="54" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7CC6FF"/><stop offset=".46" stop-color="#3B82F6"/><stop offset="1" stop-color="#1D44C9"/></linearGradient>
+            <linearGradient id="tShGloss" x1="32" y1="7" x2="32" y2="34" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".62"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+            <linearGradient id="tStarG" x1="48" y1="4" x2="60" y2="16" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF3A8"/><stop offset="1" stop-color="#FFB21C"/></linearGradient>
+          </defs>
+          <path d="M32 4.6 53 12v15.5c0 13.7-8.6 23.5-21 29-12.4-5.5-21-15.3-21-29V12L32 4.6Z" fill="url(#tShRim)"/>
+          <path d="M32 8.4 49.6 14.6v12.8c0 11.4-7 19.6-17.6 24.4-10.6-4.8-17.6-13-17.6-24.4V14.6L32 8.4Z" fill="url(#tShFill)"/>
+          <path d="M32 8.4 49.6 14.6v12.8c0 2.1-.2 4-.7 5.9-3.2-9.8-12.2-16.4-24.5-17.7v-1L32 8.4Z" fill="url(#tShGloss)"/>
+          <path d="M15.4 15.6 32 9.6" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M24 33.5 29.6 39.1 40.8 27.4" fill="none" stroke="#1740B8" stroke-opacity=".35" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M24 32.3 29.6 37.9 40.8 26.2" fill="none" stroke="#FFFFFF" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M53.2 5.6c.45 3 1.2 3.75 4.2 4.2-3 .45-3.75 1.2-4.2 4.2-.45-3-1.2-3.75-4.2-4.2 3-.45 3.75-1.2 4.2-4.2Z" fill="url(#tStarG)"/>
+          <circle cx="47.2" cy="7.4" r="1.25" fill="#FFE27A"/>
+        </svg>
+      </span>
       <div class="t-r-top">
-        <span class="t-chip" id="qResumeT">이어 풀기</span>
-        <span class="t-r-exam" id="qResumeMeta">손해보험 · 1회</span>
+        <div class="t-r-tags">
+          <span class="t-dday" id="qDDay">손보 D-4</span>
+          <span class="t-r-exam" id="qResumeMeta">손해보험 · 1회</span>
+        </div>
       </div>
-      <h2 id="qResumeSub">1회 · 1번부터</h2>
-      <p id="qResumeNote">1회 1번부터 가볍게 시작해요</p>
+      <div class="t-r-eye">오늘의 합격 루틴</div>
+      <h2 id="qResumeT">이어 풀기</h2>
+      <p id="qResumeSub">1회 · 1번부터</p>
+      <button type="button" class="t-weak" id="qWeak" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="m16.4 7.6 4.6-4.6"/></svg><span>약점 복습 <b id="qWeakN">5문제</b></span></button>
       <button type="button" class="t-cta" id="qResume"><span id="qResumeCta">이어서 풀기</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></button>
     </section>
 
@@ -3862,6 +3951,35 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
     for(var r in bms){ if(bms[r]) n += Object.keys(bms[r]).length; }
     return n;
   }
+  /* 2026-12-25: 다음 시험 D-Day — KST 기준 자동 계산. 손보 14차 12/29 · 15차 12/30 시험일이 모두 지나면 '2027년 1분기 대비'로 바뀐다(지난 D-0/-1 금지). */
+  var EXAM_SCHEDULE = [
+    {label:"손보", date:"2026-12-29"},
+    {label:"손보", date:"2026-12-30"}
+  ];
+  function kstDayNum(){
+    var s = "";
+    try{ s = new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); }catch(e){}
+    var p = String(s).split("-");
+    if(p.length === 3 && p[0].length === 4) return Date.UTC(+p[0], +p[1]-1, +p[2]) / 86400000;
+    var d = new Date();
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  }
+  function examDDayInfo(){
+    var today = kstDayNum();
+    for(var i=0;i<EXAM_SCHEDULE.length;i++){
+      var q = EXAM_SCHEDULE[i].date.split("-");
+      var day = Date.UTC(+q[0], +q[1]-1, +q[2]) / 86400000;
+      if(day - today >= 0) return {label:EXAM_SCHEDULE[i].label, days:day - today};
+    }
+    return null;
+  }
+  function renderExamDDay(){
+    var el = $("qDDay"); if(!el) return;
+    var info = examDDayInfo();
+    if(!info){ el.textContent = "2027년 1분기 대비"; el.className = "t-dday prep"; }
+    else if(info.days === 0){ el.textContent = info.label + " D-DAY"; el.className = "t-dday today"; }
+    else { el.textContent = info.label + " D-" + info.days; el.className = "t-dday"; }
+  }
   function renderHome(){
     var t = totals(), total = ROUNDS*TOTAL;
     var pct = Math.min(100, Math.round(t.answered/total*100));
@@ -3874,38 +3992,54 @@ body:has(#scrHome.on) #tabbar{background:#fff;border-color:#E8EBED;box-shadow:no
       '<span>평균 점수 <b>'+(t.n?avg+'점':'–')+'</b></span><i>·</i>'+
       '<span>동시 합격 <b>'+t.pass+'회</b></span>';
 
-    /* 바로 풀기 / 이어 풀기 — 풀이 기록이 전혀 없으면 '바로 풀기' (2026-12-16)
+    /* 2026-12-25: '오늘의 합격 루틴' 카드 — 유저 상태에 따라 문구/목적이 바뀐다.
+       · 처음 방문(진도 0~1% & 진행 중인 회차 0문항): 첫 모의고사 도전 / 손해보험 1회부터 가볍게 시작해요 / 시작하기
+       · 이어 풀 회차가 있음: 이어 풀기 / {회차}회 · {문항}번부터 / 이어서 풀기
        이어 풀기는 마지막으로 보던 번호(state.lastQ)부터 연다. 그 번호가 없으면 다음 안 푼 문항부터. */
-    var r0 = state.last || 1, s0 = rs(r0), a0 = answered(r0);
+    var lastR = state.last || 1;
     var hasRec = t.answered > 0;
+    var ansLast = answered(lastR);
+    var firstMode = !hasRec || (pct <= 1 && ansLast === 0);
+    var r0 = lastR, s0 = rs(r0), a0 = ansLast;
     if(hasRec && a0 === 0){
       for(var rr0 = ROUNDS; rr0 >= 1; rr0--){
         if(answered(rr0) > 0){ r0 = rr0; s0 = rs(r0); a0 = answered(r0); break; }
       }
     }
-    if(!hasRec){ r0 = 1; s0 = rs(1); a0 = 0; }
+    if(firstMode){ r0 = 1; s0 = rs(1); a0 = 0; }
     var resumeQ = 0;
-    if(hasRec && a0 > 0 && !graded(r0)){
+    if(hasRec && !firstMode && a0 > 0 && !graded(r0)){
       var firstOpen = s0.answers.indexOf(null);
       var savedQ = (r0 === state.last && typeof state.lastQ === "number" &&
         state.lastQ >= 0 && state.lastQ < TOTAL) ? state.lastQ : -1;
       resumeQ = savedQ >= 0 ? savedQ : (firstOpen < 0 ? 0 : firstOpen);
     }
-    if($("qResumeT")) $("qResumeT").textContent = hasRec ? "이어 풀기" : "바로 풀기";
+    if($("qResumeT")) $("qResumeT").textContent = firstMode ? "첫 모의고사 도전" : "이어 풀기";
     var sub0;
-    if(!hasRec) sub0 = "1회 · 1번부터";
+    if(firstMode) sub0 = (isLife()?"생명보험":"손해보험") + " 1회부터 가볍게 시작해요";
     else if(graded(r0)) sub0 = r0 + "회 · 복습하기";
     else sub0 = r0 + "회 · " + (resumeQ + 1) + "번부터";
-    $("qResumeSub").textContent = sub0;
-    var lastPart=hasRec && r0===state.last ? validSubject(state.lastSubject) : "all";
-    if(lastPart!=="all") $("qResumeSub").textContent=r0+"회 · "+SUBJ[lastPart]+" · "+(state.lastQ+1)+"번";
+    var lastPart = hasRec && !firstMode && r0===state.last ? validSubject(state.lastSubject) : "all";
+    if(lastPart!=="all") sub0 = r0+"회 · "+SUBJ[lastPart]+" · "+(state.lastQ+1)+"번";
+    if($("qResumeSub")) $("qResumeSub").textContent = sub0;
     if($("qResumeMeta")) $("qResumeMeta").textContent = (isLife()?"생명보험":"손해보험") + " · " + r0 + "회";
-    if($("qResumeNote")) $("qResumeNote").textContent = !hasRec ? "1회 1번부터 가볍게 시작해요"
-      : (graded(r0) ? "채점이 끝난 회차를 다시 복습해요" : "지난번 멈춘 " + (resumeQ + 1) + "번 문제부터 이어서 풀어요");
-    if($("qResumeCta")) $("qResumeCta").textContent = hasRec ? "이어서 풀기" : "바로 풀기";
+    if($("qResumeCta")) $("qResumeCta").textContent = firstMode ? "시작하기" : "이어서 풀기";
     $("qResume").onclick = function(){
+      if(firstMode){ openQ(1, 0, "all"); return; }
       openQ(r0,lastPart!=="all"?state.lastQ:(graded(r0)?0:resumeQ),lastPart);
     };
+    /* 약점 복습 — 틀린 문제가 5개 이상 쌓였을 때만 카드 안에 한 줄로 */
+    var weakQ = $("qWeak");
+    if(weakQ){
+      if(t.wrong >= 5){
+        weakQ.hidden = false;
+        if($("qWeakN")) $("qWeakN").textContent = t.wrong + "문제";
+        weakQ.onclick = function(){ noteTab = "wrong"; noteFilter = "all"; syncNoteSeg(); goTab("notes"); };
+      } else {
+        weakQ.hidden = true; weakQ.onclick = null;
+      }
+    }
+    renderExamDDay();
     $("quickType").textContent=(isLife()?"생명보험":"손해보험")+" · "+TOTAL+"문항";
     $("qExam").onclick=function(){ if(!lgGate()) return; openExam(examKind,true); };   /* 2026-12-23: 실전 모드(50문항)는 시작 전에 로그인 */
     $("qVod").onclick=openVodPicker;
