@@ -2494,12 +2494,12 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
    ===================================================================== */
 :root{--tabh:84px}
 #scrHome{--ink:#191F28;--line:#E5E8EB;color:#191F28;background:#F2F4F6;
-  padding-bottom:calc(var(--tabh) + var(--sab) + 34px);letter-spacing:-.01em}
+  padding-bottom:calc(var(--tabh) + var(--sab) + 62px);letter-spacing:-.01em} /* 2026-12-25: 돌출된 사진 AI 해설 버튼(탭바 위 24px)까지 충분히 비우도록 하단 여백 +28px */
 /* ---------- 헤더 ---------- */
 #scrHome .h-top{position:sticky;top:0;z-index:20;padding-top:var(--sat);background:rgba(242,244,246,.8);border:0;box-shadow:none;
   -webkit-backdrop-filter:saturate(1.35) blur(16px);backdrop-filter:saturate(1.35) blur(16px)}
 #scrHome .h-top-in{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:720px;margin:0 auto;
-  height:52px;padding:8px 20px 0}
+  height:48px;padding:6px 20px 0} /* 2026-12-25: 첫 화면에 핵심 암기 OX 카드까지 온전히 보이게 상단 간격 4px 축소 */
 #scrHome .h-brand{display:flex;align-items:center;gap:0;min-width:0;margin-right:auto}
 #scrHome .h-logo{display:none}
 #scrHome .h-bt{line-height:1.2;min-width:0}
@@ -2520,7 +2520,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome #verBadge{display:none!important}
 /* ---------- 인사 · 진도 · 지표 ---------- */
 #scrHome .h-page{position:relative;z-index:1;display:block;max-width:720px;margin:0 auto;padding:0 0 8px}
-#scrHome .t-hello{padding:14px 20px 0}
+#scrHome .t-hello{padding:10px 20px 0}
 #scrHome .t-hello h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.32;color:#191F28}
 #scrHome .t-pg{display:flex;align-items:center;gap:9px;margin-top:11px}
 #scrHome .t-pg b{flex:0 0 auto;font-size:12.5px;font-weight:700;color:#3182F6;letter-spacing:-.01em;white-space:nowrap}
@@ -2534,7 +2534,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-meta b{font-weight:600;color:#4E5968}
 #scrHome .t-meta i{font-style:normal;color:#C4CAD4}
 /* ---------- 이어 풀기 카드 → 오늘의 합격 루틴 카드 (2026-12-25) ---------- */
-#scrHome .t-resume{position:relative;overflow:hidden;margin:16px 16px 0;padding:17px 18px 18px;background:#fff;border-radius:22px;
+#scrHome .t-resume{position:relative;overflow:hidden;margin:12px 16px 0;padding:14px 18px 14px;background:#fff;border-radius:22px;
   box-shadow:0 1px 2px rgba(25,31,40,.04),0 6px 16px rgba(25,31,40,.04)}
 #scrHome .t-resume::before{content:"";position:absolute;right:-46px;top:-62px;width:186px;height:186px;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 52% 48%,rgba(124,196,255,.26),rgba(172,152,255,.14) 46%,rgba(255,255,255,0) 72%)}
@@ -2551,7 +2551,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-dday.prep{background:#F1F3F7;color:#4E5968;box-shadow:none}
 #scrHome .t-dday.prep::before{background:#9AA7FF;box-shadow:none}
 #scrHome .t-r-exam{min-width:0;font-size:12px;font-weight:500;color:#8B95A1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#scrHome .t-r-eye{position:relative;z-index:2;margin-top:12px;font-size:11px;font-weight:700;letter-spacing:-.01em;color:#7A89A6}
+#scrHome .t-r-eye{position:relative;z-index:2;margin-top:10px;font-size:11px;font-weight:700;letter-spacing:-.01em;color:#7A89A6}
 #scrHome .t-r-eye::before{content:"\2726";margin-right:4px;color:#5B8CFF;font-size:10px}
 #scrHome .t-resume h2{position:relative;z-index:2;margin:4px 0 0;font-size:25px;font-weight:800;letter-spacing:-.04em;color:#191F28;line-height:1.25;
   word-break:keep-all}
@@ -2586,15 +2586,15 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-weak b{font-weight:800;color:#C81E4F}
 #scrHome .t-weak svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #scrHome .t-weak:active{background:#FFE3E8}
-#scrHome .t-cta{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:52px;margin-top:15px;padding:0;
+#scrHome .t-cta{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:48px;margin-top:12px;padding:0;
   border:0;border-radius:14px;background:#3182F6;color:#fff;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:-.02em;
   box-shadow:0 2px 6px rgba(49,130,246,.22);cursor:pointer}
 #scrHome .t-cta svg{width:19px;height:19px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #scrHome .t-cta:active{transform:scale(.99)}
 /* ---------- 리스트 카드 · 62px 행 ---------- */
-#scrHome .t-list{margin:12px 16px 0;padding:4px 0;background:#fff;border-radius:22px;
+#scrHome .t-list{margin:10px 16px 0;padding:4px 0;background:#fff;border-radius:22px;
   box-shadow:0 1px 2px rgba(25,31,40,.04)}
-#scrHome .t-row{position:relative;display:flex;align-items:center;gap:13px;width:100%;height:62px;margin:0;padding:0 16px 0 14px;
+#scrHome .t-row{position:relative;display:flex;align-items:center;gap:13px;width:100%;height:60px;margin:0;padding:0 16px 0 14px;
   border:0;border-radius:0;background:none;box-shadow:none;font-family:inherit;text-align:left;color:#191F28;cursor:pointer}
 #scrHome .t-row + .t-row:before{content:"";position:absolute;left:65px;right:16px;top:0;height:1px;background:#F2F4F6}
 #scrHome .t-row:active{background:#F7F8FA}
@@ -5141,7 +5141,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
   function loadLifePlayer(){
     if(!lifeModules)import("/case-media.js?v=20261221e").catch(function(){});
     if(!lifeModules)lifeModules=Promise.all([
-      import("./part-study.js?v=20261225i"), import("./part-lesson.js?v=20261225a")
+      import("./part-study.js?v=20261225j"), import("./part-lesson.js?v=20261225a")
     ]).then(function(mods){
       lifeStudy=mods[0]; lifeLesson=mods[1]; return mods;
     }).catch(function(error){lifeModules=null;throw error;});
@@ -8033,7 +8033,7 @@ var PENTS78 = [
     partUI.render(page);
   }
   function partModule(){
-    return import("./part-study.js?v=20261225i");
+    return import("./part-study.js?v=20261225j");
   }
   var partRequest=0;
   $("partGrid").addEventListener("pointerdown",function(e){

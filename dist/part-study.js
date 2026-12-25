@@ -175,7 +175,8 @@ const style = `
 #scrParts .pe-res-line{align-items:center;gap:8px}
 #scrParts .pe-res-line .pe-res-t{flex:0 0 auto;line-height:1.25}
 #scrParts .pe-res-line .pe-chip{margin-left:auto}
-#scrParts .pe-res-char{position:relative;display:block;flex:0 0 auto;width:48px;height:72px;margin:-14px 4px -8px;pointer-events:none;transform-origin:50% 94%;will-change:transform}
+/* 2026-12-25: 결과 캐릭터 48×72 → 62×94(약 1.30배) — X/O 포즈·표정이 또렷하게. 위 -14px·아래 -8px 마진은 유지해 카드 상단·해석 영상 버튼과의 여백을 그대로 둔다. */
+#scrParts .pe-res-char{position:relative;display:block;flex:0 0 auto;width:62px;height:94px;margin:-14px 4px -8px;pointer-events:none;transform-origin:50% 94%;will-change:transform}
 #scrParts .pe-res-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #scrParts .pe-res-ic-b{opacity:0}
 #scrParts .pe-res-no{animation:peResWobble 1.05s ease-in-out infinite}
