@@ -62,6 +62,23 @@ CREATE TABLE IF NOT EXISTS photo_explain_usage (
   PRIMARY KEY (uid, day)
 );
 
+-- 관리자 2차 인증 3×3 패턴 (2026-12-25) — 평문 없이 salt + HMAC-SHA256(AUTH_SECRET, salt:pattern) 해시만 저장
+--   id: 관리자 아이디(ADMIN_ID, 기본 ilhajob79). 최초 1회 1차 통과 뒤 2회 입력(확인)으로 등록된다.
+CREATE TABLE IF NOT EXISTS admin_pattern (
+  id TEXT PRIMARY KEY,
+  hash TEXT NOT NULL,
+  salt TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+-- 관리자 로그인 실패 횟수·잠금 (2026-12-25) — k = 'ip:<CF-Connecting-IP>'. 연속 5회 실패 → 15분 잠금.
+CREATE TABLE IF NOT EXISTS admin_auth_guard (
+  k TEXT PRIMARY KEY,
+  fails INTEGER NOT NULL DEFAULT 0,
+  locked_until INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind, created_at);
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);

@@ -111,19 +111,31 @@ let adminCookie = "", adminRememberCookie = "";
   const wrong = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: "wrong" }) }), env);
   eq(wrong.status, 401, "wrong password rejected");
 
-  const normal = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  const dNormal = await jsonBody(normal);
-  ok(dNormal.ok === true, "admin login ok (default)");
-  eq(maxAgeOf(cookieFull(normal, "sonhae_admin")), 12 * 60 * 60, "default admin cookie Max-Age 12h");
-  eq(dNormal.remember, false, "default remember=false");
-  adminCookie = "sonhae_admin=" + cookiesOf(normal).sonhae_admin;
+  /* 1차(아이디·비밀번호) → 2차(3×3 패턴) 전체 통과 헬퍼 — 최초 호출은 패턴 등록(setup), 이후는 검증(verify) */
+  const PATTERN = [0, 1, 2, 5];
+  async function fullAdminLogin(remember, ip) {
+    const login = await workerFetch(req("/api/admin/login", { method: "POST", headers: { "CF-Connecting-IP": ip }, body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW, remember: !!remember }) }), env);
+    const d = await jsonBody(login);
+    if (!d || !d.ok || d.stage !== "pattern") return { login, d, res: login, dd: d };
+    const pend = "sonhae_admp2=" + cookiesOf(login).sonhae_admp2;
+    const url = d.needsSetup ? "/api/admin/pattern/setup" : "/api/admin/pattern/verify";
+    const body = d.needsSetup ? { pattern: PATTERN, confirm: PATTERN } : { pattern: PATTERN };
+    const res = await workerFetch(req(url, { method: "POST", headers: { "CF-Connecting-IP": ip, Cookie: pend }, body: JSON.stringify(body) }), env);
+    return { login, d, res, dd: await jsonBody(res) };
+  }
 
-  const rem = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW, remember: true }) }), env);
-  const dRem = await jsonBody(rem);
-  ok(dRem.ok === true, "admin login ok (remember)");
-  eq(maxAgeOf(cookieFull(rem, "sonhae_admin")), 30 * 24 * 60 * 60, "remember cookie Max-Age 30d");
-  eq(dRem.remember, true, "remember=true echoed");
-  adminRememberCookie = "sonhae_admin=" + cookiesOf(rem).sonhae_admin;
+  const normal = await fullAdminLogin(false, "198.51.100.21");
+  ok(normal.d.ok === true && normal.d.stage === "pattern" && normal.d.remember === false, "admin password ok → pattern step (default remember=false)");
+  ok(normal.dd && normal.dd.ok === true, "admin login ok after pattern (default)");
+  eq(maxAgeOf(cookieFull(normal.res, "sonhae_admin")), 12 * 60 * 60, "default admin cookie Max-Age 12h");
+  eq(normal.dd.remember, false, "default remember=false echoed");
+  adminCookie = "sonhae_admin=" + cookiesOf(normal.res).sonhae_admin;
+
+  const rem = await fullAdminLogin(true, "198.51.100.22");
+  ok(rem.dd && rem.dd.ok === true, "admin login ok after pattern (remember)");
+  eq(maxAgeOf(cookieFull(rem.res, "sonhae_admin")), 30 * 24 * 60 * 60, "remember cookie Max-Age 30d");
+  eq(rem.dd.remember, true, "remember=true echoed");
+  adminRememberCookie = "sonhae_admin=" + cookiesOf(rem.res).sonhae_admin;
 }
 
 /* ---------- 2. /api/admin/refresh 슬라이딩 연장 ---------- */

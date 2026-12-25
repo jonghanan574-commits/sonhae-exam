@@ -1623,6 +1623,10 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .sh-pri:active{transform:scale(.99)}
   .sh-pri[disabled]{opacity:.65;cursor:default}
   .adm-note{margin:11px 0 0;font-size:10px;font-weight:700;color:#93A6AF;line-height:1.6;text-align:center;letter-spacing:-.01em}
+  /* 관리자 2차 인증 — 3×3 패턴 (2026-12-25) */
+  .adm-pat{display:flex;justify-content:center;margin:12px 0 4px}
+  .adm-pat svg{width:min(272px,72vw);height:auto;aspect-ratio:1/1;display:block;background:#F7FAFC;border:1.4px solid #E2ECF2;border-radius:18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+  .adm-pat-head{font-size:11.5px;font-weight:800;color:#5A7280;text-align:center;margin:12px 0 0;letter-spacing:-.01em}
   .adm-on{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;width:100%;margin:14px auto 0;padding:15px 14px;border-radius:15px;
     background:#F0FBF8;border:1px solid #C9EFE3}
   .adm-on .dot{width:8px;height:8px;margin:0 auto;border-radius:50%;background:#0E9F6E;box-shadow:0 0 0 4px rgba(14,159,110,.15)}
@@ -9423,10 +9427,171 @@ var PENTS78 = [
   }
 
   /* ---- 관리자 ---- */
+  /* 2026-12-25: 관리자 2차 인증 — 3×3 패턴 (아이디·비밀번호 통과 후 서버 검증) */
+  var lgAdmPat = null;      /* {needsSetup, step:1|2, first:[]} — 패턴 단계일 때만 값이 있다 */
+  var lgAdmPad = null, lgAdmLockT = null, lgAdmBusy = false;
+  function lgAdmFmtLeft(sec){ sec = Math.max(1, Math.floor(sec)); return sec < 60 ? (sec + "초") : (Math.ceil(sec / 60) + "분"); }
+  function lgAdmSetErr(msg){
+    var e = $("admErr"); if(!e) return;
+    e.textContent = msg || "";
+    if(msg) e.classList.add("on"); else e.classList.remove("on");
+  }
+  function lgAdmMakePad(host, onDone){
+    var NODES = [[50,50],[150,50],[250,50],[50,150],[150,150],[250,150],[50,250],[150,250],[250,250]];
+    var seq = [], drawing = false, last = null, locked = false;
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 300 300");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "3x3 패턴 입력");
+    host.appendChild(svg);
+    function at(e){
+      var r = svg.getBoundingClientRect() || { left: 0, top: 0, width: 1, height: 1 };
+      var w = r.width || 1, h = r.height || 1;
+      return { x: (e.clientX - r.left) / w * 300, y: (e.clientY - r.top) / h * 300 };
+    }
+    function addAlong(prev, cur){
+      var a = prev || cur;
+      var dx = cur.x - a.x, dy = cur.y - a.y;
+      var len2 = dx * dx + dy * dy;
+      var hits = [];
+      for (var i = 0; i < 9; i++) {
+        if (seq.indexOf(i) >= 0) continue;
+        var t = len2 ? ((NODES[i][0] - a.x) * dx + (NODES[i][1] - a.y) * dy) / len2 : 0;
+        t = Math.max(0, Math.min(1, t));
+        var d = Math.sqrt(Math.pow(NODES[i][0] - (a.x + t * dx), 2) + Math.pow(NODES[i][1] - (a.y + t * dy), 2));
+        if (d <= 30) hits.push({ i: i, t: t });
+      }
+      hits.sort(function(p, q){ return p.t - q.t; });
+      for (var k = 0; k < hits.length; k++) if (seq.indexOf(hits[k].i) < 0) seq.push(hits[k].i);
+    }
+    function draw(cur){
+      var s = "";
+      if (seq.length) {
+        var pts = [];
+        for (var i = 0; i < seq.length; i++) pts.push(NODES[seq[i]][0] + "," + NODES[seq[i]][1]);
+        if (cur) pts.push(cur.x.toFixed(1) + "," + cur.y.toFixed(1));
+        s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#0EA5E9" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
+      }
+      for (var j = 0; j < 9; j++) {
+        var on = seq.indexOf(j) >= 0;
+        s += '<circle cx="' + NODES[j][0] + '" cy="' + NODES[j][1] + '" r="' + (on ? 17 : 11) + '" fill="' + (on ? "#0EA5E9" : "#CBD5E1") + '"/>';
+      }
+      svg.innerHTML = s;
+    }
+    function down(e){
+      if (locked) return;
+      e.preventDefault();
+      drawing = true; seq = [];
+      last = at(e);
+      addAlong(last, last);
+      draw(last);
+      try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+    }
+    function move(e){
+      if (!drawing || locked) return;
+      e.preventDefault();
+      var p = at(e);
+      addAlong(last, p);
+      last = p;
+      draw(p);
+    }
+    function up(e){
+      if (!drawing) return;
+      drawing = false;
+      try { svg.releasePointerCapture(e.pointerId); } catch (x) {}
+      var out = seq.slice();
+      draw(null);
+      setTimeout(function(){ if (!drawing) { seq = []; draw(null); } }, 220);
+      onDone(out);
+    }
+    function cancel(){
+      drawing = false; seq = []; last = null;
+      draw(null);
+    }
+    svg.addEventListener("pointerdown", down);
+    svg.addEventListener("pointermove", move);
+    svg.addEventListener("pointerup", up);
+    svg.addEventListener("pointercancel", cancel);
+    draw(null);
+    return { clear: cancel, lock: function(v){ locked = !!v; cancel(); } };
+  }
+  function lgAdmPatLock(sec){
+    if(lgAdmLockT) clearInterval(lgAdmLockT);
+    if(lgAdmPad && lgAdmPad.lock) lgAdmPad.lock(true);
+    var left = Math.max(1, Math.floor(sec));
+    function paint(){ lgAdmSetErr("연속 5회 실패로 잠겼습니다. " + lgAdmFmtLeft(left) + " 뒤 다시 시도해 주세요."); }
+    paint();
+    lgAdmLockT = setInterval(function(){
+      left -= 1;
+      if(left <= 0){ clearInterval(lgAdmLockT); lgAdmLockT = null; if(lgAdmPad && lgAdmPad.lock) lgAdmPad.lock(false); lgAdmSetErr("잠금이 풀렸습니다. 패턴을 다시 그려 주세요."); return; }
+      paint();
+    }, 1000);
+  }
+  function lgAdmPatHead(txt){ var h = $("admPatHead"); if(h) h.textContent = txt; }
+  function lgAdmPatSeq(seq){
+    if(lgAdmBusy || !lgAdmPat) return;
+    if(seq.length < 4){ lgAdmSetErr("패턴은 4점 이상 이어서 그려 주세요."); if(lgAdmPad && lgAdmPad.clear) lgAdmPad.clear(); return; }
+    if(lgAdmPat.needsSetup && lgAdmPat.step === 1){
+      lgAdmPat.first = seq.slice(); lgAdmPat.step = 2; lgAdmSetErr("");
+      lgAdmPatHead("한 번 더 같은 패턴을 그려 확인해 주세요.");
+      return;
+    }
+    if(lgAdmPat.needsSetup){
+      if(seq.join("-") !== (lgAdmPat.first || []).join("-")){
+        lgAdmPat.step = 1; lgAdmPat.first = null;
+        lgAdmSetErr("두 패턴이 서로 다릅니다. 처음부터 다시 그려 주세요.");
+        lgAdmPatHead("패턴을 그려 주세요 (4점 이상)");
+        return;
+      }
+      lgAdmPatPost("/api/admin/pattern/setup", { pattern: lgAdmPat.first, confirm: seq });
+      return;
+    }
+    lgAdmPatPost("/api/admin/pattern/verify", { pattern: seq });
+  }
+  function lgAdmPatPost(url, payload){
+    lgAdmBusy = true; lgAdmSetErr("");
+    fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+      .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return d || {}; }); })
+      .then(function(d){
+        if(d.ok){ lgAdmPat = null; lgAdmBusy = false; lgEnterAdminMode(true); return; }
+        lgAdmBusy = false;
+        if(d.error === "locked"){ lgAdmPatLock(d.retryAfterSec || 900); return; }
+        if(d.error === "wrong_pattern"){ lgAdmSetErr("패턴이 맞지 않습니다." + (d.remaining > 0 ? " 남은 시도 " + d.remaining + "회" : "")); if(lgAdmPad && lgAdmPad.clear) lgAdmPad.clear(); return; }
+        if(d.error === "login_required"){ lgAdmPat = null; lgAdminRender(); lgAdminErr("시간이 지났습니다. 아이디·비밀번호부터 다시 입력해 주세요."); return; }
+        if(d.error === "already_registered" || d.error === "pattern_not_set"){ lgAdmPat.needsSetup = (d.error === "pattern_not_set"); lgAdmPat.step = 1; lgAdmPat.first = null; lgAdminRender(); return; }
+        if(d.error === "bad_pattern" || d.error === "pattern_mismatch"){ lgAdmSetErr("패턴은 4점 이상 이어서 그려 주세요."); return; }
+        if(d.error === "db_not_configured" || d.error === "save_failed"){ lgAdmSetErr("서버 저장에 실패했습니다. 잠시 후 다시 시도해 주세요."); return; }
+        lgAdmSetErr("확인에 실패했습니다. 다시 시도해 주세요.");
+      }, function(){ lgAdmBusy = false; lgAdmSetErr("네트워크 오류가 났어요. 다시 시도해 주세요."); });
+  }
+  function lgAdmPatView(body){
+    var setup = !!lgAdmPat.needsSetup;
+    var tt = $("admTitle"), ss = $("admSub");
+    if(tt) tt.textContent = setup ? "관리자 패턴 등록" : "관리자 패턴 확인";
+    if(ss) ss.innerHTML = setup
+      ? "처음 한 번만 등록합니다. <b>3×3 패턴</b>을 4점 이상 이어 그려 주세요."
+      : "아이디·비밀번호 확인 완료.<br>등록한 <b>3×3 패턴</b>을 4점 이상 이어 그려 주세요.";
+    body.innerHTML =
+      '<div class="adm-hero"><span class="li"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.4" y="10.2" width="15.2" height="9.6" rx="2.8"/><path d="M8.2 10.2V7.8a3.8 3.8 0 0 1 7.6 0v2.4"/><circle cx="12" cy="15" r="1.3"/></svg></span>'+
+      '<div class="tx"><b>' + (setup ? "2차 인증 · 패턴 등록" : "2차 인증 · 패턴 확인") + '</b><span>아이디·비밀번호 확인 완료</span></div></div>'+
+      '<div class="adm-pat-head" id="admPatHead">' + (setup ? (lgAdmPat.step === 2 ? "한 번 더 같은 패턴을 그려 확인해 주세요." : "처음 그릴 패턴을 그려 주세요 (4점 이상)") : "등록한 패턴을 그려 주세요") + '</div>'+
+      '<div class="adm-pat" id="admPad"></div>'+
+      '<div class="sh-err" id="admErr"></div>'+
+      '<button type="button" class="sh-sec" id="admPatBack">← 아이디·비밀번호로 돌아가기</button>'+
+      '<p class="adm-note">패턴은 서버에서만 검증합니다.<br>연속 5회 틀리면 15분 동안 잠깁니다.</p>';
+    lgAdmPad = lgAdmMakePad($("admPad"), lgAdmPatSeq);
+    var pb = $("admPatBack"); if(pb) pb.onclick = function(){
+      try{ fetch("/api/admin/pattern/cancel", { method: "POST", credentials: "same-origin", cache: "no-store" }).catch(function(){}); }catch(e){}
+      lgAdmPat = null; lgAdmBusy = false; lgAdmSetErr(""); lgAdminRender();
+    };
+  }
+
+  /* ---- 관리자 ---- */
   function lgAdminRender(forceLogin){
     var body = $("admBody"); if(!body) return;
     var tt = $("admTitle"), ss = $("admSub");
     var asAdmin = lgIsAdmin() && !forceLogin;
+    if(asAdmin) lgAdmPat = null;
     if(tt) tt.textContent = asAdmin ? "관리자 모드" : (lgIsAdmin() ? "관리자 다시 인증" : "관리자 로그인");
     if(ss) ss.innerHTML = asAdmin
       ? "이 기기에서 <b>관리자 모드</b>가 켜져 있어요."
@@ -9456,6 +9621,7 @@ var PENTS78 = [
       };
       return;
     }
+    if(lgAdmPat){ lgAdmPatView(body); return; }
     body.innerHTML =
       '<div class="adm-hero"><span class="li"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.4" y="10.2" width="15.2" height="9.6" rx="2.8"/><path d="M8.2 10.2V7.8a3.8 3.8 0 0 1 7.6 0v2.4"/><circle cx="12" cy="15" r="1.3"/></svg></span>'+
       '<div class="tx"><b>관리자 전용 · 기기 인증</b><span>일반 사용자에게는 표시되지 않는 화면입니다</span></div></div>'+
@@ -9505,18 +9671,31 @@ var PENTS78 = [
     var idEl = $("admId"), pwEl = $("admPw"), go = $("admGo");
     if(!idEl || !pwEl) return;
     var id = (idEl.value || "").trim(), pw = pwEl.value || "";
-    if($("admErr")) $("admErr").classList.remove("on");
+    lgAdmSetErr("");
     if(!id || !pw){ lgAdminErr("아이디와 비밀번호를 모두 입력해 주세요."); return; }
     if(go){ go.disabled = true; go.textContent = "확인 중…"; }
     lgDigest(pw, function(h){
       if(id === ADMIN_ID && h === ADMIN_HASH){
-        /* 2026-12-23: 로컬 해시 일치 → 같은 비밀번호로 서버 /api/admin/login(remember)에도 인증해
-           sonhae_admin 쿠키(30일)를 받는다. 서버 API(사진 해설 등)는 이 서버 검증 쿠키로만 통과한다. */
+        /* 2026-12-25: 1차 통과 → 서버 /api/admin/login(remember) 은 패턴 대기 쿠키만 발급한다.
+           돌아온 stage:"pattern" 에서 3×3 패턴을 그리면 서버가 검증한 뒤 sonhae_admin(30일)을 발급한다. */
         fetch("/api/admin/login", {method:"POST", credentials:"same-origin", cache:"no-store",
           headers:{"Content-Type":"application/json"}, body: JSON.stringify({id:id, password:pw, remember:true})})
-          .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return !!(r.ok && d && d.ok); }); })
-          .then(function(ok){ lgEnterAdminMode(!!ok); },
-                function(){ lgEnterAdminMode(false); });
+          .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return d || {}; }); })
+          .then(function(d){
+            if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
+            if(d.ok && d.stage === "pattern"){
+              lgAdmPat = { needsSetup: !!d.needsSetup, step: 1, first: null };
+              lgAdmBusy = false;
+              lgAdminRender();
+              return;
+            }
+            if(d.ok){ lgEnterAdminMode(true); return; }
+            if(d.error === "locked"){ lgAdminErr("연속 5회 실패로 잠겼습니다. " + lgAdmFmtLeft(d.retryAfterSec || 900) + " 뒤 다시 시도해 주세요."); return; }
+            lgAdminErr("서버 확인에 실패했어요. 잠시 후 다시 시도해 주세요.");
+          }, function(){
+            if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
+            lgAdminErr("서버에 연결하지 못했어요. 다시 시도해 주세요.");
+          });
         return;
       }
       if(go){ go.disabled = false; go.textContent = "관리자 로그인"; }
@@ -9621,7 +9800,7 @@ var PENTS78 = [
       if(lgTap >= 5){
         lgTap = 0; clearTimeout(lgTapT);
         try{ if(navigator.vibrate) navigator.vibrate(18); }catch(e){}
-        lgAdminRender(); lgShOpen("adminSheet");
+        lgAdmPat = null; lgAdminRender(); lgShOpen("adminSheet");
         if(lgIsAdmin()) lgAdminRefresh();
       }
     }
@@ -9636,7 +9815,7 @@ var PENTS78 = [
       if(t){ lgDocTab = t.getAttribute("data-doc-tab"); lgDocRender(); }
     });
     var eb = $("lgEntry"); if(eb) eb.onclick = function(){ lgShow(true); };
-    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdminRender(); lgShOpen("adminSheet"); if(lgIsAdmin()) lgAdminRefresh(); };
+    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdmPat = null; lgAdminRender(); lgShOpen("adminSheet"); if(lgIsAdmin()) lgAdminRefresh(); };
   })();
 
   /* 뒤로가기는 화면의 위치만 복원한다. 채점·오답·필기 데이터는 항상 최신 기록을 사용한다.

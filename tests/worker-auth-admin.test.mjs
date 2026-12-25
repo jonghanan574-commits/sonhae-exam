@@ -61,6 +61,29 @@ function cookiesOf(res) {
   for (const c of list) { const kv = c.split(";")[0]; const i = kv.indexOf("="); out[kv.slice(0, i)] = kv.slice(i + 1); }
   return out;
 }
+const PATTERN = [0, 1, 2, 5];
+/* 아이디·비밀번호(1차) → 3×3 패턴(2차) 전체 흐름을 통과해 sonhae_admin 쿠키를 받는다. */
+async function adminLoginCookie(opts = {}) {
+  const ip = opts.ip || "198.51.100.10";
+  const base = Object.assign({ "CF-Connecting-IP": ip }, opts.headers || {});
+  const login = await workerFetch(req("/api/admin/login", {
+    method: "POST", headers: base,
+    body: JSON.stringify({ id: "ilhajob79", password: opts.password || ADMIN_PW, remember: !!opts.remember }),
+  }), env);
+  const d = await jsonBody(login);
+  if (!d || !d.ok || d.stage !== "pattern") return { cookie: "", pending: "", login: d, error: d };
+  const pending = "sonhae_admp2=" + cookiesOf(login).sonhae_admp2;
+  const url = d.needsSetup ? "/api/admin/pattern/setup" : "/api/admin/pattern/verify";
+  const payload = d.needsSetup
+    ? { pattern: opts.pattern || PATTERN, confirm: opts.pattern || PATTERN }
+    : { pattern: opts.pattern || PATTERN };
+  const res = await workerFetch(req(url, {
+    method: "POST", headers: Object.assign({}, base, { Cookie: pending }), body: JSON.stringify(payload),
+  }), env);
+  const dd = await jsonBody(res);
+  const c = cookiesOf(res).sonhae_admin;
+  return { cookie: c ? "sonhae_admin=" + c : "", pending, login: d, error: dd, res };
+}
 function cookieHeaderOf(res, prev = "") {
   const out = cookiesOf(res);
   const parts = [];
@@ -225,9 +248,19 @@ console.log("[5] admin");
   const wrong = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: "wrong" }) }), env);
   eq(wrong.status, 401, "wrong admin password rejected");
   const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  eq((await jsonBody(login)).ok, true, "admin login ok");
-  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
-  ok(!!cookiesOf(login).sonhae_admin, "admin cookie set");
+  const loginD = await jsonBody(login);
+  ok(loginD && loginD.ok === true && loginD.stage === "pattern" && loginD.needsSetup === true, "admin password ok → pattern step (first-run setup)", loginD);
+  ok(!cookiesOf(login).sonhae_admin && !!cookiesOf(login).sonhae_admp2, "no admin session before pattern (pending cookie only)");
+  const pendCookie = "sonhae_admp2=" + cookiesOf(login).sonhae_admp2;
+  const noStatsPending = await workerFetch(req("/api/admin/stats", { headers: { Cookie: pendCookie } }), env);
+  eq(noStatsPending.status, 401, "stage-1 only (pending cookie) → stats 401");
+  const pendPage = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: pendCookie } }), env));
+  ok(pendPage.includes("관리자 패턴 등록") && !pendPage.includes("가입자 목록"), "pending cookie → /admin shows pattern setup, not dashboard");
+  const setupRes = await workerFetch(req("/api/admin/pattern/setup", { method: "POST", headers: { Cookie: pendCookie }, body: JSON.stringify({ pattern: PATTERN, confirm: PATTERN }) }), env);
+  const setupD = await jsonBody(setupRes);
+  ok(setupD && setupD.ok === true && setupD.registered === true, "pattern setup ok (등록)", setupD);
+  const adminCookie = "sonhae_admin=" + cookiesOf(setupRes).sonhae_admin;
+  ok(!!cookiesOf(setupRes).sonhae_admin && !cookiesOf(setupRes).sonhae_admp2?.length, "admin cookie set after pattern (pending cleared)");
   const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
   ok(page.includes("가입자 목록") && page.includes("최근 14일 추이"), "admin page shows dashboard when authed");
   ok(page.includes("오늘 전체 방문자") && page.includes("전면광고 재생 / 완료"), "admin page has visitor + interstitial cards");
@@ -313,8 +346,7 @@ console.log("[5] admin");
 /* ---------- 5b. admin self-exclusion (metrics + events) ---------- */
 console.log("[5b] admin self-exclusion");
 {
-  const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
+  const adminCookie = (await adminLoginCookie()).cookie;
   const bothCookies = sessionCookie + "; " + adminCookie;
   const pageAuthed = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
   ok(pageAuthed.includes("sonhae_ignore_metrics") && pageAuthed.includes("ignoreNote"), "authed admin page sets sonhae_ignore_metrics flag");
@@ -393,8 +425,7 @@ console.log("[5b] admin self-exclusion");
 /* ---------- 5c. 회원별 광고 완료 횟수 (user_ad_metrics) ---------- */
 console.log("[5c] per-user ad completion counts");
 {
-  const alogin = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  const adminCookie = "sonhae_admin=" + cookiesOf(alogin).sonhae_admin;
+  const adminCookie = (await adminLoginCookie()).cookie;
   const hitWith = (metric, headers, extra) => workerFetch(req("/api/metrics/hit", {
     method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
     body: JSON.stringify(Object.assign({ metric }, extra || {})),
@@ -542,8 +573,7 @@ console.log("[10] admin default nickname numbering");
   ins.run("g-one", "google", "구글 수험생", 1, "2026-12-22T02:00:00.000Z", "2026-12-22T03:00:00.000Z", 1);
   ins.run("n-real", "naver", "안종한", 1, "2026-12-22T03:00:00.000Z", "2026-12-22T04:00:00.000Z", 6);
   db.prepare("INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)").run("k-old", "saju", "", "2026-12-24T00:00:00.000Z");
-  const login = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  const adminCookie = "sonhae_admin=" + cookiesOf(login).sonhae_admin;
+  const adminCookie = (await adminLoginCookie()).cookie;
   const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie } }), env));
   const by = Object.fromEntries(st.users.map(u => [u.uid, u]));
   eq(by["k-old"].displayNick, "카카오 수험생 1", "oldest 카카오 수험생 → 1");
@@ -590,8 +620,7 @@ console.log("[11] platform badge (app/web)");
   db.prepare("UPDATE users SET last_platform = 'app' WHERE uid = ?").run(uid1);
   db.prepare("INSERT OR REPLACE INTO users (uid, provider, nick, agreed, created_at, last_seen_at, visit_count) VALUES (?,?,?,?,?,?,?)")
     .run("old-null", "kakao", "기존회원", 1, "2026-12-01T01:00:00.000Z", "2026-12-02T01:00:00.000Z", 1);
-  const login2 = await workerFetch(req("/api/admin/login", { method: "POST", body: JSON.stringify({ id: "ilhajob79", password: ADMIN_PW }) }), env);
-  const adminCookie2 = "sonhae_admin=" + cookiesOf(login2).sonhae_admin;
+  const adminCookie2 = (await adminLoginCookie()).cookie;
   const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie2 } }), env));
   const by = Object.fromEntries(st.users.map(u => [u.uid, u]));
   eq(by[uid1] && by[uid1].lastPlatform, "app", "admin stats users[].lastPlatform = app");

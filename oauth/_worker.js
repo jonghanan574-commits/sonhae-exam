@@ -3,8 +3,8 @@
  *  - /api/auth/*      소셜 로그인(카카오 · Google · 네이버) OAuth 2.0 · 세션 · 회원 탈퇴
  *  - /api/user/*      로그인 사용자별 학습 기록(시험 진도·오답·사주·타로) 동기화 · 이용 기록
  *  - /api/metrics/*   익명 일별 지표(방문자·전면광고 재생/완료) — 개인정보 미저장, daily_metrics 카운터
- *  - /api/admin/*     관리자 인증 · 가입자/이용 통계 JSON
- *  - /admin           관리자 페이지 (관리자 쿠키 없으면 로그인 화면)
+ *  - /api/admin/*     관리자 인증 · 가입자/이용 통계 JSON (아이디·비밀번호 1차 → 3×3 패턴 2차, 2026-12-25)
+ *  - /admin           관리자 페이지 (관리자 쿠키 없으면 로그인·패턴 게이트)
  *  - 그 밖의 경로     기존 정적 파일을 env.ASSETS 로 그대로 넘김
  *
  * Pages 프로젝트 환경변수(설정 > 변수 및 보안 비밀):
@@ -38,6 +38,19 @@ const EVENT_KINDS = ["exam_result", "drill_result", "part_result", "saju", "taro
 /* 쪽집게 숨은 관리자(2026-12-07)와 같은 계정 — 비밀번호 평문은 어디에도 두지 않는다. */
 const ADMIN_ID_DEFAULT = "ilhajob79";
 const ADMIN_HASH_DEFAULT = "51711ab93caeb3f244f5614c83aa488610abf156924dc2df27db992da24b92ec";
+/* 관리자 2차 인증 — 3×3 패턴 (2026-12-25)
+ *  - 아이디·비밀번호(1차) 통과 뒤에는 서명된 단기 pending 쿠키(sonhae_admp2 · 10분)만 발급한다.
+ *    관리자 세션(sonhae_admin)은 패턴까지 통과해야 발급한다.
+ *  - 패턴은 D1 admin_pattern 에 salt + HMAC-SHA256(AUTH_SECRET, salt:pattern) 해시로만 저장한다(평문·프론트 비교 없음).
+ *  - 같은 IP 에서 연속 5회 실패하면 15분 잠근다(admin_auth_guard). */
+const ADMIN_PENDING_COOKIE = "sonhae_admp2";
+const ADMIN_PENDING_SECONDS = 10 * 60;
+const ADMIN_PATTERN_MIN_POINTS = 4;
+const ADMIN_MAX_FAILS = 5;
+const ADMIN_LOCK_MS = 15 * 60 * 1000;
+const ADMIN_NODES = 9;
+let ADMIN_SECURITY_READY = false;
+const ADMIN_GUARD_MEM = new Map();   /* D1 미연결 환경 폴백 */
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 const PROVIDERS = {
@@ -811,7 +824,77 @@ async function photoExplain(request, env) {
 }
 
 /* ---------- admin ---------- */
-const ADMIN_FAILS = new Map();
+async function ensureAdminSecurityTables(env) {
+  if (ADMIN_SECURITY_READY || !dbReady(env)) return dbReady(env);
+  const r1 = await dbRun(env, "CREATE TABLE IF NOT EXISTS admin_pattern (id TEXT PRIMARY KEY, hash TEXT NOT NULL, salt TEXT NOT NULL, updated_at TEXT NOT NULL)");
+  const r2 = await dbRun(env, "CREATE TABLE IF NOT EXISTS admin_auth_guard (k TEXT PRIMARY KEY, fails INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)");
+  if (r1 && r2) ADMIN_SECURITY_READY = true;
+  return !!(r1 && r2);
+}
+function adminIdWanted(env) { return String(env.ADMIN_ID || ADMIN_ID_DEFAULT); }
+function adminClientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
+}
+/* 3×3 패턴 검증: 4~9개의 서로 다른 칸(0~8) 번호를 "0-4-8-2" 형태로 정규화. 형식이 틀리면 null */
+function normalizePattern(p) {
+  if (!Array.isArray(p) || p.length < ADMIN_PATTERN_MIN_POINTS || p.length > ADMIN_NODES) return null;
+  const seen = {};
+  const out = [];
+  for (let i = 0; i < p.length; i++) {
+    const v = p[i];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v >= ADMIN_NODES) return null;
+    if (seen[v]) return null;
+    seen[v] = 1; out.push(v);
+  }
+  return out.join("-");
+}
+/* 패턴은 평문으로 저장하지 않는다 — salt + 서버 비밀키(AUTH_SECRET) HMAC-SHA256 해시 */
+async function hashAdminPattern(patternStr, salt, env) {
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(String(env.AUTH_SECRET || "")),
+    enc.encode("sonhae-admin-pattern:v1:" + salt + ":" + patternStr)));
+  return hex(sig);
+}
+async function adminPatternRow(env, id) {
+  if (!dbReady(env)) return null;
+  await ensureAdminSecurityTables(env);
+  return await dbFirst(env, "SELECT id, hash, salt, updated_at FROM admin_pattern WHERE id = ?", [id]);
+}
+/* 실패 횟수·잠금 — IP 별로 D1 admin_auth_guard 에 저장(연속 5회 실패 → 15분 잠금) */
+async function guardRead(env, ip) {
+  let rec;
+  if (dbReady(env)) {
+    await ensureAdminSecurityTables(env);
+    const row = await dbFirst(env, "SELECT fails, locked_until FROM admin_auth_guard WHERE k = ?", ["ip:" + ip]);
+    rec = row ? { fails: Number(row.fails) || 0, until: Number(row.locked_until) || 0 } : { fails: 0, until: 0 };
+  } else {
+    rec = ADMIN_GUARD_MEM.get(ip) || { fails: 0, until: 0 };
+  }
+  if (rec.until && Date.now() >= rec.until) rec = { fails: 0, until: 0 };
+  return rec;
+}
+async function guardWrite(env, ip, rec) {
+  if (dbReady(env)) {
+    await dbRun(env, "INSERT INTO admin_auth_guard (k, fails, locked_until, updated_at) VALUES (?,?,?,?) ON CONFLICT(k) DO UPDATE SET fails = excluded.fails, locked_until = excluded.locked_until, updated_at = excluded.updated_at",
+      ["ip:" + ip, rec.fails, rec.until, isoNow()]);
+  } else {
+    ADMIN_GUARD_MEM.set(ip, rec);
+  }
+}
+async function guardClear(env, ip) {
+  if (dbReady(env)) await dbRun(env, "DELETE FROM admin_auth_guard WHERE k = ?", ["ip:" + ip]);
+  else ADMIN_GUARD_MEM.delete(ip);
+}
+async function guardFail(env, ip) {
+  const rec = await guardRead(env, ip);
+  rec.fails += 1;
+  if (rec.fails >= ADMIN_MAX_FAILS) rec.until = Date.now() + ADMIN_LOCK_MS;
+  await guardWrite(env, ip, rec);
+  return { fails: rec.fails, until: rec.until, remaining: Math.max(0, ADMIN_MAX_FAILS - rec.fails) };
+}
+function adminLockedResponse(until) {
+  const retryAfterSec = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  return json({ ok: false, error: "locked", lockedUntil: new Date(until).toISOString(), retryAfterSec: retryAfterSec }, null, 429);
+}
 function adminSession(request, env) {
   if (!env || !env.AUTH_SECRET) return Promise.resolve(null);
   return unsign(readCookie(request, ADMIN_COOKIE), env.AUTH_SECRET).then((s) => {
@@ -819,28 +902,95 @@ function adminSession(request, env) {
     return s;
   });
 }
+/* 1차(아이디·비밀번호)만 통과한 상태의 단기 서명 쿠키 — 관리자 API 권한이 없다 */
+async function adminPendingSession(request, env) {
+  if (!env || !env.AUTH_SECRET) return null;
+  const s = await unsign(readCookie(request, ADMIN_PENDING_COOKIE), env.AUTH_SECRET);
+  if (!s || s.p !== 1 || !s.e || Date.now() > s.e) return null;
+  return s;
+}
+async function issueAdminCookie(env, remember) {
+  const ttl = remember ? ADMIN_REMEMBER_SECONDS : ADMIN_SECONDS;
+  const token = await sign({ a: 1, e: Date.now() + ttl * 1000, rem: remember ? 1 : 0 }, env.AUTH_SECRET);
+  return { token, ttl, expiresAt: new Date(Date.now() + ttl * 1000).toISOString() };
+}
+/* 1단계 — 아이디·비밀번호 확인. 성공해도 sonhae_admin 은 발급하지 않고 패턴 단계(pending)로 넘긴다. */
 async function adminLogin(request, env) {
   if (!env.AUTH_SECRET) return json({ ok: false, error: "setup" }, null, 503);
-  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rec = ADMIN_FAILS.get(ip) || { n: 0, t: 0 };
-  if (Date.now() - rec.t > 10 * 60 * 1000) { rec.n = 0; rec.t = Date.now(); }
-  if (rec.n >= 10) return json({ ok: false, error: "too_many" }, null, 429);
+  const ip = adminClientIp(request);
+  const g = await guardRead(env, ip);
+  if (g.until && Date.now() < g.until) return adminLockedResponse(g.until);
   const body = await readJson(request);
   const id = body && typeof body.id === "string" ? body.id.trim() : "";
   const pw = body && typeof body.password === "string" ? body.password : "";
-  const wantId = String(env.ADMIN_ID || ADMIN_ID_DEFAULT);
+  const wantId = adminIdWanted(env);
   const wantHash = String(env.ADMIN_PASSWORD_HASH || ADMIN_HASH_DEFAULT).toLowerCase();
   const gotHash = pw ? hex(await sha256(pw)) : "";
   if (!id || !pw || !safeEqual(id, wantId) || !safeEqual(gotHash, wantHash)) {
-    rec.n += 1; rec.t = Date.now(); ADMIN_FAILS.set(ip, rec);
-    return json({ ok: false, error: "invalid" }, null, 401);
+    const f = await guardFail(env, ip);
+    if (f.until) return adminLockedResponse(f.until);
+    return json({ ok: false, error: "invalid", remaining: f.remaining }, null, 401);
   }
-  ADMIN_FAILS.delete(ip);
-  /* remember:true — 앱의 숨은 관리자 모드에서 보낸 요청. 기기에 고정된 관리자 모드에 맞춰 30일 세션 */
+  /* remember:true — 앱의 숨은 관리자 모드에서 보낸 요청. 패턴까지 통과하면 30일 세션으로 발급한다. */
   const remember = !!(body && (body.remember === true || body.remember === 1 || body.remember === "1"));
-  const ttl = remember ? ADMIN_REMEMBER_SECONDS : ADMIN_SECONDS;
-  const token = await sign({ a: 1, e: Date.now() + ttl * 1000, rem: remember ? 1 : 0 }, env.AUTH_SECRET);
-  return json({ ok: true, remember }, [cookieHeader(ADMIN_COOKIE, token, "/", ttl)]);
+  const row = await adminPatternRow(env, wantId);
+  const ttl = ADMIN_PENDING_SECONDS;
+  const token = await sign({ p: 1, e: Date.now() + ttl * 1000, rem: remember ? 1 : 0 }, env.AUTH_SECRET);
+  return json({ ok: true, stage: "pattern", needsSetup: !row, remember: remember },
+    [cookieHeader(ADMIN_PENDING_COOKIE, token, "/", ttl)]);
+}
+/* 2단계(등록된 경우) — 3×3 패턴을 서버에서 검증하고, 맞으면 sonhae_admin 세션을 발급한다. */
+async function adminPatternVerify(request, env) {
+  if (!env.AUTH_SECRET) return json({ ok: false, error: "setup" }, null, 503);
+  const pend = await adminPendingSession(request, env);
+  if (!pend) return json({ ok: false, error: "login_required" }, null, 401);
+  const ip = adminClientIp(request);
+  const g = await guardRead(env, ip);
+  if (g.until && Date.now() < g.until) return adminLockedResponse(g.until);
+  const body = await readJson(request);
+  const pat = normalizePattern(body && body.pattern);
+  if (!pat) return json({ ok: false, error: "bad_pattern", minPoints: ADMIN_PATTERN_MIN_POINTS }, null, 400);
+  const wantId = adminIdWanted(env);
+  const row = await adminPatternRow(env, wantId);
+  if (!row) return json({ ok: false, error: "pattern_not_set", needsSetup: true }, null, 409);
+  const got = await hashAdminPattern(pat, row.salt, env);
+  if (!safeEqual(got, String(row.hash).toLowerCase())) {
+    const f = await guardFail(env, ip);
+    if (f.until) return adminLockedResponse(f.until);
+    return json({ ok: false, error: "wrong_pattern", remaining: f.remaining }, null, 401);
+  }
+  await guardClear(env, ip);
+  const remember = pend.rem === 1;
+  const sess = await issueAdminCookie(env, remember);
+  return json({ ok: true, stage: "done", remember: remember, expiresAt: sess.expiresAt },
+    [cookieHeader(ADMIN_COOKIE, sess.token, "/", sess.ttl), clearCookie(ADMIN_PENDING_COOKIE, "/")]);
+}
+/* 2단계(최초 1회 등록) — 등록된 패턴이 없을 때만, 1차 통과 직후 2회 입력(확인 포함)으로 저장한다. */
+async function adminPatternSetup(request, env) {
+  if (!env.AUTH_SECRET) return json({ ok: false, error: "setup" }, null, 503);
+  const pend = await adminPendingSession(request, env);
+  if (!pend) return json({ ok: false, error: "login_required" }, null, 401);
+  if (!dbReady(env)) return json({ ok: false, error: "db_not_configured" }, null, 503);
+  const wantId = adminIdWanted(env);
+  const existing = await adminPatternRow(env, wantId);
+  if (existing) return json({ ok: false, error: "already_registered" }, null, 409);
+  const body = await readJson(request);
+  const pat = normalizePattern(body && body.pattern);
+  const conf = normalizePattern(body && body.confirm);
+  if (!pat || !conf) return json({ ok: false, error: "bad_pattern", minPoints: ADMIN_PATTERN_MIN_POINTS }, null, 400);
+  if (pat !== conf) return json({ ok: false, error: "pattern_mismatch" }, null, 400);
+  const salt = randomToken(16);
+  const hash = await hashAdminPattern(pat, salt, env);
+  const saved = await dbRun(env, "INSERT INTO admin_pattern (id, hash, salt, updated_at) VALUES (?,?,?,?)", [wantId, hash, salt, isoNow()]);
+  if (!saved) return json({ ok: false, error: "save_failed" }, null, 500);
+  await guardClear(env, adminClientIp(request));
+  const remember = pend.rem === 1;
+  const sess = await issueAdminCookie(env, remember);
+  return json({ ok: true, stage: "done", registered: true, remember: remember, expiresAt: sess.expiresAt },
+    [cookieHeader(ADMIN_COOKIE, sess.token, "/", sess.ttl), clearCookie(ADMIN_PENDING_COOKIE, "/")]);
+}
+function adminPatternCancel() {
+  return json({ ok: true }, [clearCookie(ADMIN_PENDING_COOKIE, "/")]);
 }
 /* 관리자 세션 슬라이딩 연장 — 유효한 sonhae_admin 쿠키가 있을 때만 같은 등급(12시간/기억 30일)으로 재발급 */
 async function adminRefresh(request, env) {
@@ -1091,8 +1241,240 @@ async function adminStats(request, env) {
   return json(payload);
 }
 
+/* ---------- 관리자 로그인 게이트(아이디·비밀번호 → 3×3 패턴) — 2026-12-25 ----------
+ * 1차 통과 뒤 서버가 내려주는 stage:"pattern" 에 따라 같은 화면에서 패턴 단계로 전환한다.
+ * 패턴 정답은 이 HTML/JS 어디에도 없다 — 그린 순서를 /api/admin/pattern/verify·setup 으로 보내 서버가 검증한다. */
+const ADMIN_GATE_CSS =
+  "#gateLogin[hidden],#gatePattern[hidden]{display:none}" +
+  ".pat-box{display:flex;justify-content:center;margin:4px 0 10px}" +
+  ".pat-pad{width:min(300px,74vw);height:auto;aspect-ratio:1/1;display:block;background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:18px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}" +
+  ".login .pat-hint{font-size:11px;font-weight:700;color:#94A3B8;text-align:center;margin:-2px 0 10px;line-height:1.5;word-break:keep-all}";
+function adminGateScript(boot) {
+  return `<script>(function(){
+var BOOT = ${JSON.stringify(boot || {})};
+var MIN = 4;
+var MODE = null, STEP = 1, FIRST = null, BUSY = false, PAD = null, LOCK_TIMER = null;
+var NODES = [[50,50],[150,50],[250,50],[50,150],[150,150],[250,150],[50,250],[150,250],[250,250]];
+function $(id){ return document.getElementById(id); }
+function setErr(msg){ var e = $("pErr"); if(e) e.textContent = msg || ""; }
+function fmtLeft(sec){ sec = Math.max(1, Math.floor(sec)); return sec < 60 ? (sec + "초") : (Math.ceil(sec / 60) + "분"); }
+
+function makePad(host, onDone){
+  var seq = [], drawing = false, last = null, locked = false;
+  var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 300 300");
+  svg.setAttribute("class", "pat-pad");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "3x3 패턴 입력");
+  host.appendChild(svg);
+  function at(e){
+    var r = svg.getBoundingClientRect() || { left: 0, top: 0, width: 1, height: 1 };
+    var w = r.width || 1, h = r.height || 1;
+    return { x: (e.clientX - r.left) / w * 300, y: (e.clientY - r.top) / h * 300 };
+  }
+  function addAlong(prev, cur){
+    var a = prev || cur;
+    var dx = cur.x - a.x, dy = cur.y - a.y;
+    var len2 = dx * dx + dy * dy;
+    var hits = [];
+    for (var i = 0; i < 9; i++) {
+      if (seq.indexOf(i) >= 0) continue;
+      var t = len2 ? ((NODES[i][0] - a.x) * dx + (NODES[i][1] - a.y) * dy) / len2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      var d = Math.sqrt(Math.pow(NODES[i][0] - (a.x + t * dx), 2) + Math.pow(NODES[i][1] - (a.y + t * dy), 2));
+      if (d <= 30) hits.push({ i: i, t: t });
+    }
+    hits.sort(function(p, q){ return p.t - q.t; });
+    for (var k = 0; k < hits.length; k++) if (seq.indexOf(hits[k].i) < 0) seq.push(hits[k].i);
+  }
+  function draw(cur){
+    var s = "";
+    if (seq.length) {
+      var pts = [];
+      for (var i = 0; i < seq.length; i++) pts.push(NODES[seq[i]][0] + "," + NODES[seq[i]][1]);
+      if (cur) pts.push(cur.x.toFixed(1) + "," + cur.y.toFixed(1));
+      s += '<polyline points="' + pts.join(" ") + '" fill="none" stroke="#0EA5E9" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
+    }
+    for (var j = 0; j < 9; j++) {
+      var on = seq.indexOf(j) >= 0;
+      s += '<circle cx="' + NODES[j][0] + '" cy="' + NODES[j][1] + '" r="' + (on ? 17 : 11) + '" fill="' + (on ? "#0EA5E9" : "#CBD5E1") + '"/>';
+    }
+    svg.innerHTML = s;
+  }
+  function down(e){
+    if (locked) return;
+    e.preventDefault();
+    drawing = true; seq = [];
+    last = at(e);
+    addAlong(last, last);
+    draw(last);
+    try { svg.setPointerCapture(e.pointerId); } catch (x) {}
+  }
+  function move(e){
+    if (!drawing || locked) return;
+    e.preventDefault();
+    var p = at(e);
+    addAlong(last, p);
+    last = p;
+    draw(p);
+  }
+  function up(e){
+    if (!drawing) return;
+    drawing = false;
+    try { svg.releasePointerCapture(e.pointerId); } catch (x) {}
+    var out = seq.slice();
+    draw(null);
+    setTimeout(function(){ if (!drawing) { seq = []; draw(null); } }, 220);
+    onDone(out);
+  }
+  function cancel(){
+    drawing = false; seq = []; last = null;
+    draw(null);
+  }
+  svg.addEventListener("pointerdown", down);
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerup", up);
+  svg.addEventListener("pointercancel", cancel);
+  draw(null);
+  return {
+    clear: cancel,
+    lock: function(v){ locked = !!v; cancel(); }
+  };
+}
+
+function showScreen(mode){
+  MODE = mode;
+  $("gateLogin").hidden = mode !== "login";
+  $("gatePattern").hidden = mode === "login";
+  if (mode === "login") {
+    var i = $("aid"); if (i) try { i.focus(); } catch (e) {}
+    return;
+  }
+  STEP = 1; FIRST = null; BUSY = false; setErr("");
+  var setup = mode === "setup";
+  $("pTitle").textContent = setup ? "관리자 패턴 등록" : "2차 인증 · 관리자 패턴";
+  $("pDesc").innerHTML = setup
+    ? "처음 한 번만 등록합니다. <b>3×3 패턴</b>을 4점 이상 이어 그려 주세요.<br>같은 패턴을 한 번 더 그려 확인합니다."
+    : "아이디·비밀번호 확인 완료.<br>등록한 <b>3×3 패턴</b>을 4점 이상 이어 그려 주세요.";
+  if (PAD) { PAD.lock(false); PAD.clear(); }
+}
+
+function startLock(sec, errEl){
+  if (LOCK_TIMER) clearInterval(LOCK_TIMER);
+  if (PAD && MODE && MODE !== "login") PAD.lock(true);
+  var left = Math.max(1, Math.floor(sec));
+  function paint(){ errEl.textContent = "연속 5회 실패로 잠겼습니다. " + fmtLeft(left) + " 뒤 다시 시도해 주세요."; }
+  paint();
+  LOCK_TIMER = setInterval(function(){
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(LOCK_TIMER); LOCK_TIMER = null;
+      if (PAD && MODE && MODE !== "login") PAD.lock(false);
+      errEl.textContent = "잠금이 풀렸습니다. 다시 시도해 주세요.";
+      return;
+    }
+    paint();
+  }, 1000);
+}
+
+function handleSeq(seq){
+  if (BUSY || !MODE || MODE === "login") return;
+  if (seq.length < MIN) { setErr("패턴은 4점 이상 이어서 그려 주세요."); return; }
+  if (MODE === "setup" && STEP === 1) {
+    FIRST = seq.slice(); STEP = 2; setErr("");
+    $("pDesc").innerHTML = "한 번 더 같은 패턴을 그려 확인해 주세요.";
+    return;
+  }
+  if (MODE === "setup") {
+    if (seq.join("-") !== FIRST.join("-")) {
+      STEP = 1; FIRST = null; setErr("두 패턴이 서로 다릅니다. 처음부터 다시 그려 주세요.");
+      $("pDesc").innerHTML = "처음 그릴 패턴을 다시 그려 주세요.";
+      return;
+    }
+    submit("/api/admin/pattern/setup", { pattern: FIRST, confirm: seq });
+    return;
+  }
+  submit("/api/admin/pattern/verify", { pattern: seq });
+}
+
+function submit(url, payload){
+  BUSY = true; setErr("");
+  fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+    .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return d || {}; }); })
+    .then(function(d){
+      if (d.ok) { location.reload(); return; }
+      BUSY = false;
+      if (d.error === "locked") { startLock(d.retryAfterSec || 900, $("pErr")); return; }
+      if (d.error === "wrong_pattern") { setErr("패턴이 맞지 않습니다." + (d.remaining > 0 ? " 남은 시도 " + d.remaining + "회" : "")); return; }
+      if (d.error === "login_required") { setErr("시간이 지났습니다. 아이디·비밀번호부터 다시 입력해 주세요."); setTimeout(function(){ location.reload(); }, 900); return; }
+      if (d.error === "already_registered" || d.error === "pattern_not_set") { location.reload(); return; }
+      if (d.error === "bad_pattern" || d.error === "pattern_mismatch") { setErr("패턴은 4점 이상 이어서 그려 주세요."); return; }
+      if (d.error === "db_not_configured" || d.error === "save_failed") { setErr("서버 저장에 실패했습니다. 잠시 후 다시 시도해 주세요."); return; }
+      setErr("확인에 실패했습니다. 다시 시도해 주세요.");
+    }, function(){ BUSY = false; setErr("네트워크 오류가 났어요. 다시 시도해 주세요."); });
+}
+
+function go(){
+  var id = $("aid").value.trim(), pw = $("apw").value;
+  var e = $("aerr"); e.textContent = "";
+  if (!id || !pw) { e.textContent = "아이디와 비밀번호를 모두 입력해 주세요."; return; }
+  var b = $("ago"); b.disabled = true; b.textContent = "확인 중…";
+  fetch("/api/admin/login", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, password: pw }) })
+    .then(function(r){ return r.json().catch(function(){ return {}; }); })
+    .then(function(d){
+      d = d || {};
+      if (d.ok && d.stage === "pattern") {
+        b.disabled = false; b.textContent = "로그인";
+        $("apw").value = "";
+        showScreen(d.needsSetup ? "setup" : "verify");
+        return;
+      }
+      if (d.ok) { location.reload(); return; }
+      b.disabled = false; b.textContent = "로그인";
+      if (d.error === "locked") { startLock(d.retryAfterSec || 900, $("aerr")); return; }
+      e.textContent = "아이디 또는 비밀번호가 맞지 않습니다.";
+      $("apw").value = "";
+    }, function(){ b.disabled = false; b.textContent = "로그인"; e.textContent = "네트워크 오류가 났어요. 다시 시도해 주세요."; });
+}
+
+function boot(){
+  PAD = makePad($("patPad"), handleSeq);
+  var b = $("ago"); if (b) b.onclick = go;
+  ["aid","apw"].forEach(function(id){ var el = $(id); if (el) el.addEventListener("keydown", function(ev){ if (ev.key === "Enter") { ev.preventDefault(); go(); } }); });
+  var back = $("pBack"); if (back) back.onclick = function(){
+    try { fetch("/api/admin/pattern/cancel", { method: "POST", credentials: "same-origin", cache: "no-store" }).catch(function(){}).then(function(){ location.reload(); }); } catch (x) { location.reload(); }
+  };
+  var m = BOOT.mode || "login";
+  showScreen(m === "verify" || m === "setup" ? m : "login");
+  if (BOOT.lockedSec > 0) startLock(BOOT.lockedSec, $("aerr"));
+}
+boot();
+})();</script>`;
+}
+function adminGatePage(head, mode, opts) {
+  const boot = { mode: mode || "login", lockedSec: (opts && opts.lockedSec) || 0 };
+  return head +
+    '<div class="wrap"><div class="login card">' +
+    '<div id="gateLogin"' + (boot.mode === "login" ? "" : " hidden") + '>' +
+    '<h1>관리자 로그인</h1>' +
+    '<p>보험설계사 쪽집게 관리자 대시보드입니다.<br>아이디·비밀번호 확인 뒤 <b>관리자 패턴</b>(2차 인증)까지 확인합니다.</p>' +
+    '<label class="fld"><span>아이디</span><input id="aid" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="관리자 아이디"></label>' +
+    '<label class="fld"><span>비밀번호</span><input id="apw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>' +
+    '<div class="err" id="aerr"></div>' +
+    '<button class="btn pri" id="ago" style="width:100%;height:46px;font-size:14px">로그인</button>' +
+    '</div>' +
+    '<div id="gatePattern" hidden>' +
+    '<h1 id="pTitle">2차 인증 · 관리자 패턴</h1>' +
+    '<p id="pDesc">아이디·비밀번호 확인 완료.<br>등록한 <b>3×3 패턴</b>을 4점 이상 이어 그려 주세요.</p>' +
+    '<div class="pat-box"><div id="patPad"></div></div>' +
+    '<div class="err" id="pErr"></div>' +
+    '<button class="btn" id="pBack" type="button" style="width:100%;height:42px">← 아이디·비밀번호로 돌아가기</button>' +
+    '</div>' +
+    '<p style="margin-top:12px"><a class="btn" href="/">← 앱으로 돌아가기</a></p></div></div>' +
+    adminGateScript(boot) + '</body></html>';
+}
 /* ---------- admin page (서버에서 인증 확인 후에만 대시보드 HTML) ---------- */
-function adminPage(authed) {
+function adminPage(mode, opts) {
   const head = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="robots" content="noindex,nofollow"><title>보험설계사 쪽집게 · 관리자</title>' +
     '<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">' +
@@ -1188,27 +1570,9 @@ function adminPage(authed) {
     ".tbl tr.u-row>td.u-mob{display:block;width:100%;max-width:none;padding:0;border:0;font-size:12px;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip}" +
     ".tbl tr.u-row>td.u-mob::before{display:none}" +
     ".scroll{max-height:none;overflow:visible;overflow-x:visible;overflow-y:visible;-webkit-overflow-scrolling:auto;overscroll-behavior-y:auto}}" +
+    ADMIN_GATE_CSS +
     '</style></head><body>';
-  if (!authed) {
-    return head +
-      '<div class="wrap"><div class="login card"><h1>관리자 로그인</h1>' +
-      '<p>보험설계사 쪽집게 관리자 대시보드입니다.<br>쪽집게 관리자 계정으로 로그인해 주세요.</p>' +
-      '<label class="fld"><span>아이디</span><input id="aid" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="관리자 아이디"></label>' +
-      '<label class="fld"><span>비밀번호</span><input id="apw" type="password" autocomplete="current-password" placeholder="비밀번호"></label>' +
-      '<div class="err" id="aerr"></div>' +
-      '<button class="btn pri" id="ago" style="width:100%;height:46px;font-size:14px">로그인</button>' +
-      '<p style="margin-top:12px"><a class="btn" href="/">← 앱으로 돌아가기</a></p></div></div>' +
-      '<script>(function(){' +
-      'function go(){var id=document.getElementById("aid").value.trim(),pw=document.getElementById("apw").value;' +
-      'var e=document.getElementById("aerr");e.textContent="";if(!id||!pw){e.textContent="아이디와 비밀번호를 모두 입력해 주세요.";return;}' +
-      'var b=document.getElementById("ago");b.disabled=true;b.textContent="확인 중…";' +
-      'fetch("/api/admin/login",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id,password:pw})})' +
-      '.then(function(r){return r.json().catch(function(){return {};});}).then(function(d){if(d&&d.ok){location.reload();return;}' +
-      'b.disabled=false;b.textContent="로그인";e.textContent=(d&&d.error==="too_many")?"시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.":"아이디 또는 비밀번호가 맞지 않습니다.";' +
-      'document.getElementById("apw").value="";}).catch(function(){b.disabled=false;b.textContent="로그인";e.textContent="네트워크 오류가 났어요. 다시 시도해 주세요.";});}' +
-      'document.getElementById("ago").onclick=go;["aid","apw"].forEach(function(id){document.getElementById(id).addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();go();}});});' +
-      '})();</script></body></html>';
-  }
+  if (mode !== "dashboard") return adminGatePage(head, mode, opts);
     return head +
     "<div class=\"wrap\">" +
     "<div class=\"top\">" +
@@ -1346,12 +1710,21 @@ async function handleApi(request, env, url) {
     return json({ ok: false, error: "method_not_allowed" }, null, 405);
   }
   if (path === "/api/admin/login" && request.method === "POST") return adminLogin(request, env);
+  if (path === "/api/admin/pattern/verify" && request.method === "POST") return adminPatternVerify(request, env);
+  if (path === "/api/admin/pattern/setup" && request.method === "POST") return adminPatternSetup(request, env);
+  if (path === "/api/admin/pattern/cancel" && request.method === "POST") return adminPatternCancel();
   if (path === "/api/admin/refresh" && request.method === "POST") return adminRefresh(request, env);
   if (path === "/api/admin/logout" && request.method === "POST") return adminLogout();
   if (path === "/api/admin/stats" && request.method === "GET") return adminStats(request, env);
   if (path === "/api/admin/me" && request.method === "GET") {
     const s = await adminSession(request, env);
-    return json({ ok: !!s });
+    if (s) return json({ ok: true, stage: "done" });
+    const pend = await adminPendingSession(request, env);
+    if (pend) {
+      const row = await adminPatternRow(env, adminIdWanted(env));
+      return json({ ok: false, stage: "pattern", needsSetup: !row });
+    }
+    return json({ ok: false });
   }
   return json({ ok: false, error: "not_found" }, null, 404);
 }
@@ -1399,7 +1772,7 @@ function webBlockedPage() {
     '<a class="play" id="playInstall" href="' + WEB_APPS_GO + '" target="_blank" rel="noopener">' + playIcon + '<span>Google Play에서 무료 설치</span></a>' +
     '<p class="hint">이미 앱을 설치하셨다면 앱을 열어 주세요.</p>' +
     '</section>' +
-    '<nav class="foot"><a href="/privacy.html">개인정보처리방침</a><i></i><a href="/admin">관리자</a></nav>' +
+    '<nav class="foot"><a href="/privacy.html">개인정보처리방침</a></nav>' +
     '</main></body></html>';
 }
 
@@ -1409,7 +1782,15 @@ export default {
     if (url.pathname.startsWith("/api/")) return handleApi(request, env, url);
     if (url.pathname === "/admin" || url.pathname === "/admin/" || url.pathname === "/admin.html") {
       const sess = await adminSession(request, env);
-      return html(adminPage(!!sess));
+      if (sess) return html(adminPage("dashboard"));
+      const g = await guardRead(env, adminClientIp(request));
+      const lockedSec = (g.until && g.until > Date.now()) ? Math.ceil((g.until - Date.now()) / 1000) : 0;
+      const pend = await adminPendingSession(request, env);
+      if (pend) {
+        const row = await adminPatternRow(env, adminIdWanted(env));
+        return html(adminPage(row ? "verify" : "setup", { lockedSec: lockedSec }));
+      }
+      return html(adminPage("login", { lockedSec: lockedSec }));
     }
     /* 일반 웹 브라우저는 앱 첫 화면(/)·index.html 대신 앱 설치 안내만 본다. 앱 WebView·관리자는 통과. */
     if ((url.pathname === "/" || url.pathname === "/index.html") && (request.method === "GET" || request.method === "HEAD")) {

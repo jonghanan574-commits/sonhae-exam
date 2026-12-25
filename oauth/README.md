@@ -41,11 +41,15 @@
 - `reward_photo_done`: 사진 해설 보상형 광고를 끝까지 본 순간(`peOnRewarded(earned=true)`) 클라이언트가 기록.
 - `exam_result`·`photo_explain`·`photo_explain_db` 이벤트(채점·해설 이용 기록)는 광고 미시청 건까지 포함되므로 수익 계산에 쓰지 않는다. 보상형 완료 집계는 2026-12-24(sw v20261224a)부터 시작되어 그 이전 기간은 포함되지 않는다.
 - `/admin` 통계 카드(15장): `보상형 광고 완료`(오늘 / 누적, 부제 `모의고사 N · 사진 N · 08:45 이후 집계`) · `광고 미로드 (전면 / 보상형) · 오늘`(광고 미로드·스킵 진단) · `오늘 예상 수익 (추정)`은 `grid-column:1/-1` 전체 폭 wide 카드(나머지 12장은 2열/4열 정렬 — 반쪽 빈자리 없음). 수익 카드 메인 숫자는 오늘 합계(`estTodayKrw`)이고, 안에 `오늘 전면광고 N회 × 6원 = N원` · `오늘 보상형 광고 N회 × 15원 = N원` · `누적 집계(전면 N · 보상형 N): ₩N`(이번 달 누적 추정치) · `2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준` 안내 · `AdMob 콘솔 바로가기`(https://apps.admob.com) 링크를 표시한다 (2026-12-24).
-| `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교(10회 실패 시 10분 제한) → `sonhae_admin` 쿠키(기본 12시간, `remember:true`는 앱 관리자 모드용 30일) |
+| `POST /api/admin/login` | `{id, password, remember?}` → SHA-256 비교. 성공해도 `sonhae_admin` 은 발급하지 않고 **패턴(2차 인증) 대기 쿠키 `sonhae_admp2`(10분)** 만 발급하며 `{ok:true, stage:"pattern", needsSetup, remember}` 를 반환한다. 연속 5회 실패(비밀번호·패턴 합산, IP별) → 15분 잠금(429 `locked`, `retryAfterSec`) |
+| `POST /api/admin/pattern/setup` | `{pattern:[0~8,…], confirm:[…]}` — `sonhae_admp2` 필요. **최초 1회 등록**: 등록된 패턴이 없을 때만, 4점 이상·중복 없음·2회 입력 일치를 확인해 D1 `admin_pattern` 에 salt + HMAC-SHA256(AUTH_SECRET) 해시로 저장하고 `sonhae_admin` 쿠키(기본 12시간, `remember` 30일) 발급. 이미 있으면 409 `already_registered` |
+| `POST /api/admin/pattern/verify` | `{pattern:[0~8,…]}` — `sonhae_admp2` 필요. 그린 순서를 서버에서 해시 비교하고 맞으면 `sonhae_admin` 발급·pending 삭제. 틀리면 401 `wrong_pattern` + `remaining`, 5회째 429 `locked`(15분). 1차 통과만으로는 관리자 API·대시보드 접근 불가 |
+| `POST /api/admin/pattern/cancel` | 패턴 대기 쿠키 `sonhae_admp2` 삭제(아이디·비밀번호 화면으로 돌아가기) |
 | `POST /api/admin/refresh` | 유효한 `sonhae_admin` 쿠키가 있을 때만 같은 등급(12시간/30일)으로 재발급(슬라이딩 연장). 없으면 401 `admin_required` |
 | `POST /api/admin/logout` | 관리자 쿠키 삭제 |
+| `GET /api/admin/me` | `sonhae_admin` 유효 → `{ok:true, stage:"done"}` · 패턴 대기 중이면 `{ok:false, stage:"pattern", needsSetup}` · 아니면 `{ok:false}` |
 | `GET /api/admin/stats` | 관리자 전용 — 가입자 수·오늘 신규/접속·경로별·시험/사주/타로 누적·오늘·14일 추이·가입자 목록(회원별 `adDone`·`rewardExamDone`·`rewardPhotoDone`·`rewardDone`, 기본 닉네임은 가입순 `displayNick` 예: `카카오 수험생 1`)·최근 기록 |
-| `GET /admin` | 관리자 페이지. 쿠키 없으면 로그인 화면만, 로그인 후 대시보드 HTML |
+| `GET /admin` | 관리자 페이지. `sonhae_admin` 쿠키 없으면 로그인 화면(아이디·비밀번호 → 3×3 패턴 단계), 로그인 후 대시보드 HTML |
 | `POST /api/photo-explain` | **AI 사진 해설(1.1.0)** — 로그인 필수(OAuth 세션 또는 서버 검증 관리자 세션 `sonhae_admin`). `{image:"data:image/jpeg;base64,…"}`(≤1MB) → OpenAI `gpt-5.4-mini`(reasoning low)로 문제를 분석해 `question_summary`·`predicted_answer`·`confidence`·`core_explanation`·`wrong_choices[{choice,reason}]`·`key_points`·`disclaimer`를 반환. **사진·문제 원문·해설은 서버에 저장하지 않는다**(메모리 중계 후 폐기). 일반 회원은 D1 `photo_explain_usage`에 일일 횟수만(1인 20회·전체 300회 상한, 429 `limit_reached`/`daily_cap`), `events`에는 `photo_explain`으로 `{confidence, ms}`만 기록. **관리자 세션은 로그인 요구·일일 한도·이용 기록 없이 통과**(클라이언트 플래그 아님 · 서버가 비밀번호로 발급한 쿠키만). 401 `login_required` · 413 `image_too_large` · 400 `invalid_image` · 503 `disabled`/`not_configured` · 504 `ai_timeout` · 502 `ai_error`/`ai_bad_output` |
 
 ## 광고 미로드·스킵 진단 (2026-12-24 · sw v20261224d)
@@ -54,6 +58,17 @@
 - **추가 카운터**(`daily_metrics`, 익명): `ad_noload`(전면 미로드·실패·타임아웃 + 호출 뒤 0.8초 안 즉시 닫힘 콜백) · `reward_start`(보상형 `showRewarded()===true` 실제 재생 시작) · `reward_noload`(보상형 `showRewarded()===false`·표시 실패 `shown=false`) · `reward_early`(보상형 `earned=false && shown=true` 중도 닫김). `ad_done`은 실제로 표시된 전면광고(즉시 닫힘 제외)만 센다.
 - **`/admin` 표시**: wide 카드 `광고 미로드 (전면 / 보상형) · 오늘` — 2026-12-24(sw v20261224e)부터 4개 지표(`전면 미로드`·`보상형 시작`·`보상형 미로드`·`보상형 중도 닫힘`)를 2×2 타일 그리드로 압축(각 타일: 짧은 라벨 + 오늘 큰 숫자 + `누적 N` 작은 보조), 하단 한 줄 캡션 `미로드 = 로드 실패·0.8초 내 즉시 닫힘`. `summary` 필드: `adNoloadToday/Total`·`rewardStartToday/Total`·`rewardNoloadToday/Total`·`rewardEarlyToday/Total`.
 - 이 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계되며 수익 추정(`ad_done`·`reward_exam_done`·`reward_photo_done`)에는 쓰지 않는다.
+
+## 관리자 2차 인증 — 3×3 패턴 (2026-12-25)
+- **흐름**: `/admin` (또는 앱 숨은 관리자 시트) → ① 아이디·비밀번호(1차) → ② 3×3 패턴(2차, 4점 이상, 터치/드래그 `pointer` 이벤트) → 그때만 `sonhae_admin` 쿠키 발급. 1차만 통과하면 `sonhae_admp2`(10분, 서명) 쿠키만 생기고 `/api/admin/stats`·대시보드·사진 해설 관리자 우회는 모두 401 이다.
+- **서버 검증**: 패턴 정답은 HTML/JS 어디에도 없다. D1 `admin_pattern`(id=`ADMIN_ID`)에 `salt`(랜덤 16바이트) + `HMAC-SHA256(AUTH_SECRET, "sonhae-admin-pattern:v1:"+salt+":"+pattern)` 해시만 저장하고 Worker 가 직접 비교한다. 패턴 문자열은 `"0-1-2-5"` 처럼 칸 번호(0~8) 순서다.
+- **최초 1회 등록**: `admin_pattern` 에 행이 없으면 1차 통과 직후 `/admin` 이 등록 화면(`관리자 패턴 등록`)으로 전환한다. 같은 패턴을 두 번 그려(4점 이상·중복 없음·2회 일치) `POST /api/admin/pattern/setup` 으로 저장하고 바로 관리자 세션을 받는다. 이미 등록돼 있으면 setup 은 409 `already_registered`.
+- **실패 잠금**: IP(`CF-Connecting-IP`)별로 D1 `admin_auth_guard`(`k='ip:…'`)에 실패 횟수를 저장한다. 비밀번호 또는 패턴이 연속 5회 틀리면 15분 잠금(429 `locked` + `retryAfterSec`), 성공하면 카운터 초기화. 다른 IP 는 영향 없다.
+- **앱 숨은 관리자 시트(`dist/index.html`)**: 로고 5연타 → 아이디·비밀번호 로컬 해시 대조 → `/api/admin/login {remember:true}` → `stage:"pattern"` 이면 시트 안에 같은 3×3 패드 표시 → `/api/admin/pattern/(setup|verify)` → 통과 시 `sonhae_admin`(30일·remember) 발급.
+- **기존 세션 호환**: `sonhae_admin` 토큰 형식(`{a:1,e,rem}`)은 그대로라 이미 발급된 대표님 기기의 관리자 세션은 로그아웃되지 않는다.
+- **일반 웹 설치 안내 페이지 푸터**: `개인정보처리방침` 링크만 남기고 `관리자` 링크(`/admin`)는 제거했다(외부인에게 경로 노출 안 함). `/admin` 직접 접속은 그대로 동작한다.
+- **테이블**: `admin_pattern`(id, hash, salt, updated_at) · `admin_auth_guard`(k, fails, locked_until, updated_at) — `oauth/schema.sql` 참고(최초 요청 시 `CREATE TABLE IF NOT EXISTS` 로 자동 생성).
+- **검증 테스트**: `tests/admin-pattern.test.mjs` (패턴 등록·검증·5회 잠금·remember·기존 세션 호환·푸터 링크 0건).
 
 ## /admin 가입자 목록 — 회원별 광고 횟수·기본 닉네임 번호 (2026-12-24)
 - 각 회원 행(모바일 요약 2번째 소줄·데스크톱 `광고` 열)에 **`전면 N · 보상 N`** (전면광고 완료·보상형 광고 완료 횟수) 표시. 값은 `user_ad_metrics`(로그인 세션 uid 해시별)에서 읽으며, 이 업데이트 이전에 본 광고는 0으로 표시된다.
@@ -75,7 +90,7 @@
 - 과거에 이미 쌓인 `daily_metrics`·`events` 수치는 건드리지 않음.
 
 ## 기기에 남는 것
-- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admin`(관리자 12시간, 앱 관리자 모드 `remember:true`는 30일, `/api/admin/login`·`/api/admin/refresh` 시)
+- 쿠키: `sonhae_oauth`(로그인 진행 10분, HttpOnly) · `sonhae_sid`(로그인 세션 30일, HttpOnly, HMAC 서명) · `sonhae_admp2`(관리자 1차 통과 뒤 패턴 입력 전까지 10분, HttpOnly, 서명 — 관리자 권한 없음) · `sonhae_admin`(패턴까지 통과 후 발급, 기본 12시간, 앱 관리자 모드 `remember:true`는 30일)
 - `localStorage`: `sonhae_login.v1` `{mode:"social", provider, agreed, uid}` · `sonhae_user.v1` `{nick, provider, uid}` · `sonhae_sync.v1` `{uid, updatedAt}` · 학습 기록 `sonhae_*` / `partExam.v1.*` · `sonhae_review.v1`(리뷰 1회 표시) · `sonhae_exam_result_seen.v1`(점수 직전 전면광고를 이미 본 결과 ID 목록, 최근 60개 · 동기화 제외)
 - 제공자 고유 ID는 `SHA-256(JSON.stringify([provider, clientId, id]))` 해시로만 저장. **이메일·이름·토큰은 저장하지 않음**(닉네임만 표시용으로 저장).
 
