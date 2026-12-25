@@ -2552,11 +2552,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .t-resume h2{position:relative;z-index:2;margin:4px 0 0;font-size:25px;font-weight:800;letter-spacing:-.04em;color:#191F28;line-height:1.25;
   word-break:keep-all}
 #scrHome .t-resume p{position:relative;z-index:2;margin:4px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
-/* 2026-12-25: 열공 캐릭터 — 카드 텍스트 오른쪽 아래에 세로 정렬, 살랑살랑 까딱(transform/opacity만) */
+/* 2026-12-25: 열공 아줌마 — 카드 텍스트 오른쪽 아래 세로 정렬. 겉 span이 multiply 블렌드+살랑(tStudySway), 안 두 장(연필 내림/들기)이 같은 자리에서 교차 페이드(tHandWrite) */
 #scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:none}
-#scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:112px;height:auto;transform-origin:50% 90%;
-  mix-blend-mode:multiply;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;
-  animation:tStudySway 3.5s ease-in-out infinite;will-change:transform}
+#scrHome .t-hero-blend{position:absolute;left:0;bottom:0;display:block;width:112px;height:168px;transform-origin:50% 90%;
+  mix-blend-mode:multiply;pointer-events:none;animation:tStudySway 3.5s ease-in-out infinite;will-change:transform}
+#scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:auto;
+  user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#scrHome .t-hero-ic-b{opacity:0;will-change:opacity;animation:tHandWrite .86s linear infinite}
 #scrHome .t-hero-sh{position:absolute;left:50%;bottom:0;width:72px;height:10px;margin-left:-36px;border-radius:50%;
   background:radial-gradient(ellipse at center,rgba(36,86,214,.22),rgba(36,86,214,0) 72%);
   animation:tHeroSh 3.5s ease-in-out infinite;will-change:transform,opacity}
@@ -2570,6 +2572,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   50%{transform:translate3d(0,-5px,0) rotate(1.6deg) scale(1.02)}
   75%{transform:translate3d(0,-2px,0) rotate(.4deg) scale(1.012)}
 }
+@keyframes tHandWrite{0%,40%{opacity:0}50%,84%{opacity:1}94%,100%{opacity:0}}
 @keyframes tHeroSh{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(.86);opacity:.55}}
 @keyframes tSpk{0%,100%{opacity:0;transform:scale(.4) rotate(0deg)}35%{opacity:1;transform:scale(1.15) rotate(22deg)}55%{opacity:.8;transform:scale(.9) rotate(34deg)}75%{opacity:0;transform:scale(.4) rotate(44deg)}}
 /* 약점 복습 — 틀린 문제 5개 이상일 때만 한 줄 */
@@ -2689,15 +2692,16 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 @keyframes tOrb2{from{transform:translate3d(0,0,0);opacity:.6}to{transform:translate3d(10px,-6px,0);opacity:.9}}
 @keyframes tOrb3{from{transform:translate3d(0,0,0);opacity:.55}to{transform:translate3d(-8px,6px,0);opacity:.88}}
 @media (prefers-reduced-motion:reduce){
-  #scrHome .t-amb i,#scrHome .t-amb b,#scrHome .t-hero-ic,#scrHome .t-hero-sh,#scrHome .t-hero-art .t-spk{animation:none!important}
+  #scrHome .t-amb i,#scrHome .t-amb b,#scrHome .t-hero-blend,#scrHome .t-hero-ic-b,#scrHome .t-hero-sh,#scrHome .t-hero-art .t-spk{animation:none!important}
+  #scrHome .t-hero-ic-b{opacity:0!important}
   #scrHome .t-hero-art .t-spk{display:none}
 }
 /* 스플래시·로그인·영상 해설·시트가 홈 위를 덮고 있으면 멈춘다(다른 화면은 #scrHome 자체가 display:none) */
-html.launch #scrHome .t-amb i,html.launch #scrHome .t-amb b,html.launch #scrHome .t-hero-ic,html.launch #scrHome .t-hero-art i,
-body:has(#login.on) #scrHome .t-amb i,body:has(#login.on) #scrHome .t-amb b,body:has(#login.on) #scrHome .t-hero-ic,body:has(#login.on) #scrHome .t-hero-art i,
-body:has(#vod.on) #scrHome .t-amb i,body:has(#vod.on) #scrHome .t-amb b,body:has(#vod.on) #scrHome .t-hero-ic,body:has(#vod.on) #scrHome .t-hero-art i,
-body:has(#lifeVod.on) #scrHome .t-amb i,body:has(#lifeVod.on) #scrHome .t-amb b,body:has(#lifeVod.on) #scrHome .t-hero-ic,body:has(#lifeVod.on) #scrHome .t-hero-art i,
-body:has(.sheet.on) #scrHome .t-amb i,body:has(.sheet.on) #scrHome .t-amb b,body:has(.sheet.on) #scrHome .t-hero-ic,body:has(.sheet.on) #scrHome .t-hero-art i{animation-play-state:paused}
+html.launch #scrHome .t-amb i,html.launch #scrHome .t-amb b,html.launch #scrHome .t-hero-blend,html.launch #scrHome .t-hero-ic-b,html.launch #scrHome .t-hero-art i,
+body:has(#login.on) #scrHome .t-amb i,body:has(#login.on) #scrHome .t-amb b,body:has(#login.on) #scrHome .t-hero-blend,body:has(#login.on) #scrHome .t-hero-ic-b,body:has(#login.on) #scrHome .t-hero-art i,
+body:has(#vod.on) #scrHome .t-amb i,body:has(#vod.on) #scrHome .t-amb b,body:has(#vod.on) #scrHome .t-hero-blend,body:has(#vod.on) #scrHome .t-hero-ic-b,body:has(#vod.on) #scrHome .t-hero-art i,
+body:has(#lifeVod.on) #scrHome .t-amb i,body:has(#lifeVod.on) #scrHome .t-amb b,body:has(#lifeVod.on) #scrHome .t-hero-blend,body:has(#lifeVod.on) #scrHome .t-hero-ic-b,body:has(#lifeVod.on) #scrHome .t-hero-art i,
+body:has(.sheet.on) #scrHome .t-amb i,body:has(.sheet.on) #scrHome .t-amb b,body:has(.sheet.on) #scrHome .t-hero-blend,body:has(.sheet.on) #scrHome .t-hero-ic-b,body:has(.sheet.on) #scrHome .t-hero-art i{animation-play-state:paused}
 /* ---------- 5칸 탭바 · 중앙 카메라 (01 토스형) ---------- */
 #tabbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:flex-start;
   height:calc(84px + var(--sab));max-width:720px;margin-inline:auto;padding:8px 6px var(--sab);
@@ -2814,7 +2818,7 @@ body:has(.sheet.on) #scrDrill.pick-mode::before,body:has(.sheet.on) #scrDrill.pi
 body:has(.sheet.on) #scrParts.pe-map::before,body:has(.sheet.on) #scrParts.pe-map::after{animation-play-state:paused}
 @media (max-width:374px){
   #scrHome .t-hero-art{flex-basis:104px;width:104px;height:158px}
-  #scrHome .t-hero-ic{width:104px}
+  #scrHome .t-hero-blend{width:104px;height:156px}
   #scrHome .t-resume h2{font-size:23px}
 }
 </style>
@@ -2924,7 +2928,10 @@ body:has(.sheet.on) #scrParts.pe-map::before,body:has(.sheet.on) #scrParts.pe-ma
         </div>
         <span class="t-hero-art" aria-hidden="true">
           <i class="t-hero-sh"></i>
-          <img class="t-hero-ic" src="/study-char.webp" width="360" height="531" alt="" decoding="async" fetchpriority="high">
+          <span class="t-hero-blend">
+            <img class="t-hero-ic" src="/study-char.webp" width="360" height="540" alt="" decoding="async" fetchpriority="high">
+            <img class="t-hero-ic t-hero-ic-b" src="/study-char-b.webp" width="360" height="540" alt="" decoding="async">
+          </span>
           <i class="t-spk s1">✦</i><i class="t-spk s2">✦</i>
         </span>
       </div>
