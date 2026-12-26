@@ -308,7 +308,7 @@ function gateSandbox(opts = {}) {
 /* ============ [4] sw.js · 캐시 갱신 ============ */
 console.log("[4] service worker 캐시 버전 · 일반 웹 차단 유지");
 {
-  ok(/const VERSION = "sonhae-cbt-v20261227v1";/.test(swJs), "sw.js VERSION = sonhae-cbt-v20261227v1");
+  ok(/const VERSION = "sonhae-cbt-v20261227v2";/.test(swJs), "sw.js VERSION = sonhae-cbt-v20261227v2");
   ok(/const PREVIOUS_LESSONS = "sonhae-cbt-v20261226v7-core";/.test(swJs), "sw.js PREVIOUS_LESSONS = 직전 v7-core");
   ok(swJs.includes("networkFirst(event, CORE, \"/index.html\")"), "index.html 은 network-first → 배포 즉시 반영");
   ok(swJs.includes("if (path === \"/admin\"") && swJs.includes("if (path.startsWith(\"/api/\")) return;"), "/admin·/api 캐시 제외 유지");

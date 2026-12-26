@@ -346,6 +346,13 @@ console.log("[4] /admin dashboard HTML");
   let parseErr = null;
   for (const sc of scripts) { try { new Function(sc); } catch (e) { parseErr = e; break; } }
   ok(!parseErr, "대시보드 인라인 스크립트 문법 정상", parseErr && String(parseErr));
+  /* 2026-12-27: 최근 14일 추이 막대 클릭/터치·키보드 상세 수치 표시 */
+  ok(page.includes('id="chDetail"') && page.includes('aria-live="polite"'), "추이 카드 안 상세 요약 바(chDetail)");
+  ok(page.includes("class=\"col btn\"") && page.includes("data-i=\"") && page.includes("aria-pressed=\"false\""), "막대가 버튼(.col.btn)으로 출력되어 키보드 포커스 가능");
+  ok(page.includes("function chPick(i,toggle)") && page.includes("function chPaint()") && page.includes("function chLine(x)"), "선택·표시 함수(chPick/chPaint/chLine) 포함");
+  ok(page.includes("방문자 '") && page.includes("+'명 · 시험 채점 '") && page.includes("+'회 · 신규 가입 '") && page.includes("+'명'"), "상세 문구 형식: 날짜 · 방문자 N명 · 시험 채점 N회 · 신규 가입 N명");
+  ok(page.includes(".col[data-i]") && page.includes('chEl.addEventListener("click"') && page.includes('chEl.addEventListener("keydown"') && page.includes("ArrowLeft"), "클릭·터치(click)와 키보드(ArrowLeft/Right·Home/End) 처리");
+  ok(page.includes(".col.sel{") && page.includes(".chDetail.on{"), "선택 막대 하이라이트(.col.sel) CSS");
 }
 
 console.log(`\nRESULT pass=${pass} fail=${fail}`);

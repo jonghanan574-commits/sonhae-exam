@@ -2002,6 +2002,14 @@ function adminPage(mode, opts) {
     ".col .bar.exam{background:#7C3AED}.col .bar.new{background:#F59E0B}" +
     ".col .lb{font-size:8.5px;color:#94A3B8;font-weight:700;white-space:nowrap;line-height:1.2;height:11px}" +
     ".col .lb.hide{visibility:hidden}" +
+    ".col.btn{border:0;background:transparent;padding:0;font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;border-radius:8px}" +
+    ".col:focus-visible{outline:2px solid #0EA5E9;outline-offset:1px}" +
+    ".col.sel{background:rgba(14,165,233,.12);box-shadow:0 0 0 2px #0EA5E9}" +
+    ".col.sel .bar{filter:saturate(1.25) brightness(1.05)}" +
+    ".col.sel .lb{color:#0F172A}" +
+    ".chDetail{margin-top:8px;padding:8px 10px;border-radius:10px;background:#F1F5F9;color:#334155;font-size:12.5px;font-weight:700;line-height:1.55;letter-spacing:-.01em;min-height:35px;word-break:keep-all;overflow-wrap:anywhere}" +
+    ".chDetail b{color:#0369A1;font-weight:800}" +
+    ".chDetail.on{background:#E0F2FE;color:#0F172A;box-shadow:inset 0 0 0 1px #7DD3FC}" +
     ".cols{display:flex;gap:4px;max-width:100%;min-width:0}.cols .c{flex:1;min-width:0;text-align:center;font-size:10px;font-weight:800;color:#64748B;padding:7px 2px;background:#F8FAFC;border-radius:8px;overflow:hidden;white-space:nowrap;letter-spacing:-.02em}.cols .c b{display:block;font-size:14px;color:#0F172A;overflow-wrap:anywhere}" +
     ".tbl{width:100%;max-width:100%;border-collapse:collapse;font-size:12px}.tbl th{text-align:left;padding:8px 6px;font-size:10.5px;color:#64748B;border-bottom:1px solid #E2E8F0;white-space:nowrap}" +
     ".tbl td{padding:8px 6px;border-bottom:1px solid #F1F5F9;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}" +
@@ -2073,7 +2081,7 @@ function adminPage(mode, opts) {
     "<div class=\"stats\" id=\"statCards\"></div>" +
     "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다. 광고 미로드(전면광고 미로드·실패·타임아웃 · 보상형 미로드)·보상형 시작·중도 닫김 진단 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계합니다. 전면광고 미로드에는 브릿지가 광고 없이 호출 직후(0.8초 안) 닫힘을 알린 경우도 포함합니다. 회원별 `미로드 N`은 전면·보상형 미로드를 합한 횟수(2026-12-26 이후 로그인 회원 귀속)이고, 2026-12-26부터 같은 채점 결과를 다시 열어 보낸 중복 시험 기록은 `시험` 횟수에서 1회만 셉니다(과거 중복 기록도 결과 ID가 없으면 회차·과목·모드·점수 조합으로 1회만 집계).</p>" +
     "<div class=\"grid2\">" +
-    "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
+    "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div><div class=\"chDetail\" id=\"chDetail\" aria-live=\"polite\">막대를 누르면 그 날짜의 정확한 수치가 보입니다.</div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
     "<h2 class=\"h\" style=\"margin-top:14px\">오늘 이용</h2><div class=\"cols\" id=\"todayUse\"></div></div>" +
     "</div>" +
@@ -2092,15 +2100,23 @@ function adminPage(mode, opts) {
     "var num=function(v){return Number(v||0).toLocaleString();};" +
     "var PK={kakao:\"k\",google:\"g\",naver:\"n\"};var PN={kakao:\"카카오\",google:\"구글\",naver:\"네이버\"};" +
     "var KN={exam_result:\"시험 채점\",drill_result:\"OX 세트\",part_result:\"파트 세트\",saju:\"사주\",tarot:\"타로\",photo_explain:\"AI 사진 해설\",photo_explain_db:\"기출 DB 해설\"};" +
-    "function renderChart(){if(!DATA)return;var rows,tit;if(CHM==='w'){rows=DATA.weeks||[];tit='최근 8주 추이';}else if(CHM==='m'){rows=DATA.months||[];tit='최근 12개월 추이';}else{rows=DATA.days||[];tit='최근 14일 추이';}" +
-    "$(\"chTitle\").textContent=tit;" +
+    "var CHSEL=-1;var CHHINT='막대를 누르면 그 날짜의 정확한 수치가 보입니다.';" +
+    "function chRows(){if(CHM==='w')return {rows:DATA.weeks||[],tit:'최근 8주 추이'};if(CHM==='m')return {rows:DATA.months||[],tit:'최근 12개월 추이'};return {rows:DATA.days||[],tit:'최근 14일 추이'};}" +
+    "function chDow(d){try{var t=new Date(Date.parse(d+'T00:00:00Z'));if(isNaN(t))return '';return ['일','월','화','수','목','금','토'][t.getUTCDay()];}catch(e){return '';}}" +
+    "function chEnd(d,n){try{return new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);}catch(e){return '';}}" +
+    "function chName(x){var key=x.day||x.key||'';if(CHM==='w'){var e=key?chEnd(key,6):'';return key+(e?' ~ '+e:'')+' 주간';}if(CHM==='m')return key+'월';var dw=chDow(x.day);return x.day+(dw?' ('+dw+')':'');}" +
+    "function chLine(x){return '<b>'+esc(chName(x))+'</b> · 방문자 '+num(x.uv||0)+'명 · 시험 채점 '+num(x.exams||0)+'회 · 신규 가입 '+num(x.newUsers||0)+'명';}" +
+    "function chPaint(){var el=$(\"chDetail\");if(!el)return;var rows=chRows().rows;if(CHSEL<0||CHSEL>=rows.length){CHSEL=-1;el.className=\"chDetail\";el.textContent=CHHINT;return;}el.className=\"chDetail on\";el.innerHTML=chLine(rows[CHSEL]);}" +
+    "function chPick(i,toggle){var rows=chRows().rows;if(i<0||i>=rows.length)return;CHSEL=(toggle&&CHSEL===i)?-1:i;var cols=$(\"chart\").querySelectorAll('.col');Array.prototype.forEach.call(cols,function(c,k){var on=(k===CHSEL);c.classList.toggle('sel',on);c.setAttribute('aria-pressed',on?'true':'false');});chPaint();}" +
+    "function renderChart(){if(!DATA)return;var o=chRows(),rows=o.rows;CHSEL=-1;$(\"chTitle\").textContent=o.tit;" +
     "var maxE=1;rows.forEach(function(x){maxE=Math.max(maxE,x.uv||0,x.exams||0,x.newUsers||0);});" +
     "$(\"chart\").innerHTML=rows.map(function(x,i){" +
     "var hu=Math.round((x.uv||0)/maxE*44), he=Math.round((x.exams||0)/maxE*26), hn=Math.round((x.newUsers||0)/maxE*15);" +
     "var lb=CHM==='d'?x.day.slice(5).replace(\"-\",\"/\"):(x.label||x.key||'');" +
     "var tip=(x.key||x.day)+(CHM==='w'?' 주':'')+' · 방문 '+(x.uv||0)+' · 시험 '+(x.exams||0)+' · 신규 '+(x.newUsers||0);" +
-    "return '<div class=\"col\" title=\"'+tip+'\"><div class=\"bar\" style=\"height:'+hu+'px\"></div><div class=\"bar exam\" style=\"height:'+he+'px\"></div><div class=\"bar new\" style=\"height:'+hn+'px\"></div><div class=\"lb'+(CHM==='d'&&i%2===1?' hide':'')+'\">'+lb+'</div></div>';" +
-    "}).join(\"\");}" +
+    "var aria=chName(x)+' · 방문자 '+(x.uv||0)+'명 · 시험 채점 '+(x.exams||0)+'회 · 신규 가입 '+(x.newUsers||0)+'명';" +
+    "return '<button type=\"button\" class=\"col btn\" data-i=\"'+i+'\" aria-pressed=\"false\" aria-label=\"'+esc(aria)+'\" title=\"'+esc(tip)+'\"><div class=\"bar\" style=\"height:'+hu+'px\"></div><div class=\"bar exam\" style=\"height:'+he+'px\"></div><div class=\"bar new\" style=\"height:'+hn+'px\"></div><div class=\"lb'+(CHM==='d'&&i%2===1?' hide':'')+'\">'+lb+'</div></button>';" +
+    "}).join(\"\");chPaint();}" +
     "function render(d){DATA=d;var s=d.summary;try{if(!d.cached)localStorage.setItem(\"sonhae_admin_stats.v1\",JSON.stringify(d));}catch(e){}" +
     "var rate=(s.adStartTotal||0)>0?Math.round((s.adDoneTotal||0)/Math.max(1,s.adStartTotal||0)*100):0;" +
     "var tm=s.estToday||{};var adN=Number(tm.adDone||0),rwN=Number(tm.rewardDone||0);var rates=s.estRates||{};var adRate=Number(rates.interstitial||6),rwRate=Number(rates.rewarded||15);var adKrw=Math.round(adN*adRate),rwKrw=Math.round(rwN*rwRate);var mm=s.estMonth||{};var mAdN=Number(mm.adDone||0),mRwN=Number(mm.rewardDone||0);var mTotal=Math.round(Number(mm.total!=null?mm.total:(mAdN*adRate+mRwN*rwRate)));" +
@@ -2154,6 +2170,7 @@ function adminPage(mode, opts) {
     "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
     "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +
     "var seg=$(\"chSeg\");if(seg){seg.addEventListener(\"click\",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-m]'):null;if(!b)return;CHM=b.getAttribute('data-m')||'d';Array.prototype.forEach.call(seg.querySelectorAll('button'),function(x){var on=(x===b);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});renderChart();});}" +
+    "var chEl=$(\"chart\");if(chEl){chEl.addEventListener(\"click\",function(ev){var c=ev.target&&ev.target.closest?ev.target.closest('.col[data-i]'):null;if(!c||!chEl.contains(c))return;var i=parseInt(c.getAttribute('data-i'),10);if(isNaN(i))return;chPick(i,true);});chEl.addEventListener(\"keydown\",function(ev){var c=ev.target&&ev.target.closest?ev.target.closest('.col[data-i]'):null;if(!c)return;var k=ev.key;if(k!=='ArrowLeft'&&k!=='ArrowRight'&&k!=='Home'&&k!=='End')return;ev.preventDefault();var cols=chEl.querySelectorAll('.col[data-i]');if(!cols.length)return;var i=parseInt(c.getAttribute('data-i'),10)||0;var j=k==='Home'?0:k==='End'?cols.length-1:k==='ArrowLeft'?Math.max(0,i-1):Math.min(cols.length-1,i+1);var nx=cols[j];if(nx){chPick(j,false);nx.focus();}});}" +
     "$(\"usearch\").addEventListener(\"input\",renderUsers);$(\"arefresh\").onclick=function(){load(true);};" +
     "var PST={due:\"발송 대기\",quiet_wait:\"야간 대기(08시 후)\",scheduled:\"예약됨\",optout:\"알림 꺼짐\",done:\"2회 소진\",expired:\"시험 지남(중단)\",pass:\"안정 합격(보류)\",unknown:\"채점 없음\",none:\"기록 없음\"};" +
     "var PSTATE={due:\"지금 발송\",quiet_wait:\"야간 대기\",scheduled:\"예약\",sent:\"발송됨\",expired:\"중단\",superseded:\"생략\",optout:\"알림 꺼짐\"};" +
