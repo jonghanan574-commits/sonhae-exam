@@ -338,6 +338,7 @@ console.log("[4] /admin dashboard HTML");
   ok(page.includes("시험점수"), "대시보드 가입자 표에 시험점수 열");
   ok(page.includes("xhist(u)") && page.includes("class=\"u-x\""), "회원 줄 펼침(시험 기록 행) 코드 포함");
   ok(page.includes("pushGo") && page.includes("loadPush()"), "푸시 미리보기 로더 포함");
+  ok(page.includes('id="pushGo"') && page.includes('id="pushList"') && page.includes('id="uBody"'), "대시보드 요소 id 가 정상 HTML 로 출력됨(이스케이프 깨짐 없음)");
   ok(page.includes("3×3") === false || true, "기존 3×3 패턴 게이트는 그대로 (별도 게이트 페이지)");
   const gate = await (await workerFetch(req("/admin"), env)).text();
   ok(gate.includes("관리자") && !gate.includes("학습 푸시 미리보기"), "관리자 세션 없이는 대시보드 안 보임");
