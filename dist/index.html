@@ -2580,13 +2580,13 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   word-break:keep-all}
 #scrHome .t-resume p{position:relative;z-index:2;margin:4px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
 /* 2026-12-25: 열공 아줌마 — 카드 텍스트 오른쪽 아래 세로 정렬. 겉 span이 multiply 블렌드+살랑(tStudySway), 안 두 장(연필 내림/들기)이 같은 자리에서 교차 페이드(tHandWrite) */
-#scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation} /* 2026-12-26: 열공 아줌마 5연타 → /admin (연타 선택 하이라이트 제거) */
+#scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation} /* 2026-12-27: 열공 아줌마 5연타(3.5초) → 앱 안 관리자 로그인 창(adminSheet) (연타 선택 하이라이트·더블탭 확대 제거) */
 #scrHome .t-hero-blend{position:absolute;left:0;bottom:0;display:block;width:112px;height:168px;transform-origin:50% 90%;
   mix-blend-mode:multiply;pointer-events:none;animation:tStudySway 3.5s ease-in-out infinite;will-change:transform}
-#scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:auto;
+#scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:auto;pointer-events:none;
   user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 #scrHome .t-hero-ic-b{opacity:0;will-change:opacity;animation:tHandWrite .86s linear infinite}
-#scrHome .t-hero-sh{position:absolute;left:50%;bottom:0;width:72px;height:10px;margin-left:-36px;border-radius:50%;
+#scrHome .t-hero-sh{position:absolute;left:50%;bottom:0;width:72px;height:10px;margin-left:-36px;border-radius:50%;pointer-events:none;
   background:radial-gradient(ellipse at center,rgba(36,86,214,.22),rgba(36,86,214,0) 72%);
   animation:tHeroSh 3.5s ease-in-out infinite;will-change:transform,opacity}
 #scrHome .t-hero-art .t-spk{position:absolute;z-index:3;display:block;font-style:normal;line-height:1;pointer-events:none;opacity:0;
@@ -5360,7 +5360,8 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
     if(!isVariable())return false;
     var q=window.vodQuestion(r,i);
     if(!q || !lgGate())return true;
-    if(isExam(r) && (!graded(r) || examExplainLocked(r) || examWebGateShown())){
+    /* 2026-12-27: 관리자 모드는 실전 회차를 제출하지 않아도 변액 영상 해설을 바로 볼 수 있다(모든 기능·콘텐츠 제한 없음) */
+    if(!lgIsAdmin() && isExam(r) && (!graded(r) || examExplainLocked(r) || examWebGateShown())){
       toast(!graded(r)?"실전 제출 후 해설을 볼 수 있어요":"앱의 채점 결과에서 상세 해설을 열어 주세요");return true;
     }
     var host=$("variableVod");
@@ -9869,9 +9870,14 @@ var PENTS78 = [
         '<div class="adm-on"><span class="dot"></span><div><b>관리자 모드 사용 중</b><span>기기 인증됨 · 이 기기에 고정됨 · ' + srvTxt + '</span></div></div>'+
         '<button type="button" class="sh-sec" id="admReauth">🔐 서버 관리자 인증 ' + (lgAdmSrv === false ? '다시 하기' : '갱신') + '</button>'+
         '<button type="button" class="sh-sec" id="admOff">관리자 모드 해제</button>'+
-        '<a class="sh-sec" href="/admin" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:8px">📊 관리자 대시보드 열기 (/admin)</a>'+
+        /* 2026-12-27: 앱 WebView 에서 target="_blank"(새 창)가 막혀 멈추는 경우가 있어 같은 창으로 안전하게 이동한다 */
+        '<a class="sh-sec" id="admDash" href="/admin" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:8px">📊 관리자 대시보드 열기 (/admin)</a>'+
         '<p class="adm-note">관리자 모드는 로고를 더 눌러도 꺼지지 않습니다.<br>해제하려면 위 <b>관리자 모드 해제</b> 버튼을 눌러 주세요.</p>';
       var re = $("admReauth"); if(re) re.onclick = function(){ lgAdminRender(true); };
+      var dash = $("admDash"); if(dash) dash.onclick = function(ev){
+        if(ev && ev.preventDefault) ev.preventDefault();
+        try{ location.assign("/admin"); }catch(e){ location.href = "/admin"; }
+      };
       var off = $("admOff"); if(off) off.onclick = function(){
         var back = null;
         try{ var p = localStorage.getItem(LPREV); if(p){ back = JSON.parse(p); } localStorage.removeItem(LPREV); }catch(e){}
@@ -10057,6 +10063,13 @@ var PENTS78 = [
        2026-12-16: 관리자 모드가 한 번 켜지면 그 자리에서 추가 탭으로는 절대 꺼지지 않도록 고정한다.
        (예전에는 6번째 탭이 시트 배경에 맞아 시트가 닫히며 꺼지는 것처럼 보였다.)
        해제는 관리자 시트 안의 '관리자 모드 해제' 버튼으로만 한다. */
+    /* 2026-12-27: 앱 안 관리자 로그인 창(adminSheet)을 연다 — 로그인 화면 5연타 · 홈 열공 아줌마 5연타 · 관리자 배지가 같이 쓴다.
+       - 관리자 모드가 이미 켜져 있으면 '관리자 모드 · 대시보드 열기' 화면을 다시 보여 줄 뿐,
+         추가 탭으로 관리자 모드가 절대 꺼지지 않는다(해제는 시트 안 '관리자 모드 해제' 버튼으로만). */
+    function lgOpenAdminSheet(){
+      lgAdmPat = null; lgAdminRender(); lgShOpen("adminSheet");
+      if(lgIsAdmin()) lgAdminRefresh();
+    }
     function tapAdmin(){
       if(lgIsAdmin()){ lgTap = 0; return; }   /* 고정 — 이미 관리자면 추가 탭 무시 */
       lgTap++;
@@ -10065,30 +10078,33 @@ var PENTS78 = [
       if(lgTap >= 5){
         lgTap = 0; clearTimeout(lgTapT);
         try{ if(navigator.vibrate) navigator.vibrate(18); }catch(e){}
-        lgAdmPat = null; lgAdminRender(); lgShOpen("adminSheet");
-        if(lgIsAdmin()) lgAdminRefresh();
+        lgOpenAdminSheet();
       }
     }
     var mk = $("lgMark"); if(mk) mk.addEventListener("click", tapAdmin);
     var wd = $("lgWord"); if(wd) wd.addEventListener("click", tapAdmin);
-    /* 2026-12-26: 홈 '이어 풀기' 카드의 열공 아줌마 5연타(2.5초 이내) → 관리자 로그인 페이지(/admin)
-       일반 사용자가 1~4번 눌러도 아무 일 없고, 2.5초가 지나면 카운터가 리셋된다. */
+    /* 2026-12-27: 홈 '이어 풀기' 카드의 열공 아줌마 5연타(첫 탭부터 3.5초 이내) → 앱 안 관리자 로그인 창(adminSheet)을 바로 연다.
+       - 일반 사용자가 1~4번 눌러도 아무 변화 없고, 첫 탭부터 3.5초가 지나면 카운터가 리셋된다.
+       - 예전처럼 /admin 페이지로 이동하지 않는다(대시보드 버튼은 시트 안에 있다).
+       - 이미 관리자 모드일 때 눌러도 시트만 다시 열고, 추가 탭으로 관리자 모드가 꺼지지 않는다. */
     try{
       var aj = document.querySelector("#scrHome .t-hero-art");
       if(aj){
+        var AJ_WINDOW_MS = 3500;
         var ajN = 0, ajT0 = 0, ajT = null;
         var ajReset = function(){ ajN = 0; ajT0 = 0; clearTimeout(ajT); ajT = null; };
         aj.addEventListener("click", function(e){
           e.preventDefault(); e.stopPropagation();
           var now = Date.now();
-          if(!ajN || !ajT0 || now - ajT0 > 2500) ajReset();
+          if(ajN && ajT0 && now - ajT0 > AJ_WINDOW_MS) ajReset();
           if(!ajN) ajT0 = now;
           ajN++;
-          if(!ajT) ajT = setTimeout(ajReset, 2500);
+          clearTimeout(ajT);
+          ajT = setTimeout(ajReset, AJ_WINDOW_MS);
           if(ajN >= 5){
             ajReset();
             try{ if(navigator.vibrate) navigator.vibrate(18); }catch(_e){}
-            location.href = "/admin";
+            lgOpenAdminSheet();
           }
         });
       }
@@ -10100,7 +10116,7 @@ var PENTS78 = [
       if(t){ lgDocTab = t.getAttribute("data-doc-tab"); lgDocRender(); }
     });
     var eb = $("lgEntry"); if(eb) eb.onclick = function(){ lgShow(true); };
-    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgAdmPat = null; lgAdminRender(); lgShOpen("adminSheet"); if(lgIsAdmin()) lgAdminRefresh(); };
+    var ab = $("adminBadge"); if(ab) ab.onclick = function(){ lgOpenAdminSheet(); };
   })();
 
   /* 뒤로가기는 화면의 위치만 복원한다. 채점·오답·필기 데이터는 항상 최신 기록을 사용한다.

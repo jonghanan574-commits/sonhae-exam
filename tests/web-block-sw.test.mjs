@@ -153,7 +153,7 @@ const isBlockPage = (t) => t.includes("Google Play에서 무료 설치") && t.in
 console.log("[1] 앱 WebView 안 서비스 워커 — install 시드·탐색 모두 X-Sonhae-App 표식으로 통과");
 {
   const sw = bootSw(WV_DEFAULT);
-  ok(/const VERSION = "sonhae-cbt-v20261226v7";/.test(swSrc), "sw.js 버전 sonhae-cbt-v20261226v7");
+  ok(/const VERSION = "sonhae-cbt-v20261227v1";/.test(swSrc), "sw.js 버전 sonhae-cbt-v20261227v1");
   ok(/const CORE_ASSETS = \[\n  "\/",/.test(swSrc), "CORE_ASSETS 가 '/' 를 시드한다(Pages 의 /index.html 308 우회)");
 
   await sw.install();
