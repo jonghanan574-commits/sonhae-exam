@@ -64,9 +64,9 @@ const launch=async()=>{
     await visible('.opt');assert.equal(await text('.qsj'),'판매·윤리');assert.equal(await p.locator('.opt').count(),4);
     await click('[data-bm]');await click('.opt');await visible('.exp');await click('.vod-b');
     await visible('#variableVod.on');
-    await p.waitForFunction(()=>document.querySelector('#variableVod video').currentTime>.25);
-    await click('.vf-play');const paused=await p.evaluate(()=>document.querySelector('.vf video').currentTime);await p.waitForTimeout(150);
-    assert.equal(await p.evaluate(()=>document.querySelector('.vf video').currentTime),paused);
+    await p.waitForFunction(()=>document.querySelector('#variableVod canvas').dataset.position>.25);
+    await click('.vf-play');const paused=await p.evaluate(()=>document.querySelector('.vf canvas').dataset.position);await p.waitForTimeout(150);
+    assert.equal(await p.evaluate(()=>document.querySelector('.vf canvas').dataset.position),paused);
     await click('.vf-play');await back();await p.waitForSelector('#variableVod.on',{state:'hidden'});
     await leave();await visible('#scrExams.on');
     await click('#subjChips [data-s="all"]');await click('#examVod');await visible('#vodList button');
@@ -78,11 +78,11 @@ const launch=async()=>{
       const q=r.questions.find(q=>q.film===n);
       await p.selectOption('#vodRound',String(r.round));await click('#vodList [data-vod="'+(q.n-1)+'"]');
       await visible('#variableVod.on');
-      await p.waitForFunction(()=>document.querySelector('.vf video')?.readyState>=2);
-      assert.ok((await p.getAttribute('.vf video','src')).endsWith('/'+String(n+1).padStart(2,'0')+'.mp4'));
+      await p.waitForFunction(()=>document.querySelector('.vf canvas')?.dataset.art);
+      assert.equal(await p.locator('.vf video').count(),0);
       assert.equal(await text('.vf h2'),q.q);
       if(n===1||n===8){
-        await click('[aria-label="다음 장면"]');await p.waitForFunction(()=>document.querySelector('.vf video').currentTime>5.1);
+        await click('[aria-label="다음 장면"]');await p.waitForFunction(()=>document.querySelector('.vf canvas').dataset.position>5.1);
         await shot(n===1?'protection':'returns');
         if(mobile && n===1){await p.setViewportSize({width:844,height:390});await shot('landscape');await p.setViewportSize(viewport);}
       }
@@ -90,7 +90,7 @@ const launch=async()=>{
       assert.equal(await text('.vf-caption'),q.e);assert((await text('.vf-ans')).includes(q.key));
       await click('[aria-label="영상 닫기"]');await p.waitForSelector('#variableVod.on',{state:'hidden'});
     }
-    assert(!requests.slice(offset).some(url=>/\/(speech-|vod-|cases\/|part-lesson)/.test(new URL(url).pathname)));
+    assert(!requests.slice(offset).some(url=>/\/(variable-v1\/|speech-|vod-|cases\/|part-lesson)/.test(new URL(url).pathname)));
     await click('#modal .mh [data-mclose]');await click('#examHome');await click('#oxCard');await click('[data-variable-ox]');
     await click('#roundGrid [data-r="3"]');await visible('.v-ox');await shot('ox');await solve(3,14);
     await visible('#resultSheet.on');assert.match(await text('#resBody'),/14 \/ 20/);
@@ -122,13 +122,13 @@ const launch=async()=>{
     await click('[data-tab=stats]');await visible('#statsBody .hrow');assert.match(await text('#statsBody'),/67\.5점/);
     assert.doesNotMatch(await text('#statsBody'),/제3보험/);await shot('stats');
     assert.deepEqual(await Promise.all(prevKeys.map(get)),prev);
-    await load();assert.match(await text('#heroRounds'),/2,?160/);
+    await load();assert.match(await text('#heroRounds'),/5,?000/);
     await click('[data-exam=variable]');await click('#roundGrid [data-r="9"]');await visible('#vClock');
     await p.evaluate(()=>{const now=Date.now;Date.now=()=>now()+72*60000;});
     await visible('#resultSheet.on');assert.match(await text('#resBody'),/시간 종료/);
     assert.equal(JSON.parse(await get(vk)).rounds[9].submitted,true);
     assert.deepEqual(errors,[]);
-    console.log('PASS',sz,'legacy x2, learn, 16 movies, OX, ads, 67.5/70, timer, notes, stats, isolation');
+    console.log('PASS',sz,'legacy x2, learn, 16 topics, OX, ads, 67.5/70, timer, notes, stats, isolation');
   }catch(error){
     console.log(sz,errors,events.slice(-3), (await text('body')).slice(-460));
     if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,'failed.png')});throw error;

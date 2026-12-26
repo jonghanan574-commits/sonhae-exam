@@ -190,9 +190,19 @@ for(const [r,d] of extra.entries()){
 }
 assert(mathHits.every(n=>n===10));assert.equal(ids.size,2160);
 assert.equal(ox,1080);assert.equal(mc,1080);
+for(const set of json('variable-v3.json'))for(const q of set.questions){
+ const t=norm(q.q);
+ assert(!legacy.has(t)&&!stems.has(t),q.id);
+ stems.add(t);assert(!ids.has(q.id));ids.add(q.id);
+ if(q.kind==='worked')calc++;
+ if(q.o.length===2)ox++;else mc++;
+}
+assert.equal(ox,2000);assert.equal(mc,3000);
+assert.equal(stems.size,5000);assert.equal(ids.size,5000);
+assert(!/variable-v1\/|\.mp4|<video/i.test(read('variable-film.js')+read('variable-scenes-v3.js')));
 const movies=hashes.size;
-for(const file of fs.readdirSync(path.join(root,'variable-voice-v2'))){
- const h=digest('variable-voice-v2/'+file);
+for(const folder of ['variable-voice-v2','variable-voice-v3'])for(const file of fs.readdirSync(path.join(root,folder))){
+ const h=digest(folder+'/'+file);
  assert.equal(file,h.slice(0,16)+'.mp3');assert(!hashes.has(h)&&!oldHashes.has(h),file);hashes.add(h);
 }
-console.log('PASS',{ox,mc,calc,stems:stems.size,oldStems:legacy.size,movies,voicePacks:hashes.size-movies,oldFiles:oldFiles.length,kinds});
+console.log('PASS',{ox,mc,calc,stems:stems.size,oldStems:legacy.size,retiredMovies:movies,voicePacks:hashes.size-movies,oldFiles:oldFiles.length,kinds});
