@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
 
 -- 회원별 광고 완료 횟수 (2026-12-24): 로그인 세션(uid 해시)이 확인된 광고 완료만 1씩 누적.
 --   metric: ad_done(전면완료) | reward_exam_done(모의고사 보상형완료) | reward_photo_done(사진 보상형완료)
+--           | ad_noload(전면 미로드) | reward_noload(보상형 미로드) | ad_start(시작) | reward_start(보상형 시작) — 미로드·시작은 2026-12-26 추가
 --   비로그인·익명 광고는 daily_metrics 에만 집계하며, 이 테이블 생성 이전의 과거 광고는 회원별 0으로 표시된다.
 CREATE TABLE IF NOT EXISTS user_ad_metrics (
   uid TEXT NOT NULL,                 -- users.uid 와 같은 SHA-256 해시 (새 개인정보 없음)

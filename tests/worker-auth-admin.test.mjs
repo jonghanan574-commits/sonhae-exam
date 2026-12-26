@@ -475,6 +475,60 @@ console.log("[5c] per-user ad completion counts");
   await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
 }
 
+/* ---------- 5d. 미로드·시작 회원별 귀속 + exam_result 중복 제거 (2026-12-26) ---------- */
+console.log("[5d] per-user noload/start metrics + exam_result dedupe");
+{
+  const adminCookie = (await adminLoginCookie()).cookie;
+  const hitWith = (metric, headers) => workerFetch(req("/api/metrics/hit", {
+    method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify({ metric }),
+  }), env);
+  const a = await jsonBody(await hitWith("ad_noload", { Cookie: sessionCookie }));
+  ok(a && a.userAttributed === true, "logged-in ad_noload attributed", a);
+  await hitWith("ad_noload", { Cookie: sessionCookie });
+  await hitWith("reward_noload", { Cookie: sessionCookie });
+  await hitWith("ad_start", { Cookie: sessionCookie });
+  await hitWith("reward_start", { Cookie: sessionCookie });
+  const anonNl = await jsonBody(await hitWith("ad_noload", {}));
+  ok(anonNl && anonNl.userAttributed === false, "anonymous ad_noload not attributed", anonNl);
+  const rows = db.prepare("SELECT metric, count FROM user_ad_metrics WHERE uid = ? AND metric IN ('ad_noload','reward_noload','ad_start','reward_start') ORDER BY metric").all(uid1);
+  const m = Object.fromEntries(rows.map(r => [r.metric, r.count]));
+  eq(m.ad_noload, 2, "user_ad_metrics ad_noload=2");
+  eq(m.reward_noload, 1, "user_ad_metrics reward_noload=1");
+  eq(m.ad_start, 1, "user_ad_metrics ad_start=1");
+  eq(m.reward_start, 1, "user_ad_metrics reward_start=1");
+
+  /* exam_result: 같은 resultId 재전송은 무시, 새 resultId 는 저장 */
+  const ev = (detail) => workerFetch(req("/api/user/event", { method: "POST", headers: { Cookie: sessionCookie, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "exam_result", detail }) }), env);
+  const before = db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'exam_result'").get().n;
+  const d1 = await jsonBody(await ev({ round: 49, track: "damage", mode: "exam", sScore: 80, tScore: 80, ok: true, resultId: "damage:49:ridQ1" }));
+  eq(d1 && d1.stored, true, "exam_result with new resultId stored");
+  const d2 = await jsonBody(await ev({ round: 49, track: "damage", mode: "exam", sScore: 80, tScore: 80, ok: true, resultId: "damage:49:ridQ1" }));
+  ok(d2 && d2.ok === true && d2.stored === false && d2.duplicate === true, "same resultId duplicate ignored", d2);
+  eq(db.prepare("SELECT COUNT(*) AS n FROM events WHERE kind = 'exam_result'").get().n, before + 1, "only one exam_result row for same resultId");
+  const d3 = await jsonBody(await ev({ round: 49, track: "damage", mode: "exam", sScore: 80, tScore: 80, ok: true, resultId: "damage:49:ridQ2" }));
+  eq(d3 && d3.stored, true, "different resultId stored even with same scores");
+
+  /* 과거 기록(결과 ID 없음): 같은 회차·점수 조합의 재열람 중복은 1회만 센다 */
+  db.prepare("INSERT INTO events (uid, kind, detail, created_at) VALUES (?, 'exam_result', ?, ?)").run(uid1, JSON.stringify({ round: 5, track: "damage", mode: "learn", sScore: 40, tScore: 60, ok: false }), new Date().toISOString());
+  db.prepare("INSERT INTO events (uid, kind, detail, created_at) VALUES (?, 'exam_result', ?, ?)").run(uid1, JSON.stringify({ round: 5, track: "damage", mode: "learn", sScore: 40, tScore: 60, ok: false }), new Date().toISOString());
+
+  const st = await jsonBody(await workerFetch(req("/api/admin/stats?refresh=1", { headers: { Cookie: adminCookie } }), env));
+  const u = st.users[0];
+  eq(u.adNoload, 2, "users[0].adNoload=2");
+  eq(u.rewardNoload, 1, "users[0].rewardNoload=1");
+  eq(u.adNoloadTotal, 3, "users[0].adNoloadTotal=3 (전면+보상형 미로드)");
+  eq(u.adStart, 1, "users[0].adStart=1");
+  eq(u.rewardStart, 1, "users[0].rewardStart=1");
+  /* exam: 기존 1(round 1, 결과 ID 없음) + ridQ1 + ridQ2 + 과거 round5 중복 2건→1 = 4 */
+  eq(u.exam, 4, "users[0].exam deduped = 4 (legacy 1 + ridQ1 + ridQ2 + round5 once)");
+  eq(st.summary.examTotal, 4, "summary examTotal deduped = 4");
+  eq(st.summary.examToday, 4, "summary examToday deduped = 4");
+  const page = await bodyText(await workerFetch(req("/admin", { headers: { Cookie: adminCookie } }), env));
+  ok(page.includes("미로드 <b>") && page.includes("chip nl") && page.includes("u.adNoloadTotal"), "admin page shows per-user 미로드 N (desktop + mobile chip)");
+  await workerFetch(req("/api/admin/logout", { method: "POST", headers: { Cookie: adminCookie } }), env);
+}
+
 /* ---------- 6. withdraw ---------- */
 console.log("[6] withdraw");
 {

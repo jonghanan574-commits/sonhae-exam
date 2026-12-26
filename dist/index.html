@@ -5029,7 +5029,9 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
       $("resWrong").hidden = false;
       openSheet("resultSheet");
       if(part)return; // 과목 연습을 전체 시험 통계로 보내지 않는다.
-      adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok});
+      /* 2026-12-26: 같은 결과 ID는 한 번만 exam_result 로 보낸다 — 결과 시트를 다시 열어도 시험 N 이 부풀지 않는다 */
+      var trid = examResultId(cur);
+      if(!examResultTracked(trid) && adTrack("exam_result", {round: cur, track: examKind, mode: ex ? "exam" : "learn", sScore: es.sScore, tScore: es.tScore, ok: !!es.ok, resultId: trid})) examResultTrackedMark(trid);
       if(es.ok) adRequestReview(Math.min(es.sScore, es.tScore));
     }
     /* 일반 웹(AndroidAd 브릿지 없음): 기존 Google Play 앱 유도 카드 그대로 (관리자·개발자 기기만 우회) */
@@ -8137,6 +8139,9 @@ var PENTS78 = [
   /* 2026-12-25: 접속 환경 — 안드로이드 앱(광고 브리지 window.AndroidAd 있음)=app, 웹=web */
   function platformNow(){ try{ return adHasBridge() ? "app" : "web"; }catch(e){ return "web"; } }
   var AD_NOLOAD_FAST_MS = 800;   /* 2026-12-24: 전면광고 호출 뒤 이 시간 안에 닫힘 콜백이 오면 실제로 뜨지 않은 것(미로드)으로 본다 */
+  var AD_RETRY_MAX = 1;          /* 2026-12-26: 미로드(0.8초 안 즉시 닫힘·표시 실패) 시 다시 시도할 횟수 — 1회만 */
+  var AD_RETRY_DELAY_MS = 1500;  /* 2026-12-26: 재시도 전 "광고를 불러오는 중이에요..." 안내를 보여 주는 시간 */
+  var AD_RETRY_NOTICE = "광고를 불러오는 중이에요...";
   function adGate(reason, done){
     /* 2026-12-23: 관리자 모드(● 관리자) — 광고 잠금 없이 바로 결과로 (광고 집계도 보내지 않는다) */
     try{ if(lgIsAdmin()){ done(); return; } }catch(e){}
@@ -8144,33 +8149,48 @@ var PENTS78 = [
     if(!br){ metricHit("ad_fallback"); done(); return; }   /* 브릿지 없는 웹은 광고 대신 바로 전환 */
     if(AD_BUSY){ done(); return; }
     AD_BUSY = true;
-    var settled = false, timer = null, startedAt = 0;
-    function finish(shown){
+    var settled = false, timer = null, retryTimer = null, startedAt = 0, attempts = 0;
+    function finish(ok){
       if(settled) return; settled = true;
       if(timer) clearTimeout(timer);
+      if(retryTimer) clearTimeout(retryTimer);
       AD_BUSY = false;
       if(window.__sonhaeAdClosed === onClosed) window.__sonhaeAdClosed = null;
-      if(shown !== false){
-        /* 2026-12-24: 실제로 표시된 전면광고만 ad_done. 미로드·실패·타임아웃은 ad_noload(성공률·미로드 수 진단).
-           안드로이드 브릿지(1.1.x)는 전면광고가 준비되지 않았으면 showInterstitial() 뒤 곧바로
-           __sonhaeAdClosed 를 부르므로, 호출 직후 AD_NOLOAD_FAST_MS 안에 온 닫힘 콜백도 미로드로 본다. */
-        var fast = startedAt && (Date.now() - startedAt) < AD_NOLOAD_FAST_MS;
-        metricHit(fast ? "ad_noload" : "ad_done");
-      } else {
-        metricHit("ad_noload");
-      }
+      /* 2026-12-24: 실제로 표시된 전면광고만 ad_done. 미로드·실패·타임아웃은 ad_noload(성공률·미로드 수 진단).
+         2026-12-26: 미로드(호출 직후 0.8초 안 즉시 닫힘·표시 실패)는 바로 결과를 열지 않고
+         안내를 보여 준 뒤 한 번 더 시도한다. 두 번 모두 실패하면 그때 ad_noload 로 기록하고 결과를 연다.
+         타임아웃(20초)은 더 기다리지 않고 ad_noload 로 결과를 연다 — 무한 대기·영구 잠금 없음. */
+      metricHit(ok ? "ad_done" : "ad_noload");
       done();
     }
-    function onClosed(r){ if(r && r !== reason) return; finish(true); }
+    function miss(){
+      if(settled) return;
+      if(attempts > AD_RETRY_MAX){ finish(false); return; }
+      try{ toast(AD_RETRY_NOTICE); }catch(e){}
+      retryTimer = setTimeout(launch, AD_RETRY_DELAY_MS);
+    }
+    function onClosed(r){
+      if(r && r !== reason) return;
+      if(startedAt && (Date.now() - startedAt) < AD_NOLOAD_FAST_MS) miss();   /* 즉시 닫힘 = 미로드 → 1회 재시도 */
+      else finish(true);
+    }
+    function launch(){
+      if(settled) return;
+      retryTimer = null;
+      attempts++;
+      startedAt = Date.now();
+      try{
+        var ret = br.showInterstitial(reason);
+        if(ret === false){ miss(); return; }
+        if(ret && typeof ret.then === "function"){
+          ret.then(function(){ if(startedAt && (Date.now() - startedAt) < AD_NOLOAD_FAST_MS) miss(); else finish(true); }, miss);
+        }
+      }catch(e){ miss(); }
+    }
     window.__sonhaeAdClosed = onClosed;
     timer = setTimeout(function(){ finish(false); }, 20000);   /* 네이티브 콜백이 끊겨도 결과가 열리도록 */
     metricHit("ad_start");
-    startedAt = Date.now();
-    try{
-      var ret = br.showInterstitial(reason);
-      if(ret === false){ finish(false); return; }
-      if(ret && typeof ret.then === "function"){ ret.then(function(){ finish(true); }, function(){ finish(false); }); return; }
-    }catch(e){ finish(false); return; }
+    launch();
   }
   function adGateOnce(reason, key, done){
     if(key){
@@ -8201,6 +8221,19 @@ var PENTS78 = [
       var a = examResultSeenList().filter(function(x){ return x !== id; });
       a.push(id); if(a.length > 60) a = a.slice(-60);
       localStorage.setItem(EXAM_RESULT_SEEN_KEY, JSON.stringify(a));
+    }catch(e){}
+  }
+  /* 2026-12-26: exam_result 이용 기록을 보낸 결과 ID를 기기에 기억 — 결과 시트를 다시 열어도 같은 결과는 1회만 보낸다(시험 N 중복 방지) */
+  var EXAM_RESULT_TRACKED_KEY = "sonhae_exam_result_tracked.v1";
+  function examResultTrackedList(){
+    try{ var a = JSON.parse(localStorage.getItem(EXAM_RESULT_TRACKED_KEY) || "[]"); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+  }
+  function examResultTracked(id){ return examResultTrackedList().indexOf(id) >= 0; }
+  function examResultTrackedMark(id){
+    try{
+      var a = examResultTrackedList().filter(function(x){ return x !== id; });
+      a.push(id); if(a.length > 120) a = a.slice(-120);
+      localStorage.setItem(EXAM_RESULT_TRACKED_KEY, JSON.stringify(a));
     }catch(e){}
   }
   /* =========================================================
@@ -9039,12 +9072,13 @@ var PENTS78 = [
   }
   function adTrack(kind, detail){
     try{
-      if(metricsIgnored()) return;   /* 관리자 본인 기기 — 사주·타로·시험·OX·파트 이용 기록을 보내지 않음 */
-      if(!(lgRec && lgRec.mode === "social" && lgRec.uid)) return;
+      if(metricsIgnored()) return false;   /* 관리자 본인 기기 — 사주·타로·시험·OX·파트 이용 기록을 보내지 않음 */
+      if(!(lgRec && lgRec.mode === "social" && lgRec.uid)) return false;
       var payload = JSON.stringify({kind: kind, detail: detail ? JSON.stringify(detail) : "", platform: platformNow()});
       fetch("/api/user/event", {method:"POST", credentials:"same-origin", cache:"no-store", keepalive:true,
         headers:{"Content-Type":"application/json"}, body: payload}).catch(function(){});
-    }catch(e){}
+      return true;
+    }catch(e){ return false; }
   }
   /* 배너 광고 비활성화(2026-12-22): 어느 탭·화면에서도 배너를 띄우지 않는다.
      네이티브에 hideBanner 가 있으면 숨김만 요청하고, 웹 쪽 배너 여백·패딩은 두지 않는다. */
@@ -9063,7 +9097,7 @@ var PENTS78 = [
      ========================================================= */
   var SonhaeSync = (function(){
     var METAKEY = "sonhae_sync.v1";
-    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1,"sonhae_ignore_metrics":1,"sonhae_exam_exit_seen.v1":1,"sonhae_exam_result_seen.v1":1};
+    var EXCLUDE = {"sonhae_login.v1":1,"sonhae_login.prev.v1":1,"sonhae_user.v1":1,"sonhae_sync.v1":1,"sonhae_installed.v1":1,"sonhae_reward.v1":1,"sonhae_review.v1":1,"sonhae_metrics_day.v1":1,"sonhae_ignore_metrics":1,"sonhae_exam_exit_seen.v1":1,"sonhae_exam_result_seen.v1":1,"sonhae_exam_result_tracked.v1":1};
     var uid = "", timer = null, applying = false, inflight = false, again = false;
     function isDataKey(k){ return typeof k === "string" && ((k.indexOf("sonhae_") === 0 && !EXCLUDE[k]) || k.indexOf("partExam.v1.") === 0); }
     function snapshot(){

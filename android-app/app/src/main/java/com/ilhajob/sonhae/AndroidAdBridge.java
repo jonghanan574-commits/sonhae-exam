@@ -53,6 +53,8 @@ public final class AndroidAdBridge {
     private static final long INTERSTITIAL_WATCHDOG_MS = 45000L;
     /** 보상형은 30~60초 영상 + 닫기 화면이 있어 넉넉히 잡는다(콜백 유실 방지용 상한). */
     private static final long REWARDED_WATCHDOG_MS = 180000L;
+    /** 2026-12-26: 로드 실패(미로드) 뒤 자동 재로드 백오프 — 3초 → 6초 → 12초, 최대 3회(과도한 루프 방지). */
+    private static final long[] LOAD_RETRY_DELAYS_MS = { 3000L, 6000L, 12000L };
 
     private final Activity activity;
     private final WebView web;
@@ -64,6 +66,8 @@ public final class AndroidAdBridge {
     private boolean interstitialLoading;
     private volatile boolean interstitialShowing;
     private Runnable interstitialWatchdog;
+    private int interstitialRetry;
+    private Runnable interstitialRetryTask;
 
     private RewardedAd rewarded;
     private volatile boolean rewardedReady;
@@ -71,6 +75,8 @@ public final class AndroidAdBridge {
     private volatile boolean rewardedShowing;
     private boolean rewardedEarned;
     private Runnable rewardedWatchdog;
+    private int rewardedRetry;
+    private Runnable rewardedRetryTask;
     private volatile boolean released;
 
     AndroidAdBridge(Activity activity, WebView web, FrameLayout bannerHost) {
@@ -130,6 +136,7 @@ public final class AndroidAdBridge {
         if (released || interstitialShowing) return;
         if (interstitial != null && interstitialReady) return;
         if (interstitialLoading) return;
+        cancelInterstitialRetry();
         interstitialLoading = true;
         InterstitialAd.load(activity.getApplicationContext(), INTERSTITIAL_UNIT,
                 new AdRequest.Builder().build(), new InterstitialAdLoadCallback() {
@@ -137,6 +144,7 @@ public final class AndroidAdBridge {
                         interstitialLoading = false;
                         interstitial = ad;
                         interstitialReady = ad != null;
+                        if (ad != null) interstitialRetry = 0;   /* 성공하면 재시도 횟수 초기화 */
                     }
 
                     @Override public void onAdFailedToLoad(LoadAdError error) {
@@ -144,8 +152,32 @@ public final class AndroidAdBridge {
                         interstitial = null;
                         interstitialReady = false;
                         Log.w(TAG, "interstitial load failed: " + error.getCode() + " " + error.getMessage());
+                        scheduleInterstitialRetry();   /* 2026-12-26: 3→6→12초 뒤 자동 재로드(최대 3회) */
                     }
                 });
+    }
+
+    private void cancelInterstitialRetry() {
+        if (interstitialRetryTask != null) {
+            main.removeCallbacks(interstitialRetryTask);
+            interstitialRetryTask = null;
+        }
+    }
+
+    /** 로드 실패(미로드) 뒤 3→6→12초 간격으로 최대 3회 자동 재로드한다. 성공하면 onAdLoaded 에서 초기화된다. */
+    private void scheduleInterstitialRetry() {
+        if (released || interstitialShowing) return;
+        cancelInterstitialRetry();
+        if (interstitialRetry >= LOAD_RETRY_DELAYS_MS.length) {
+            interstitialRetry = 0;   /* 이번 실패 주기는 끝 — 다음 preload(앱 복귀 등)에서 다시 시도 */
+            return;
+        }
+        long delay = LOAD_RETRY_DELAYS_MS[interstitialRetry++];
+        interstitialRetryTask = () -> {
+            interstitialRetryTask = null;
+            if (!released && !interstitialShowing) preloadInterstitial();
+        };
+        main.postDelayed(interstitialRetryTask, delay);
     }
 
     private void showInterstitialOnUi(final String reason) {
@@ -215,6 +247,7 @@ public final class AndroidAdBridge {
     void preloadRewarded() {
         if (released || rewardedShowing || rewardedLoading) return;
         if (rewarded != null) return; // 이미 로드됨 또는 표시 대기 중
+        cancelRewardedRetry();
         rewardedLoading = true;
         RewardedAd.load(activity.getApplicationContext(), REWARDED_UNIT,
                 new AdRequest.Builder().build(), new RewardedAdLoadCallback() {
@@ -227,6 +260,7 @@ public final class AndroidAdBridge {
                         }
                         rewarded = ad;
                         rewardedReady = ad != null;
+                        if (ad != null) rewardedRetry = 0;   /* 성공하면 재시도 횟수 초기화 */
                     }
 
                     @Override public void onAdFailedToLoad(LoadAdError error) {
@@ -234,8 +268,32 @@ public final class AndroidAdBridge {
                         rewarded = null;
                         rewardedReady = false;
                         Log.w(TAG, "rewarded load failed: " + error.getCode() + " " + error.getMessage());
+                        scheduleRewardedRetry();   /* 2026-12-26: 3→6→12초 뒤 자동 재로드(최대 3회) */
                     }
                 });
+    }
+
+    private void cancelRewardedRetry() {
+        if (rewardedRetryTask != null) {
+            main.removeCallbacks(rewardedRetryTask);
+            rewardedRetryTask = null;
+        }
+    }
+
+    /** 보상형 로드 실패 뒤 3→6→12초 간격으로 최대 3회 자동 재로드한다. */
+    private void scheduleRewardedRetry() {
+        if (released || rewardedShowing) return;
+        cancelRewardedRetry();
+        if (rewardedRetry >= LOAD_RETRY_DELAYS_MS.length) {
+            rewardedRetry = 0;
+            return;
+        }
+        long delay = LOAD_RETRY_DELAYS_MS[rewardedRetry++];
+        rewardedRetryTask = () -> {
+            rewardedRetryTask = null;
+            if (!released && !rewardedShowing) preloadRewarded();
+        };
+        main.postDelayed(rewardedRetryTask, delay);
     }
 
     private void showRewardedOnUi(final String reason) {
@@ -337,6 +395,8 @@ public final class AndroidAdBridge {
         released = true;
         main.removeCallbacksAndMessages(null);
         interstitialWatchdog = null;
+        interstitialRetryTask = null;
+        rewardedRetryTask = null;
         if (bannerHost != null) {
             bannerHost.removeAllViews();
             bannerHost.setVisibility(View.GONE);

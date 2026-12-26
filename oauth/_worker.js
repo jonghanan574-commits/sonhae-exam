@@ -225,8 +225,10 @@ function kstDayIso(day) {
 const EST_KRW = { interstitial: 6, rewarded: 15 };
 const REWARD_METRIC_KEYS = ["reward_exam_done", "reward_photo_done"];
 const REWARD_TRACK_SINCE = "2026-12-24";
-/* 회원별 광고 완료 횟수(user_ad_metrics) — 로그인 세션(sonhae_sid)이 확인된 광고 완료만 uid 해시별로 1씩 누적 */
-const USER_AD_METRIC_KEYS = ["ad_done", "reward_exam_done", "reward_photo_done"];
+/* 회원별 광고 집계(user_ad_metrics) — 로그인 세션(sonhae_sid)이 확인된 광고 이벤트만 uid 해시별로 1씩 누적.
+ * 2026-12-24: 완료(ad_done·reward_exam_done·reward_photo_done).
+ * 2026-12-26: 미로드·시작(ad_noload·reward_noload·ad_start·reward_start)도 추가 — /admin 회원 행의 `미로드 N`(오프라인·광고차단 구분)용. */
+const USER_AD_METRIC_KEYS = ["ad_done", "reward_exam_done", "reward_photo_done", "ad_noload", "reward_noload", "ad_start", "reward_start"];
 /* 기본 닉네임(카카오 수험생 등) — /admin 가입자 목록에서 가입 순서 번호를 붙여 구분한다 */
 const DEFAULT_NICK_BASES = Object.values(DEFAULT_NICK).concat(["수험생"]);
 
@@ -546,6 +548,17 @@ async function postEvent(request, env) {
   }
   const now = isoNow();
   if (dbReady(env)) {
+    /* 2026-12-26: 같은 채점 결과(exam_result · detail.resultId)는 회원당 1회만 저장 — 결과 시트 재열람·중복 전송 방지. */
+    if (body.kind === "exam_result" && detail) {
+      try {
+        const d = JSON.parse(detail);
+        const rid = d && typeof d.resultId === "string" ? d.resultId : "";
+        if (rid && rid.length <= 80) {
+          const dup = await dbFirst(env, "SELECT id FROM events WHERE uid = ? AND kind = 'exam_result' AND json_extract(detail, '$.resultId') = ? LIMIT 1", [u.uid, rid]);
+          if (dup) return json({ ok: true, stored: false, duplicate: true });
+        }
+      } catch (e) {}
+    }
     await dbRun(env, "INSERT INTO events (uid, kind, detail, created_at) VALUES (?,?,?,?)", [u.uid, body.kind, detail, now]);
     await dbRun(env, "UPDATE users SET last_seen_at = ? WHERE uid = ?", [now, u.uid]);
     if (platform) await saveLastPlatform(env, u.uid, platform);
@@ -1008,6 +1021,20 @@ function adminLogout() {
 
 let ADMIN_STATS_CACHE = { at: 0, data: null };
 const ADMIN_STATS_TTL_MS = 15000;   /* 짧은 인메모리 캐시 — 새로고침(?refresh=1)은 우회 */
+/* 2026-12-26: 시험 채점(exam_result) 중복 제거 키 — 새 기록은 detail.resultId, 과거 기록(결과 ID 없음)은 회차·과목·모드·점수 조합.
+ * 같은 결과 시트를 다시 열어 보낸 중복 exam_result 를 관리자 통계에서 1회만 세기 위해 사용한다. */
+const EXAM_DEDUP_SQL_KEY = "COALESCE(json_extract(detail,'$.resultId'), 'l:'||COALESCE(json_extract(detail,'$.round'),'')||':'||COALESCE(json_extract(detail,'$.track'),'')||':'||COALESCE(json_extract(detail,'$.mode'),'')||':'||COALESCE(json_extract(detail,'$.sScore'),'')||':'||COALESCE(json_extract(detail,'$.tScore'),''))";
+function examDedupKey(detail) {
+  try {
+    const d = typeof detail === "string" ? JSON.parse(detail) : detail;
+    if (d && typeof d === "object") {
+      if (typeof d.resultId === "string" && d.resultId) return d.resultId;
+      const v = (x) => (x == null ? "" : String(x));
+      return "l:" + v(d.round) + ":" + v(d.track) + ":" + v(d.mode) + ":" + v(d.sScore) + ":" + v(d.tScore);
+    }
+  } catch (e) {}
+  return "l:::::";
+}
 async function adminStats(request, env) {
   const sess = await adminSession(request, env);
   if (!sess) return json({ ok: false, error: "admin_required" }, null, 401);
@@ -1050,24 +1077,28 @@ async function adminStats(request, env) {
   /* 모든 읽기 쿼리를 한 번에 병렬 실행 — 직렬 20여 회 D1 왕복을 1회 왕복 시간으로 줄인다 (2026-12-23) */
   const [
     userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
-    metAgg, evAgg, newUserAgg, metricMonthRows, userRows, cntRows, evRows, userAdRows
+    metAgg, examSeriesRows, newUserAgg, metricMonthRows, userRows, cntRows, evRows, userAdRows,
+    examTotalRow, examTodayRow, examPerUserRows
   ] = await Promise.all([
     dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
     dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
     dbAll(env, "SELECT kind, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today FROM events GROUP BY kind", [todayStart]),
     dbAll(env, "SELECT metric, SUM(count) AS n, SUM(CASE WHEN day = ? THEN count ELSE 0 END) AS today FROM daily_metrics GROUP BY metric", [todayK]),
     dbAll(env, "SELECT created_at, last_seen_at FROM users WHERE created_at >= ? OR last_seen_at >= ?", [start14, start14]),
-    dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind IN ('exam_result','saju','tarot')", [start14]),
+    dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind IN ('saju','tarot')", [start14]),
     dbAll(env, "SELECT day, metric, count FROM daily_metrics WHERE day >= ?", [daysList[0]]),
     dbAll(env, "SELECT day, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric = 'uv_total' GROUP BY day", [firstMonthDay]),
-    dbAll(env, "SELECT kind, created_at FROM events WHERE created_at >= ? AND kind = 'exam_result'", [firstMonthIso]),
+    dbAll(env, "SELECT uid, detail, created_at FROM events WHERE kind = 'exam_result' AND json_valid(detail) AND created_at >= ? ORDER BY id ASC", [firstMonthIso]),
     dbAll(env, "SELECT created_at FROM users WHERE created_at >= ?", [firstMonthIso]),
     dbAll(env, "SELECT metric, SUM(count) AS n FROM daily_metrics WHERE day >= ? AND metric IN ('ad_done','reward_exam_done','reward_photo_done') GROUP BY metric", [monthK + "-01"]),
     dbAll(env, "SELECT u.uid, u.provider, u.nick, u.agreed, u.created_at, u.last_seen_at, u.visit_count, u.last_platform, s.updated_at AS state_updated_at, length(s.data) AS state_bytes " +
       "FROM users u LEFT JOIN user_state s ON s.uid = u.uid ORDER BY u.last_seen_at DESC LIMIT 500"),
     dbAll(env, "SELECT uid, kind, COUNT(*) AS n FROM events GROUP BY uid, kind"),
     dbAll(env, "SELECT uid, kind, detail, created_at FROM events ORDER BY id DESC LIMIT 60"),
-    dbAll(env, "SELECT uid, metric, SUM(count) AS n FROM user_ad_metrics GROUP BY uid, metric")
+    dbAll(env, "SELECT uid, metric, SUM(count) AS n FROM user_ad_metrics GROUP BY uid, metric"),
+    dbFirst(env, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM events WHERE kind = 'exam_result' AND json_valid(detail) GROUP BY uid, " + EXAM_DEDUP_SQL_KEY + ")"),
+    dbFirst(env, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM events WHERE kind = 'exam_result' AND json_valid(detail) AND created_at >= ? GROUP BY uid, " + EXAM_DEDUP_SQL_KEY + ")", [todayStart]),
+    dbAll(env, "SELECT uid, COUNT(*) AS n FROM events WHERE kind = 'exam_result' AND json_valid(detail) GROUP BY uid, " + EXAM_DEDUP_SQL_KEY)
   ]);
 
   let totalUserCount = 0, newTodayCount = 0, activeTodayCount = 0;
@@ -1088,6 +1119,9 @@ async function adminStats(request, env) {
   for (const r of (kindRows || [])) {
     if (totals[r.kind] != null) { totals[r.kind] = Number(r.n) || 0; todays[r.kind] = Number(r.today) || 0; }
   }
+  /* 2026-12-26: 시험 채점은 같은 결과 ID(resultId, 과거 기록은 회차·점수 조합) 중복을 1회만 센다 */
+  totals.exam_result = Number(examTotalRow && examTotalRow.n) || 0;
+  todays.exam_result = Number(examTodayRow && examTodayRow.n) || 0;
 
   /* 익명 일별 지표 — 오늘/누적 */
   const metricTotals = { uv_total: 0, pv_total: 0, ad_start: 0, ad_done: 0, ad_fallback: 0, reward_exam_done: 0, reward_photo_done: 0, ad_noload: 0, reward_start: 0, reward_noload: 0, reward_early: 0 };
@@ -1104,9 +1138,21 @@ async function adminStats(request, env) {
   for (const r of (ev14 || [])) {
     const i = dayIndex[kstDay(r.created_at)];
     if (i == null) continue;
-    if (r.kind === "exam_result") days[i].exams++;
-    else if (r.kind === "saju") days[i].saju++;
+    if (r.kind === "saju") days[i].saju++;
     else if (r.kind === "tarot") days[i].tarot++;
+  }
+  /* 2026-12-26: 시험 채점 추이(14일·주·월) — 결과 ID(없으면 회차·점수 조합) 중복은 첫 1회만 센다 */
+  {
+    const examSeen = new Set();
+    for (const r of (examSeriesRows || [])) {
+      const dk = String(r.uid || "") + "|" + examDedupKey(r.detail);
+      if (examSeen.has(dk)) continue;
+      examSeen.add(dk);
+      const day = kstDay(r.created_at);
+      const di = dayIndex[day]; if (di != null) days[di].exams++;
+      const wi = weekIdx[kstWeekStartDay(day)]; if (wi != null) weeks[wi].exams++;
+      const mi = monthIdx[day.slice(0, 7)]; if (mi != null) months[mi].exams++;
+    }
   }
   for (const r of (met14 || [])) {
     const i = dayIndex[r.day];
@@ -1123,13 +1169,6 @@ async function adminStats(request, env) {
     if (wi != null) weeks[wi].uv += n;
     const mi = monthIdx[String(r.day || "").slice(0, 7)];
     if (mi != null) months[mi].uv += n;
-  }
-  for (const r of (evAgg || [])) {
-    const day = kstDay(r.created_at);
-    const wi = weekIdx[kstWeekStartDay(day)];
-    if (wi != null) weeks[wi].exams++;
-    const mi = monthIdx[day.slice(0, 7)];
-    if (mi != null) months[mi].exams++;
   }
   for (const r of (newUserAgg || [])) {
     const day = kstDay(r.created_at);
@@ -1157,14 +1196,24 @@ async function adminStats(request, env) {
     const o = perUid[r.uid] || (perUid[r.uid] = {});
     o[r.kind] = Number(r.n) || 0;
   }
-  /* 회원별 광고 완료 횟수 — user_ad_metrics 를 uid·metric 으로 묶어 합산(없는 과거분은 0) */
+  /* 회원별 광고 집계 — user_ad_metrics 를 uid·metric 으로 묶어 합산(없는 과거분은 0)
+   * 2026-12-26: 완료(ad_done·reward_*)에 미로드(ad_noload·reward_noload)와 시작(ad_start·reward_start) 칼럼을 추가. */
   const adsByUid = {};
   for (const r of (userAdRows || [])) {
-    const o = adsByUid[r.uid] || (adsByUid[r.uid] = { adDone: 0, rewardExamDone: 0, rewardPhotoDone: 0 });
-    if (r.metric === "ad_done") o.adDone = Number(r.n) || 0;
-    else if (r.metric === "reward_exam_done") o.rewardExamDone = Number(r.n) || 0;
-    else if (r.metric === "reward_photo_done") o.rewardPhotoDone = Number(r.n) || 0;
+    const o = adsByUid[r.uid] || (adsByUid[r.uid] = { adDone: 0, rewardExamDone: 0, rewardPhotoDone: 0, adNoload: 0, rewardNoload: 0, adStart: 0, rewardStart: 0 });
+    const n = Number(r.n) || 0;
+    if (r.metric === "ad_done") o.adDone = n;
+    else if (r.metric === "reward_exam_done") o.rewardExamDone = n;
+    else if (r.metric === "reward_photo_done") o.rewardPhotoDone = n;
+    else if (r.metric === "ad_noload") o.adNoload = n;
+    else if (r.metric === "reward_noload") o.rewardNoload = n;
+    else if (r.metric === "ad_start") o.adStart = n;
+    else if (r.metric === "reward_start") o.rewardStart = n;
   }
+  /* 2026-12-26: 회원별 시험 채점 횟수 — 같은 결과 ID(없으면 회차·점수 조합) 중복을 한 번만 센다.
+     examPerUserRows 는 (uid·중복 제거 키) 그룹당 1행이므로 행 수가 회원별 고유 채점 횟수다. */
+  const examByUid = {};
+  for (const r of (examPerUserRows || [])) examByUid[r.uid] = (examByUid[r.uid] || 0) + 1;
   const users = (userRows || []).map((r) => {
     const c = perUid[r.uid] || {};
     const a = adsByUid[r.uid] || {};
@@ -1173,10 +1222,12 @@ async function adminStats(request, env) {
       provider: r.provider, nick: r.nick, agreed: !!r.agreed,
       createdAt: r.created_at, lastSeenAt: r.last_seen_at, visitCount: Number(r.visit_count) || 1,
       lastPlatform: (r.last_platform === "app" || r.last_platform === "web") ? r.last_platform : null,
-      exam: c.exam_result || 0, drill: c.drill_result || 0, part: c.part_result || 0,
+      exam: examByUid[r.uid] || 0, drill: c.drill_result || 0, part: c.part_result || 0,
       saju: c.saju || 0, tarot: c.tarot || 0,
       adDone: a.adDone || 0, rewardExamDone: a.rewardExamDone || 0, rewardPhotoDone: a.rewardPhotoDone || 0,
       rewardDone: (a.rewardExamDone || 0) + (a.rewardPhotoDone || 0),
+      adNoload: a.adNoload || 0, rewardNoload: a.rewardNoload || 0, adStart: a.adStart || 0, rewardStart: a.rewardStart || 0,
+      adNoloadTotal: (a.adNoload || 0) + (a.rewardNoload || 0),
       stateUpdatedAt: r.state_updated_at || null, stateBytes: Number(r.state_bytes) || 0,
     };
   });
@@ -1541,7 +1592,7 @@ function adminPage(mode, opts) {
     ".um-seen{flex:0 0 auto;font-size:10px;font-weight:800;color:#94A3B8;font-variant-numeric:tabular-nums;white-space:nowrap}" +
     ".um-arrow{flex:0 0 auto;width:14px;text-align:center;font-size:11px;line-height:1;color:#94A3B8;transition:transform .15s}details.um[open] .um-arrow{transform:rotate(180deg)}" +
     ".um-l2{display:block;margin-top:5px;font-size:11.5px;font-weight:800;color:#475569;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}" +
-    ".um-ad{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;font-weight:800;color:#475569;line-height:1.3;white-space:nowrap}.um-ad .lb{font-size:9.5px;font-weight:800;color:#94A3B8;letter-spacing:-.01em}.um-ad .chip{padding:2px 7px;border-radius:99px;background:#F1F5F9;border:1px solid #E2E8F0;color:#475569;font-variant-numeric:tabular-nums}.um-ad .chip b{font-weight:900;color:#0F172A}.um-ad .chip.rw{background:#ECFDF5;border-color:#A7F3D0;color:#047857}.um-ad .chip.rw b{color:#047857}" +
+    ".um-ad{display:flex;align-items:center;gap:5px;margin-top:5px;font-size:11px;font-weight:800;color:#475569;line-height:1.3;white-space:nowrap}.um-ad .lb{font-size:9.5px;font-weight:800;color:#94A3B8;letter-spacing:-.01em}.um-ad .chip{padding:2px 7px;border-radius:99px;background:#F1F5F9;border:1px solid #E2E8F0;color:#475569;font-variant-numeric:tabular-nums}.um-ad .chip b{font-weight:900;color:#0F172A}.um-ad .chip.rw{background:#ECFDF5;border-color:#A7F3D0;color:#047857}.um-ad .chip.rw b{color:#047857}.um-ad .chip.nl{background:#FFF7ED;border-color:#FED7AA;color:#9A3412}.um-ad .chip.nl b{color:#9A3412}" +
     ".um-d{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;margin-top:9px;padding:9px 10px;border-radius:11px;background:#F8FAFC;border:1px solid #E2E8F0}" +
     ".um-d>div{min-width:0}.um-d i{display:block;font-style:normal;font-size:9.5px;font-weight:800;color:#94A3B8;letter-spacing:-.01em}.um-d b{display:block;margin-top:1px;font-size:11.5px;font-weight:800;color:#334155;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}" +
     ".tbl tr:hover td{background:#F8FAFC}.pill{display:inline-block;padding:2px 7px;border-radius:99px;font-size:10px;font-weight:900;white-space:nowrap;flex:0 0 auto;line-height:1.35}" +
@@ -1584,7 +1635,7 @@ function adminPage(mode, opts) {
     "</div>" +
     "<p class=\"note\" id=\"ignoreNote\"></p>" +
     "<div class=\"stats\" id=\"statCards\"></div>" +
-    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다. 광고 미로드(전면광고 미로드·실패·타임아웃 · 보상형 미로드)·보상형 시작·중도 닫김 진단 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계합니다. 전면광고 미로드에는 브릿지가 광고 없이 호출 직후(0.8초 안) 닫힘을 알린 경우도 포함합니다.</p>" +
+    "<p class=\"note\">전체 방문자 · 전면광고 재생/완료 · 보상형 광고 완료는 로그인 없이도 익명으로 집계합니다(IP·개인정보 미저장). 광고 클릭과 실제 수익금은 서버에서 추적하지 않으며, 공식 클릭·수익금은 Google AdMob 콘솔 기준입니다. 오늘 예상 수익(추정)은 오늘의 실제 광고 완료 횟수 기준 — 전면광고 완료 1회 6원 · 보상형 광고 완료 1회 15원(모의고사 상세 해설·사진 해설)으로 계산하며, 단가는 추정치입니다. 카드 안 '누적 집계'는 이번 달 누적(전면·보상형) 추정치입니다. 시험 채점·사진 해설 횟수는 광고 완료가 아니므로 수익 계산에 넣지 않으며, 보상형 완료 집계는 2026-12-24 08:45(웹 v20261224a 배포) 이후부터 시작되어 그 이전 기간·이전 시청 건은 포함되지 않습니다. 회원별 광고 횟수(전면 N · 보상 N)는 이 업데이트 이후 로그인한 회원이 광고를 끝까지 본 경우부터 회원별로 집계되며, 그 이전에 본 광고는 0으로 표시됩니다. 실제 수익은 Google AdMob 콘솔 기준입니다. 광고 미로드(전면광고 미로드·실패·타임아웃 · 보상형 미로드)·보상형 시작·중도 닫김 진단 카운터는 2026-12-24(v20261224d) 배포 이후부터 집계합니다. 전면광고 미로드에는 브릿지가 광고 없이 호출 직후(0.8초 안) 닫힘을 알린 경우도 포함합니다. 회원별 `미로드 N`은 전면·보상형 미로드를 합한 횟수(2026-12-26 이후 로그인 회원 귀속)이고, 2026-12-26부터 같은 채점 결과를 다시 열어 보낸 중복 시험 기록은 `시험` 횟수에서 1회만 셉니다(과거 중복 기록도 결과 ID가 없으면 회차·과목·모드·점수 조합으로 1회만 집계).</p>" +
     "<div class=\"grid2\">" +
     "<div class=\"card\"><h2 class=\"h\"><span id=\"chTitle\">최근 14일 추이</span> <small><span style=\"color:#0EA5E9\">■</span> 방문자 <span style=\"color:#7C3AED\">■</span> 시험 채점 <span style=\"color:#F59E0B\">■</span> 신규 가입</small><span class=\"seg\" id=\"chSeg\" role=\"tablist\" aria-label=\"추이 기간\"><button type=\"button\" data-m=\"d\" class=\"on\" aria-pressed=\"true\">일</button><button type=\"button\" data-m=\"w\" aria-pressed=\"false\">주</button><button type=\"button\" data-m=\"m\" aria-pressed=\"false\">월</button></span></h2><div class=\"bars\" id=\"chart\"></div></div>" +
     "<div class=\"card\"><h2 class=\"h\">가입 경로</h2><div class=\"cols\" id=\"provs\"></div>" +
@@ -1653,7 +1704,7 @@ function adminPage(mode, opts) {
     "function plb(u){var p=u&&u.lastPlatform;if(p===\"app\")return '<span class=\"plb plb-app\">앱</span>';if(p===\"web\")return '<span class=\"plb plb-web\">웹</span>';return '<span class=\"plb plb-unk\">미확인</span>';}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
     "var rows=DATA.users.filter(function(u){return !q||((u.displayNick||u.nick||\"\")).toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
-    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+plb(u)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\"><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span>'+plb(u)+' · '+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
+    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+plb(u)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+' · 미로드 '+(u.adNoloadTotal||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\"><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span>'+plb(u)+' · '+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span><span class=\"chip nl\">미로드 <b>'+num(u.adNoloadTotal||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
     "var CACHE_KEY=\"sonhae_admin_stats.v1\";function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY)||\"null\");return (o&&o.ok)?o:null;}catch(e){return null;}}" +
     "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
     "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +

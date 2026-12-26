@@ -89,7 +89,7 @@ function makeEnv(opts = {}) {
     isLife: () => false,
     verdict: () => "합격",
     openSheet: (id) => state._sheetOpens.push(id),
-    adTrack: (kind, d) => state._tracks.push([kind, d]),
+    adTrack: (kind, d) => { state._tracks.push([kind, d]); return true; },
     adRequestReview: () => { state._review++; },
     examWebBypass: () => state._admin || state._ignoreMetrics,
     showExamWebGate: () => { state._webGate++; },
@@ -179,32 +179,45 @@ console.log("[1] 채점 결과 점수 시트 직전 전면광고(exam_result) 1�
   ok(seenList(env2).includes("damage:49:ridA") && seenList(env2).includes("damage:49:ridB"), "두 결과 ID 모두 기기 저장");
 }
 
-/* ============ [2] 미로드·실패·타임아웃·즉시 닫힘 → ad_noload, 결과는 절대 막히지 않는다 ============ */
-console.log("[2] 전면광고 미로드·실패·타임아웃 → ad_noload + 결과 시트 정상 열림");
+/* ============ [2] 미로드·실패·타임아웃·즉시 닫힘 → 1회 재시도 후 ad_noload, 결과는 절대 막히지 않는다 ============ */
+console.log("[2] 전면광고 미로드 → 안내 + 1회 재시도 → 그래도 실패하면 ad_noload + 결과 시트 열림");
+const retryTimerOf = (env) => [...env._timers.values()].find((x) => x.ms === 1500);
 {
-  /* showInterstitial() === false */
+  /* showInterstitial() === false → 안내 + 재시도 1회 → 또 false → ad_noload 후 결과 */
   const env = makeEnv();
   bridge(env, { interstitialRet: () => false });
   env.rs(49).resultId = "ridFalse";
   env.showResult();
   eq(count(env._metrics, "ad_start"), 1, "[false] ad_start 1회");
-  eq(count(env._metrics, "ad_noload"), 1, "[false] ad_noload 1회");
+  eq(adCalls(env, "interstitial").length, 1, "[false] 첫 호출 1회");
+  eq(count(env._metrics, "ad_noload"), 0, "[false] 첫 실패만으로는 ad_noload 없음(재시도 대기)");
+  eq(env._sheetOpens.length, 0, "[false] 첫 실패만으로 결과를 바로 열지 않는다");
+  ok(env._toasts.some((t) => t[0].includes("광고를 불러오는 중이에요")), "[false] '광고를 불러오는 중이에요...' 안내 표시");
+  const rt = retryTimerOf(env);
+  ok(!!rt, "[false] 1.5초 뒤 재시도 타이머 등록");
+  rt.fn();
+  eq(adCalls(env, "interstitial").length, 2, "[false] showInterstitial 재시도 1회(총 2회)");
+  eq(count(env._metrics, "ad_noload"), 1, "[false] 두 번째도 실패 → ad_noload 1회");
   eq(count(env._metrics, "ad_done"), 0, "[false] ad_done 없음");
-  eq(env._sheetOpens.length, 1, "[false] 결과 시트 바로 열림");
+  eq(env._sheetOpens.length, 1, "[false] 결과 시트 열림(영구 잠금 없음)");
   ok(seenList(env).includes("damage:49:ridFalse"), "[false] 결과 ID seen 기록");
+  eq(adCalls(env, "interstitial").length, 2, "[false] 재시도는 1회뿐(무한 루프 없음)");
+  ok([...env._timers.values()].filter((x) => x.ms === 1500).length === 1, "[false] 재시도 타이머는 1회만 등록(추가 재시도 없음)");
 }
 {
-  /* showInterstitial() 예외 */
+  /* showInterstitial() 예외 → 같은 재시도 후 ad_noload */
   const env = makeEnv();
   bridge(env, { interstitialRet: () => { throw new Error("bridge error"); } });
   env.rs(49).resultId = "ridThrow";
   env.showResult();
-  eq(count(env._metrics, "ad_noload"), 1, "[예외] ad_noload 1회");
+  eq(count(env._metrics, "ad_noload"), 0, "[예외] 첫 실패만으로는 ad_noload 없음");
+  retryTimerOf(env).fn();
+  eq(count(env._metrics, "ad_noload"), 1, "[예외] 재시도 뒤 ad_noload 1회");
   eq(count(env._metrics, "ad_done"), 0, "[예외] ad_done 없음");
   eq(env._sheetOpens.length, 1, "[예외] 결과 시트 열림(막히지 않음)");
 }
 {
-  /* 20초 타임아웃(콜백 끊김) */
+  /* 20초 타임아웃(콜백 끊김) — 더 기다리지 않고 바로 ad_noload 후 결과 오픈 */
   const env = makeEnv();
   bridge(env);
   env.rs(49).resultId = "ridTimeout";
@@ -216,17 +229,43 @@ console.log("[2] 전면광고 미로드·실패·타임아웃 → ad_noload + �
   eq(count(env._metrics, "ad_noload"), 1, "[타임아웃] ad_noload 1회");
   eq(count(env._metrics, "ad_done"), 0, "[타임아웃] ad_done 없음");
   eq(env._sheetOpens.length, 1, "[타임아웃] 결과 시트 열림(막히지 않음)");
+  eq(adCalls(env, "interstitial").length, 1, "[타임아웃] 타임아웃 뒤 추가 재시도 없음");
 }
 {
-  /* 네이티브 미로드 즉시 닫힘(호출 직후 0.8초 안에 __sonhaeAdClosed) → ad_noload */
+  /* 네이티브 미로드 즉시 닫힘(호출 직후 0.8초 안에 __sonhaeAdClosed) → 재시도 1회 → 두 번째도 즉시 닫힘 → ad_noload */
   const env = makeEnv();
   bridge(env);
   env.rs(49).resultId = "ridFast";
   env.showResult();
   env.window.__sonhaeAdClosed("exam_result");   /* 시계 진행 없음 = 즉시 */
-  eq(count(env._metrics, "ad_noload"), 1, "[즉시 닫힘] ad_noload 1회");
+  eq(count(env._metrics, "ad_noload"), 0, "[즉시 닫힘] 첫 실패만으로는 ad_noload 없음");
+  eq(env._sheetOpens.length, 0, "[즉시 닫힘] 첫 실패만으로는 시트 안 열림(재시도 대기)");
+  ok(env._toasts.some((t) => t[0].includes("광고를 불러오는 중이에요")), "[즉시 닫힘] 불러오는 중 안내");
+  const rt = retryTimerOf(env);
+  ok(!!rt, "[즉시 닫힘] 재시도 타이머 등록");
+  rt.fn();
+  eq(adCalls(env, "interstitial").length, 2, "[즉시 닫힘] 재시도 1회 더 호출");
+  env.window.__sonhaeAdClosed("exam_result");   /* 두 번째 시도도 즉시 닫힘 */
+  eq(count(env._metrics, "ad_noload"), 1, "[즉시 닫힘] 두 번째도 미로드 → ad_noload 1회");
   eq(count(env._metrics, "ad_done"), 0, "[즉시 닫힘] ad_done 없음");
-  eq(env._sheetOpens.length, 1, "[즉시 닫힘] 결과 시트 열림");
+  eq(env._sheetOpens.length, 1, "[즉시 닫힘] 그래도 결과 시트는 열림");
+  ok(seenList(env).includes("damage:49:ridFast"), "[즉시 닫힘] 결과 ID seen 기록");
+}
+{
+  /* 즉시 닫힘 뒤 재시도에서 실제로 광고가 떠서 0.8초 넘게 보이고 닫힘 → ad_done · ad_noload 0 */
+  const env = makeEnv();
+  bridge(env);
+  env.rs(49).resultId = "ridFastOk";
+  env.showResult();
+  env.window.__sonhaeAdClosed("exam_result");
+  retryTimerOf(env).fn();
+  eq(adCalls(env, "interstitial").length, 2, "[재시도 성공] 두 번째 시도 호출");
+  env._clock.t += 2000;
+  env.window.__sonhaeAdClosed("exam_result");
+  eq(count(env._metrics, "ad_done"), 1, "[재시도 성공] ad_done 1회");
+  eq(count(env._metrics, "ad_noload"), 0, "[재시도 성공] ad_noload 없음");
+  eq(count(env._metrics, "ad_start"), 1, "[재시도 성공] ad_start 는 게이트당 1회");
+  eq(env._sheetOpens.length, 1, "[재시도 성공] 광고 닫힘 뒤 결과 시트 열림");
 }
 {
   /* 다른 reason 의 닫힘 콜백은 무시(다른 광고) — 20초 뒤 타임아웃으로 진행 */
@@ -240,6 +279,7 @@ console.log("[2] 전면광고 미로드·실패·타임아웃 → ad_noload + �
   eq(count(env._metrics, "ad_noload"), 1, "[다른 reason] 타임아웃 → ad_noload");
   eq(env._sheetOpens.length, 1, "[다른 reason] 타임아웃 뒤 결과 시트 열림");
 }
+
 
 /* ============ [3] 제외: 일반 웹·관리자·과목 연습·로그인 전 ============ */
 console.log("[3] 일반 웹·관리자·과목 연습 → 광고 없이 바로 결과");
@@ -403,13 +443,15 @@ console.log("[5] 이탈 전면광고 없음(중복 방지) · wiring · ads-conf
   const pop = html.slice(popA, popB);
   ok(navA > 0 && popA > navA && popB > popA && !/examResult|exam_exit|adGate|examResultSeen/.test(pop), "항법 popstate 안에 이탈 광고 분기 없음");
 
-  /* adGate: ad_noload 기록 2곳(즉시 닫힘 + shown===false) · 성공은 ad_done */
+  /* adGate: 미로드(즉시 닫힘·표시 실패) → 안내 + 1회 재시도 → 그래도 실패하면 ad_noload · 실제 표시는 ad_done */
   const agA = html.indexOf("  function adGate(reason, done){");
   const agB = html.indexOf("  function adGateOnce(reason, key, done){", agA);
   const ag = html.slice(agA, agB);
-  eq(count([...ag.matchAll(/metricHit\("ad_noload"\)/g)].map((m) => m[0]), 'metricHit("ad_noload")'), 1, "adGate 안 ad_noload 직접 기록 1곳(shown===false 실패)");
-  ok(ag.includes('metricHit(fast ? "ad_noload" : "ad_done")'), "adGate: 즉시 닫힘은 ad_noload, 실제 표시는 ad_done");
+  ok(ag.includes('metricHit(ok ? "ad_done" : "ad_noload")'), "adGate: 성공만 ad_done, 실패·타임아웃은 ad_noload");
   ok(/AD_NOLOAD_FAST_MS\s*=\s*800/.test(html), "즉시 닫힘 판정 0.8초");
+  ok(/AD_RETRY_MAX\s*=\s*1/.test(html) && /AD_RETRY_DELAY_MS\s*=\s*1500/.test(html), "미로드 재시도 1회 · 1.5초 간격");
+  ok(ag.includes("toast(AD_RETRY_NOTICE)") && html.includes('AD_RETRY_NOTICE = "광고를 불러오는 중이에요..."'), "재시도 전 '광고를 불러오는 중이에요...' 안내");
+  ok(ag.includes("if(attempts > AD_RETRY_MAX){ finish(false); return; }"), "재시도 상한(무한 대기 없음)");
   ok(ag.includes("timer = setTimeout(function(){ finish(false); }, 20000)"), "20초 안전 타임아웃 유지");
 
   /* examRewardBegin: reward_noload 1곳 · ad_start/reward_start 각 1곳 */
@@ -428,7 +470,41 @@ console.log("[5] 이탈 전면광고 없음(중복 방지) · wiring · ads-conf
   ok(cfg.admob.interstitial.reasons.includes("exam_result"), "ads-config 전면광고 reason 에 exam_result");
   ok(!cfg.admob.interstitial.reasons.includes("exam_exit"), "ads-config 전면광고 reason 에서 exam_exit 제거");
   eq(cfg.updatedAt, "2026-12-24", "ads-config updatedAt 2026-12-24");
-  ok(/const VERSION = "sonhae-cbt-v20261225a";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261225a");
+  ok(/const VERSION = "sonhae-cbt-v20261226a";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226a");
+}
+
+/* ============ [6] 시험 N 중복 카운트 제거 — 결과 ID당 exam_result 1회 ============ */
+console.log("[6] exam_result 중복 전송 방지 — 같은 결과 ID는 1회만");
+{
+  const store = new Map();
+  const env = makeEnv({ store });
+  bridge(env);
+  env.rs(49).resultId = "ridDup";
+  env.showResult();
+  env._clock.t += 2000;
+  env.window.__sonhaeAdClosed("exam_result");
+  eq(env._tracks.length, 1, "첫 결과 열기 → exam_result 1회");
+  eq(env._tracks[0][1].resultId, "damage:49:ridDup", "detail 에 결과 ID(resultId) 포함");
+  /* 같은 결과를 다시 열기(광고는 결과 ID당 1회라 다시 안 뜸) → exam_result 추가 전송 없음 */
+  env.showResult();
+  env.showResult();
+  eq(env._tracks.length, 1, "같은 결과 재열람 → exam_result 추가 없음");
+  eq(env._sheetOpens.length, 3, "재열람 시트는 정상 열림");
+  /* 앱 재시작(같은 기기 저장소) 후 재열람 → 여전히 1회 */
+  const env2 = makeEnv({ store });
+  bridge(env2);
+  env2.rs(49).resultId = "ridDup";
+  env2.showResult();
+  eq(env2._tracks.length, 0, "재시작 후 같은 결과 재열람 → 전송 없음");
+  ok(JSON.parse(store.get("sonhae_exam_result_tracked.v1") || "[]").includes("damage:49:ridDup"), "보낸 결과 ID 기기 저장(sonhae_exam_result_tracked.v1)");
+  /* 재채점(새 결과 ID) → 1회 더 전송 */
+  env.rs(49).resultId = "ridDup2";
+  env.showResult();
+  env._clock.t += 2000;
+  env.window.__sonhaeAdClosed("exam_result");
+  eq(env._tracks.length, 2, "새 결과 ID → exam_result 1회 더");
+  eq(env._tracks[1][1].resultId, "damage:49:ridDup2", "새 결과 ID detail");
+  ok(html.includes('"sonhae_exam_result_tracked.v1":1'), "tracked 키는 기기 로컬(동기화 제외)");
 }
 
 console.log(`\n${fail ? "FAIL" : "PASS"}  pass=${pass} fail=${fail}`);

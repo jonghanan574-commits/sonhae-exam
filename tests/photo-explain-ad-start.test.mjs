@@ -211,7 +211,7 @@ console.log("[4] wiring · sw.js 캐시 버전");
   const onRew = peCode.slice(peCode.indexOf("  function peOnRewarded("));
   eq(count([...onRew.matchAll(/metricHit\("ad_start"\)/g)].map((m) => m[0]), 'metricHit("ad_start")'), 0, "peOnRewarded 안에는 ad_start 없음");
   ok(html.includes('if(reason === "photo_explain"){ peOnRewarded(earned, shown); return; }'), "__sonhaeRewardedResult → photo_explain 은 peOnRewarded 로 연결");
-  ok(/const VERSION = "sonhae-cbt-v20261225a";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261225a");
+  ok(/const VERSION = "sonhae-cbt-v20261226a";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226a");
 }
 
 console.log(`\n${fail ? "FAIL" : "PASS"}  pass=${pass} fail=${fail}`);

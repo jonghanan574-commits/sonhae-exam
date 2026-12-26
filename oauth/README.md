@@ -33,7 +33,7 @@
 | `GET /api/user/state` | 로그인 사용자의 서버 학습 기록 `{ok, uid, state:{keys, savedAt}, updatedAt}` |
 | `POST /api/user/state` | `{keys:{…}}` 저장(최대 200KB, `sonhae_*`·`partExam.v1.*` 만) → `{ok, updatedAt}` |
 | `POST /api/user/event` | 이용 기록 — `kind`: `exam_result`·`drill_result`·`part_result`·`saju`·`tarot`. 관리자 쿠키·`X-Sonhae-Ignore-Metrics: 1`·`ignore_metrics` 플래그면 저장 없이 `{ok:true, stored:false, ignored:"admin"}` |
-| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`·`ad_noload`·`reward_start`·`reward_noload`·`reward_early`. 광고 완료(`ad_done`·`reward_exam_done`·`reward_photo_done`)는 유효한 로그인 세션(`sonhae_sid`)이 있고 실제 회원일 때 `user_ad_metrics`(uid 해시별)에도 +1(`userAttributed:true`). 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
+| `POST /api/metrics/hit` | 익명 일별 지표(`daily_metrics`) — `metric`: `uv_total`·`pv_total`·`ad_start`·`ad_done`·`ad_fallback`·`reward_exam_done`·`reward_photo_done`·`ad_noload`·`reward_start`·`reward_noload`·`reward_early`. 광고 완료(`ad_done`·`reward_exam_done`·`reward_photo_done`)와 미로드·시작(`ad_noload`·`reward_noload`·`ad_start`·`reward_start`, 2026-12-26 추가)은 유효한 로그인 세션(`sonhae_sid`)이 있고 실제 회원일 때 `user_ad_metrics`(uid 해시별)에도 +1(`userAttributed:true`). 관리자 쿠키/제외 플래그면 `{ok:true, stored:false, ignored:"admin"}` |
 
 ### 오늘 예상 수익(추정) 계산식 (2026-12-24 보정)
 - `/admin`의 `오늘 예상 수익 (추정)` 메인 숫자 = **오늘의 실제 광고 완료 카운터** 기준: 전면광고 완료(`daily_metrics.ad_done`) × 6원 + 보상형 광고 완료(`reward_exam_done` + `reward_photo_done`) × 15원.
@@ -128,3 +128,10 @@
 - `dist/sw.js` — 캐시 `sonhae-cbt-v20261222a`(이전 강의 캐시 `v20261221f-core` 재사용), `/account-delete.html` 추가
 - `dist/privacy.html` · `dist/account-delete.html` — 개인정보처리방침(AdMob·탈퇴·보관기간), 계정 삭제 안내
 - `ads-config.json`, `scripts/patch_20261222_auth_admin_ads.py` — 광고 설정·패치 기록
+
+
+## 2026-12-26 수정 — 광고 미로드 재시도 · 미로드 회원별 집계 · 시험 채점 중복 제거 (sw v20261226a)
+- **미로드 즉시 통과 완화**: `dist/index.html`의 `adGate`는 전면광고 호출 직후 0.8초 안에 닫힘 콜백이 오거나(즉시 닫힘 = 미로드) `showInterstitial()`이 false·예외면 바로 결과를 열지 않고, `광고를 불러오는 중이에요...` 안내(toast) 뒤 1.5초 있다가 `showInterstitial`을 **1회 더** 시도한다(`AD_RETRY_MAX=1`, `AD_RETRY_DELAY_MS=1500`). 두 번 모두 실패하면 그때 `ad_noload` 1회를 기록하고 결과를 연다. 20초 안전 타임아웃은 그대로라 무한 대기·영구 잠금은 없다(`ad_start`는 게이트당 1회, 성공 시 `ad_done` 1회).
+- **회원별 `미로드 N`**: `USER_AD_METRIC_KEYS`에 `ad_noload`·`reward_noload`·`ad_start`·`reward_start`를 추가해 로그인 세션 uid 기준으로 `user_ad_metrics`에 귀속. `/admin` 가입자 목록 각 회원 행(데스크톱 광고 열 = `전면 N · 보상 N · 미로드 N`, 모바일 = `미로드 N` 주황 칩)에 표시. `summary`/`users[]` 응답에 `adNoload`·`rewardNoload`·`adStart`·`rewardStart`·`adNoloadTotal` 필드 추가(미로드 N = adNoload + rewardNoload).
+- **`시험 N` 중복 제거**: 결과 시트를 다시 열어도 `exam_result`는 결과 ID(`resultId`)당 1회만 전송한다. 클라이언트가 detail에 `resultId`를 넣고 `localStorage.sonhae_exam_result_tracked.v1`(동기화 제외)로 기억한다. Worker `POST /api/user/event`도 같은 uid·`detail.resultId` 중복이면 저장하지 않고 `{ok:true, stored:false, duplicate:true}`를 돌려준다. `/api/admin/stats`는 시험 채점(오늘·전체·회원별·14일/주/월 추이)을 결과 ID로 중복 제거해 세고, 결과 ID가 없는 과거 기록은 `회차·과목·모드·점수` 조합으로 1회만 센다.
+- **안드로이드(새 APK 필요분)**: `android-app/.../AndroidAdBridge.java`의 `onAdFailedToLoad`가 3초→6초→12초(최대 3회) 백오프로 전면광고를 자동 재로드한다. 이 Java 변경은 다음 APK 빌드(1.1.3 등)부터 적용되며, 이번 웹 배포에는 포함되지 않는다(웹 재시도·미로드 기록·집계는 즉시 반영).
