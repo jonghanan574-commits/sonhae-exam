@@ -133,7 +133,13 @@ console.log("     [주제] 태그로 구분된 O·X 쌍:", sameCoreConflict + "�
 console.log("[6] index.html 폴백·제목 수치 동기화");
 const html = fs.readFileSync(path.join(ROOT, "dist", "index.html"), "utf8");
 const total = banks.reduce((s, b) => s + b.length, 0);
-ok(html.includes(`4과목 암기 ${total.toLocaleString("en-US")}문항`), `index.html 제목에 실제 총 문항 수(${total.toLocaleString("en-US")}문항)`);
+// 2026-12-26: 제목에서 변액보험을 함께 표시하며 문항 수는 설명(meta description)에 둔다.
+const variable = JSON.parse(fs.readFileSync(path.join(ROOT, "dist", "variable-v1.json"), "utf8"));
+const varTotal = variable.reduce((s, r) => s + r.questions.length, 0);
+const title = (html.match(/<title>([^<]*)<\/title>/) || ["", ""])[1];
+ok(["손해보험", "생명보험", "변액보험"].every(w => title.includes(w)), "index.html 제목에 손해보험·생명보험·변액보험", { title });
+ok(html.includes(`핵심 암기 OX ${total.toLocaleString("en-US")}문항`), `index.html 설명에 실제 OX 문항 수(${total.toLocaleString("en-US")}문항)`);
+ok(html.includes(`변액보험 모의고사 ${varTotal}문항`), `index.html 설명에 실제 변액보험 문항 수(${varTotal}문항)`);
 ok(html.includes("[1000,1000,1000,371][si]"), "index.html OX 문항 수 폴백 [1000,1000,1000,371]");
 ok(new RegExp(`\\[${banks.map(b => b.length).join(",")}\\]\\[si\\]`).test(html) || total !== 4000, "index.html 폴백 배열이 실제 문항 수와 일치", { counts: banks.map(b => b.length) });
 
