@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -50,6 +51,8 @@ import java.util.Set;
  * 1.1.1(versionCode 6): window.AndroidOcr 브리지(OcrBridge — ML Kit Korean 온디바이스 OCR)를 추가해
  * 사진 글자를 기기 안에서 읽고 51회 기출 DB와 0원 매칭한다(일치 시 서버 호출 없음).
  * 1.1.2(versionCode 7): 화면 위를 가리던 상단 파란 진행 바(ProgressBar)를 제거했다.
+ * 1.1.3(versionCode 8): FCM 학습 리마인드 푸시 — window.AndroidPush 브리지(getToken), 알림 채널 sonhae_study,
+ *   Android 13+ POST_NOTIFICATIONS 런타임 요청, 알림이 허용된 기기만 window.__sonhaePushToken(token) 으로 토큰 등록.
  * 카메라·저장소 권한은 선언하지 않는다(시스템 카메라 Intent + Photo Picker/GET_CONTENT).
  */
 public final class MainActivity extends Activity {
@@ -84,12 +87,15 @@ public final class MainActivity extends Activity {
     private View errorView;
     private AndroidAdBridge bridge;
     private OcrBridge ocrBridge;
+    private PushBridge pushBridge;
     private String lastUrl = SITE;
     private boolean errorShowing;
     private boolean mobileAdsReady;
 
     /** 1.1.0: <input type=file> chooser (사진 촬영 + 앨범 선택) */
     private static final int REQ_FILE_CHOOSER = 1011;
+    /** 1.1.3: Android 13+ 알림 권한 요청(학습 리마인드 푸시) */
+    private static final int REQ_POST_NOTIFICATIONS = 1012;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraUri;
 
@@ -140,6 +146,11 @@ public final class MainActivity extends Activity {
         web.addJavascriptInterface(bridge, "AndroidAd");
         ocrBridge = new OcrBridge(this, web);
         web.addJavascriptInterface(ocrBridge, "AndroidOcr");   /* 1.1.1 온디바이스 OCR (기기 안 처리) */
+        SonhaePush.ensureChannel(this);
+        pushBridge = new PushBridge(this);
+        web.addJavascriptInterface(pushBridge, "AndroidPush");   /* 1.1.3 FCM 학습 리마인드 푸시 토큰 */
+        SonhaePush.detachWeb();
+        requestPushPermissionAndToken();
 
         MobileAds.initialize(getApplicationContext(), status -> {
             Log.d(TAG, "MobileAds initialized: " + status);
@@ -201,6 +212,7 @@ public final class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 CookieManager.getInstance().flush();
+                if (url != null && isHome(Uri.parse(url))) SonhaePush.onPageReady(MainActivity.this, v);
             }
 
             @Override
@@ -348,7 +360,7 @@ public final class MainActivity extends Activity {
         if (ua.isEmpty()) {
             ua = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
         }
-        return ua + " SonhaeAndroid/1.1.2";
+        return ua + " SonhaeAndroid/1.1.3";
     }
 
     private void showError() {
@@ -460,6 +472,25 @@ public final class MainActivity extends Activity {
         if (web != null) web.saveState(outState);
     }
 
+    /** 1.1.3: Android 13+ 알림 권한 요청 후 FCM 토큰을 확보해 둔다(실제 등록은 알림이 허용된 기기만). */
+    private void requestPushPermissionAndToken() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_POST_NOTIFICATIONS);
+        }
+        SonhaePush.fetchToken(this);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_POST_NOTIFICATIONS) {
+            /* 허용 직후에만 토큰이 웹으로 전달되어 서버 push_tokens 에 등록된다. */
+            String t = SonhaePush.getToken(this);
+            if (!t.isEmpty()) SonhaePush.deliverToken(this, t); else SonhaePush.fetchToken(this);
+        }
+    }
+
     @Override
     protected void onPause() {
         if (web != null) {
@@ -478,10 +509,14 @@ public final class MainActivity extends Activity {
             bridge.preloadInterstitial();
             bridge.preloadRewarded();
         }
+        /* 1.1.3: 설정에서 알림 권한을 켜고 돌아온 경우에도 토큰을 다시 등록 시도한다. */
+        String pushToken = SonhaePush.getToken(this);
+        if (!pushToken.isEmpty()) SonhaePush.deliverToken(this, pushToken);
     }
 
     @Override
     protected void onDestroy() {
+        SonhaePush.detachWeb();
         if (ocrBridge != null) ocrBridge.release();
         if (bridge != null) bridge.release();
         if (web != null) {

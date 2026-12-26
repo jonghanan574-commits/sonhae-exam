@@ -1,3 +1,5 @@
 plugins {
     id 'com.android.application' version '8.10.1' apply false
+    /* 2026-12-27 FCM(학습 리마인드 푸시) — google-services.json(app/)으로 Firebase 초기화 */
+    id 'com.google.gms.google-services' version '4.4.2' apply false
 }

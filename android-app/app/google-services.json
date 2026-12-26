@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "814557866842",
+    "project_id": "ilhajob-mobile",
+    "storage_bucket": "ilhajob-mobile.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814557866842:android:a98e4ce8d4a9122b6f2163",
+        "android_client_info": {
+          "package_name": "com.ilhajob.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDGPQh_hxlJ-QttfRU6jVgL79DKplVtxk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814557866842:android:f3e869252b8a6aa06f2163",
+        "android_client_info": {
+          "package_name": "com.ilhajob.sonhae"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDGPQh_hxlJ-QttfRU6jVgL79DKplVtxk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814557866842:android:d8d86d7a9e13b9956f2163",
+        "android_client_info": {
+          "package_name": "jp.sonpo.study"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBDGPQh_hxlJ-QttfRU6jVgL79DKplVtxk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

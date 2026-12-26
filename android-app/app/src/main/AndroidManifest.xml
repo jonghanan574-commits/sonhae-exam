@@ -22,6 +22,18 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-8027085294061970~5869813195"/>
 
+        <!-- 2026-12-27 FCM 학습 리마인드 — 서버가 android.notification.channel_id=sonhae_study 로 보낸다 -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="sonhae_study"/>
+        <service
+            android:name=".SonhaeFcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
+
         <!-- 1.1.0: 사진 촬영(ACTION_IMAGE_CAPTURE) 결과를 WebView <input type=file> 로 넘기는 FileProvider -->
         <provider
             android:name="androidx.core.content.FileProvider"

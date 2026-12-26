@@ -12214,5 +12214,6 @@ var PENTS78 = [
 })();
 
 </script>
+<script>/* 2026-12-27 FCM 학습 리마인드 토큰 등록 훅 — Android 앱(window.AndroidPush)이 받은 토큰을 넣어 호출하면 서버 /api/push/register 로 등록(로그인 세션 필요) */window.__sonhaePushToken=function(t){try{t=String(t||"");if(t.length<10||t.length>4096||!window.fetch)return;fetch("/api/push/register",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:t,platform:"android"})}).catch(function(){});}catch(e){}};</script>
 </body>
 </html>
