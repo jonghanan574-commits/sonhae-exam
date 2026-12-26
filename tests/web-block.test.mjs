@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -86,6 +87,58 @@ console.log("[4] 예외 경로는 일반 브라우저도 그대로 통과");
   ok(at.includes("관리자 로그인"), "/admin → 관리자 페이지 그대로");
   const api = await get("/api/auth/providers"); const aj = await api.json();
   ok(aj && aj.kakao === true && aj.google === true, "/api/auth/providers → API 그대로");
+}
+
+console.log("[5] 2026-12-26 — 앱 WebView 서비스 워커 자가 복구 · 앱 판별 보강");
+{
+  const WV_UA = "Mozilla/5.0 (Linux; Android 15; SM-S918N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36";
+  const r = await get("/"); const t = await r.text();
+  ok(r.headers.get("x-sonhae-blocked") === "1", "일반 브라우저 차단 응답에 X-Sonhae-Blocked: 1 표식(서비스 워커가 캐시에 못 넣게)", r.headers.get("x-sonhae-blocked"));
+  ok(/no-store/.test(r.headers.get("cache-control") || ""), "차단 응답 cache-control: no-store 유지", r.headers.get("cache-control"));
+  ok(t.includes("sonhae_app_recover_at") && t.includes("caches.keys") && t.includes("getRegistrations") && t.includes("location.replace"), "차단 페이지에 앱 자가 복구 스크립트(캐시·SW 해제 후 다시 열기) 포함");
+  ok(t.includes("window.AndroidAd") && t.includes("window.AndroidOcr") && t.includes("SonhaeAndroid"), "복구 조건은 앱 브리지 또는 SonhaeAndroid UA 로만 판정");
+
+  /* 표식 없는 WebView 기본 UA(서비스 워커가 보내는 UA)는 여전히 차단 — 앱 판별을 느슨하게 푼 게 아니다 */
+  const swPlain = await get("/", { "user-agent": WV_UA }); ok(isLanding(await swPlain.text()), "WebView 기본 UA 만(표식 없음) → 여전히 차단");
+  const swApp = await get("/", { "user-agent": WV_UA, "x-sonhae-app": "1" }); ok((await swApp.text()) === "ASSET:/", "WebView 기본 UA + X-Sonhae-App: 1 → 앱 HTML");
+  const swAppIdx = await get("/index.html", { "user-agent": WV_UA, "x-sonhae-app": "1" }); ok((await swAppIdx.text()) === "ASSET:/index.html", "X-Sonhae-App: 1 + /index.html → 앱 HTML");
+  const desktopMark = await get("/", { "x-sonhae-app": "1" }); ok(isLanding(await desktopMark.text()), "데스크톱 Chrome UA + X-Sonhae-App: 1 → 차단(wv UA 필수)");
+  const nonWv = await get("/", { "user-agent": "Mozilla/5.0 (Linux; Android 14; SM-S918N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36", "x-sonhae-app": "1" }); ok(isLanding(await nonWv.text()), "Android Chrome(비 WebView) UA + X-Sonhae-App: 1 → 차단");
+
+  /* 안드로이드 WebView 가 모든 요청에 자동으로 붙이는 패키지명 헤더(2025-09 제거 철회, 기본 전송) */
+  const xrwApp = await get("/", { "user-agent": CHROME, "x-requested-with": "com.ilhajob.sonhae" }); ok((await xrwApp.text()) === "ASSET:/", "X-Requested-With: com.ilhajob.sonhae → 앱 HTML");
+  const xrwWv = await get("/", { "user-agent": WV_UA, "x-requested-with": "com.ilhajob.sonhae" }); ok((await xrwWv.text()) === "ASSET:/", "WebView 기본 UA + X-Requested-With: com.ilhajob.sonhae → 앱 HTML");
+  const xrwOther = await get("/", { "user-agent": WV_UA, "x-requested-with": "com.kakao.talk" }); ok(isLanding(await xrwOther.text()), "다른 앱 WebView 패키지(com.kakao.talk) → 차단");
+  const xrwAjax = await get("/", { "user-agent": CHROME, "x-requested-with": "XMLHttpRequest" }); ok(isLanding(await xrwAjax.text()), "X-Requested-With: XMLHttpRequest → 차단");
+
+  /* 자가 복구 스크립트를 실제로 vm 에서 돌려 본다 */
+  const m = t.match(/<script>([\s\S]*?)<\/script>/);
+  function runRecover({ ua, bridge, storage }) {
+    const calls = { deleted: 0, unregistered: 0, replace: null, reload: 0 };
+    const store = storage || {};
+    const sb = {
+      window: bridge ? { AndroidAd: {} } : {},
+      navigator: { userAgent: ua, serviceWorker: { getRegistrations: async () => [{ unregister: async () => { calls.unregistered++; return true; } }] } },
+      caches: { keys: async () => ["a", "b"], delete: async () => { calls.deleted++; return true; } },
+      sessionStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+      location: { replace: (u) => { calls.replace = u; }, reload: () => { calls.reload++; }, pathname: "/", origin: ORIGIN },
+      Date, Promise, Number, String
+    };
+    sb.window.caches = sb.caches;
+    sb.window.navigator = sb.navigator;
+    vm.runInNewContext(m[1], sb);
+    return new Promise((res) => setTimeout(() => res(calls), 30));
+  }
+  const browserRun = await runRecover({ ua: CHROME });
+  ok(browserRun.replace === null && browserRun.deleted === 0 && browserRun.unregistered === 0, "일반 브라우저에서는 복구 스크립트가 아무것도 하지 않는다", browserRun);
+  const appRun = await runRecover({ ua: APP_UA });
+  ok(appRun.replace === "/" && appRun.deleted === 2 && appRun.unregistered === 1, "앱 WebView(UA SonhaeAndroid)에서는 캐시·SW 등록을 비우고 다시 연다", appRun);
+  const bridgeOnly = await runRecover({ ua: "Mozilla/5.0 Chrome/131", bridge: true });
+  ok(bridgeOnly.replace === "/" && bridgeOnly.unregistered === 1, "AndroidAd 브리지가 있는 WebView 도 앱으로 복구");
+  const store = {};
+  const first = await runRecover({ ua: APP_UA, storage: store });
+  const second = await runRecover({ ua: APP_UA, storage: store });
+  ok(first.replace === "/" && second.replace === null, "15초 안 두 번째 복구는 하지 않는다(무한 새로고침 방지)", { first, second });
 }
 
 console.log("RESULT pass=" + pass + " fail=" + fail);

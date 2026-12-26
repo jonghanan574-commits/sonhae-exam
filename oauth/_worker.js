@@ -1797,17 +1797,57 @@ async function handleApi(request, env, url) {
 
 /* ---------- 일반 웹 브라우저 차단 — Google Play 앱 설치 안내(화이트·쿨그레이 미니멀) ----------
    - 안드로이드 앱 WebView 1.0.0~1.1.2 은 모두 UA 끝에 "SonhaeAndroid/x.y.z" 를 붙이고 window.AndroidAd 브리지를 노출한다.
-   - 서버에서 판별할 수 있는 것은 UA 뿐이므로 UA의 SonhaeAndroid/ 로 앱을 통과시킨다.
+   - 2026-12-26 보강: 앱 WebView 안의 서비스 워커(sw.js)가 fetch 로 보내는 요청은 WebSettings.setUserAgentString 이
+     적용되지 않아 기본 Android WebView UA('; wv) … Version/4.0')로 나간다 → UA 만으로는 앱을 못 알아본다.
+     그래서 앱 판별 신호를 셋으로 늘린다(아래 isAppWebView).
    - 일반 웹 통과 예외: /admin 에서 로그인한 관리자(서명 쿠키 sonhae_admin) · ?admin=1(30일 쿠키 sonhae_webpass=1).
    - /privacy.html · /app-ads.txt · /api/* · 이미지/JS/CSS/음성/JSON 등 정적 파일은 라우팅 자체가 다르므로 그대로 통과. */
 const WEB_APPS_GO = "https://play.google.com/store/apps/details?id=com.ilhajob.sonhae";
 function isAppWebView(request) {
   const ua = request.headers.get("user-agent") || "";
-  return /SonhaeAndroid\/\d/i.test(ua);
+  /* ① WebView 가 직접 보내는 탐색·서브리소스 요청 — UA 끝 SonhaeAndroid/x.y.z */
+  if (/SonhaeAndroid\/\d/i.test(ua)) return true;
+  /* ② 안드로이드 WebView 가 모든 요청에 자동으로 붙이는 패키지 헤더. 일반 브라우저 주소창·다른 앱 WebView
+     (패키지명이 다름)·XMLHttpRequest 로는 이 값을 만들 수 없다. */
+  if ((request.headers.get("x-requested-with") || "").trim().toLowerCase() === "com.ilhajob.sonhae") return true;
+  /* ③ 앱 WebView 안 서비스 워커가 붙이는 표식(sw.js 의 X-Sonhae-App: 1). WebView 기본 UA('; wv)'/'Version/4.0')
+     와 함께일 때만 통과 — 일반 브라우저(SW UA 에 wv 없음)는 sw.js 가 이 표식을 붙이지 않고, 설령 임의로 붙여도
+     UA 가 일반 브라우저면 차단된다. */
+  if ((request.headers.get("x-sonhae-app") || "").trim() === "1" && /;\s*wv\)|\bwv\b|Version\/4\.0/i.test(ua)) return true;
+  return false;
 }
 function hasWebpassCookie(request) {
   const c = request.headers.get("cookie") || "";
   return /(?:^|;\s*)sonhae_webpass=1(?:;|$)/.test(c);
+}
+/* 앱 WebView 안에서 이 차단 화면이 잘못 떴을 때의 자가 복구 스크립트. 일반 웹 브라우저에서는 절대 동작하지 않는다.
+   - window.AndroidAd / window.AndroidOcr 브리지(앱만 노출) 또는 navigator.userAgent 의 SonhaeAndroid/ 로만 앱이라고 판정.
+   - Cache Storage(차단 화면·구버전 캐시)를 비우고 서비스 워커 등록을 해제한 뒤 "/" 로 다시 연다.
+     서비스 워커가 해제되면 다음 탐색은 WebView 자신의 UA(SonhaeAndroid/…)로 서버에 직접 가므로 앱 본문을 받는다.
+   - 15초 안에 같은 복구를 두 번 하지 않는다(무한 새로고침 방지). */
+const SITE_BLOCK_RECOVER =
+  '<script>(function(){' +
+  'var app=false;' +
+  'try{if(window.AndroidAd||window.AndroidOcr)app=true;}catch(e){}' +
+  'if(/SonhaeAndroid\\/\\d/i.test(navigator.userAgent||""))app=true;' +
+  'if(!app)return;' +
+  'try{var K="sonhae_app_recover_at",now=Date.now(),last=0;' +
+  'try{last=Number(sessionStorage.getItem(K)||0);}catch(e){}' +
+  'if(last&&now-last<15000)return;' +
+  'try{sessionStorage.setItem(K,String(now));}catch(e){}' +
+  'var jobs=[];' +
+  'try{if(window.caches&&caches.keys)jobs.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}).catch(function(){}));}catch(e){}' +
+  'try{if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister();}));}).catch(function(){}));}catch(e){}' +
+  'Promise.all(jobs).then(function(){location.replace("/");},function(){location.replace("/");});' +
+  '}catch(e){}})();</scr' + 'ipt>';
+/* 차단 응답에는 X-Sonhae-Blocked: 1 표식을 붙인다 — sw.js 가 이 표식이 있는 응답을 절대 앱 화면으로 쓰거나
+   Cache Storage 에 저장하지 않도록(2026-12-26 사고: 차단 화면이 서비스 워커 캐시에 덮어써져 앱이 고착). */
+function webBlockedResponse() {
+  const res = html(webBlockedPage());
+  const headers = new Headers(res.headers);
+  headers.set("X-Sonhae-Blocked", "1");
+  headers.set("Cache-Control", "no-store, max-age=0");
+  return new Response(res.body, { status: res.status, headers });
 }
 function webBlockedPage() {
   const playIcon = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 3.2c0-.9 1-1.5 1.8-1L19.6 11c.7.4.7 1.5 0 1.9L5.8 21.8c-.8.5-1.8-.1-1.8-1V3.2Z"/></svg>';
@@ -1839,7 +1879,7 @@ function webBlockedPage() {
     '<p class="hint">이미 앱을 설치하셨다면 앱을 열어 주세요.</p>' +
     '</section>' +
     '<nav class="foot"><a href="/privacy.html">개인정보처리방침</a></nav>' +
-    '</main></body></html>';
+    '</main>' + SITE_BLOCK_RECOVER + '</body></html>';
 }
 
 export default {
@@ -1863,7 +1903,7 @@ export default {
       const adminParam = url.searchParams.get("admin") === "1";
       if (!isAppWebView(request) && !hasWebpassCookie(request) && !adminParam) {
         const sess = await adminSession(request, env);
-        if (!sess) return html(webBlockedPage());
+        if (!sess) return webBlockedResponse();
       }
       const res = await env.ASSETS.fetch(request);
       /* 2026-12-23: 첫 화면 HTML 은 HTTP 캐시에 남기지 않는다(no-store).

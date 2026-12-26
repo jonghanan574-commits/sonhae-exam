@@ -135,3 +135,25 @@
 - **회원별 `미로드 N`**: `USER_AD_METRIC_KEYS`에 `ad_noload`·`reward_noload`·`ad_start`·`reward_start`를 추가해 로그인 세션 uid 기준으로 `user_ad_metrics`에 귀속. `/admin` 가입자 목록 각 회원 행(데스크톱 광고 열 = `전면 N · 보상 N · 미로드 N`, 모바일 = `미로드 N` 주황 칩)에 표시. `summary`/`users[]` 응답에 `adNoload`·`rewardNoload`·`adStart`·`rewardStart`·`adNoloadTotal` 필드 추가(미로드 N = adNoload + rewardNoload).
 - **`시험 N` 중복 제거**: 결과 시트를 다시 열어도 `exam_result`는 결과 ID(`resultId`)당 1회만 전송한다. 클라이언트가 detail에 `resultId`를 넣고 `localStorage.sonhae_exam_result_tracked.v1`(동기화 제외)로 기억한다. Worker `POST /api/user/event`도 같은 uid·`detail.resultId` 중복이면 저장하지 않고 `{ok:true, stored:false, duplicate:true}`를 돌려준다. `/api/admin/stats`는 시험 채점(오늘·전체·회원별·14일/주/월 추이)을 결과 ID로 중복 제거해 세고, 결과 ID가 없는 과거 기록은 `회차·과목·모드·점수` 조합으로 1회만 센다.
 - **안드로이드(새 APK 필요분)**: `android-app/.../AndroidAdBridge.java`의 `onAdFailedToLoad`가 3초→6초→12초(최대 3회) 백오프로 전면광고를 자동 재로드한다. 이 Java 변경은 다음 APK 빌드(1.1.3 등)부터 적용되며, 이번 웹 배포에는 포함되지 않는다(웹 재시도·미로드 기록·집계는 즉시 반영).
+
+## 2026-12-26 긴급 수정 — 앱 WebView 에서 웹 차단 화면이 뜨던 사고 (sw v20261226v5)
+
+### 증상·원인
+- 공식 앱(`com.ilhajob.sonhae`, 1.1.2)을 열면 첫 화면은 정상으로 뜨지만, 그 뒤 다시 들어가면 `webBlockedPage()`(Google Play 설치 안내)가 떴다.
+- **근본 원인**: Android WebView 의 `WebSettings.setUserAgentString("… SonhaeAndroid/1.1.2")` 는 WebView 자신이 보내는 탐색·서브리소스에만 적용되고, **앱 WebView 안의 서비스 워커(sw.js)가 `fetch()` 로 보내는 요청에는 적용되지 않는다** — 그 요청은 WebView 기본 UA(`…; wv) … Version/4.0 …`)로 나가서 `SonhaeAndroid/` 토큰이 없다.
+  - `oauth/_worker.js` 의 `isAppWebView()` 는 UA 의 `SonhaeAndroid/` 만 봤으므로 이 요청을 일반 웹으로 판정 → `webBlockedPage()`(HTTP 200) 반환.
+  - `dist/sw.js` 의 `networkFirst` `valid(res)` 가 `status 200 && type basic` 만 확인해 그 차단 화면을 통과 → 앱 화면으로 내보내고 `CORE` 캐시(`/`·install 시드의 `/index.html`)에 덮어써 고착(차단 화면은 앱 JS 를 실행하지 않으니 스스로 풀리지 못함).
+  - 서비스 워커가 활성화(`skipWaiting`+`clients.claim`)된 다음 탐색부터 발생하므로 "처음엔 되고 다시 들어가면 차단"으로 보인다.
+- `GET /index.html` 은 Pages 가 `/` 로 308 리다이렉트하는데, 이전 `CORE_ASSETS` 시드는 `cache.add("/index.html")` 로 UA 없는(표식 없는) 요청을 보내 차단 화면이 시드될 수 있었다.
+
+### 수정 (일반 웹 차단은 그대로 유지)
+- `oauth/_worker.js`
+  - 차단 응답에 `X-Sonhae-Blocked: 1` 헤더 추가(`webBlockedResponse()`), `Cache-Control: no-store, max-age=0`.
+  - `isAppWebView()` 판별 보강: ① UA `SonhaeAndroid/` ② WebView 가 모든 요청에 붙이는 `X-Requested-With: com.ilhajob.sonhae` ③ `X-Sonhae-App: 1` + WebView 기본 UA(`; wv)`/`Version/4.0`) — ③은 앱 WebView 의 `sw.js` 만 붙인다(일반 브라우저 SW UA 에는 `wv` 가 없다).
+  - `webBlockedPage()` 에 자가 복구 스크립트(`SITE_BLOCK_RECOVER`): `window.AndroidAd`/`AndroidOcr` 또는 UA `SonhaeAndroid/` 일 때만 Cache Storage·SW 등록을 비우고 `"/"` 로 다시 연다(15초 재발 방지). 일반 웹 브라우저에서는 아무것도 하지 않는다.
+- `dist/sw.js` (`VERSION = "sonhae-cbt-v20261226v5"`)
+  - `APP_WEBVIEW`(SW 자신의 UA 에 `SonhaeAndroid/`·`wv`·`Version/4.0` 이 있을 때)일 때만 `appAwareFetch()` 가 `X-Sonhae-App: 1` 을 붙인다.
+  - `valid(res)` 에서 차단 응답(`X-Sonhae-Blocked`)을 제외 → 절대 내보내거나 캐시에 저장하지 않는다. 앱 WebView 가 차단 응답을 받으면 저장된 앱 본문으로 열고, 없으면 복구 페이지(`appRecoverResponse()`). 일반 브라우저 서비스 워커는 차단 화면을 그대로 보여 주고(캐시본으로 우회 불가), 캐시에는 저장하지 않는다.
+  - install 시드: `cache.add()` → `seedCoreAsset()` (앱 표식 부착·차단 응답 거부). `CORE_ASSETS` 의 첫 항목을 `"/"` 로 바꾸고 시드 때 `"/"` 와 `"/index.html"` 두 키로 저장(308 회피).
+  - `activate`: `purgeBlockedFromCore()` 로 이전에 캐시에 섞인 차단 화면(표식 헤더가 없어도 본문의 `Google Play에서 무료 설치` 로 판별) 삭제.
+- 테스트: `tests/web-block.test.mjs` 48건(표식 헤더·판별 헤더·복구 스크립트 vm 실행), `tests/web-block-sw.test.mjs` 22건(실제 sw.js 를 Node 가짜 SW 전역에서 실행 + 실제 워커 차단 로직으로 통합 검증). 기존 `worker-auth-admin` 266 · `worker-photo-admin` 38 · `admin-pattern` 75 · `exam-result-ad` 147 · `photo-explain-ad-start` 51 · `splash-sw-reload` 43 · `ox-bank` 22 · `ocr-match` 5 · `platform-flag` 10 모두 PASS.
