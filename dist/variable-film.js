@@ -17,6 +17,49 @@ export const lessons=[
   ['완전판매','손실 위험과 비용, 보증의 한계를 설명하고 고객이 제대로 이해했는지 확인해요.'],
   ['청약철회','일반적인 보장성 상품은 증권 수령일부터 십오 일과 청약일부터 삼십 일 중 이른 기한을 봐요.']
 ];
+import {clips} from './variable-narration-v2.js';
+
+// The narrated clips are new Korean recordings. Packs are 24 kHz MPEG-2
+// Layer III CBR, 144 bytes per 24 ms frame. Join on measured silent gaps.
+const frame=t=>Math.round(t/.024);
+const buffers=new Map();
+function pack(id){
+  if(buffers.has(id))return buffers.get(id);
+  const request=(async()=>{
+    for(let retry=0;retry<2;retry++){
+      const abort=new AbortController(), timer=setTimeout(()=>abort.abort(),10000);
+      try{
+        const response=await fetch('/variable-voice-v2/'+id+'.mp3',
+          {signal:abort.signal,cache:retry?'reload':'default'});
+        if(!response.ok)throw Error('voice '+response.status);
+        const bytes=new Uint8Array(await response.arrayBuffer());
+        if(bytes.length%144 || bytes[0]!==255 || bytes[1]!==243 || bytes[2]!==100)throw Error('voice format');
+        return bytes;
+      }catch(error){if(retry)throw error;}
+      finally{clearTimeout(timer);}
+    }
+  })();
+  if(buffers.size>=14)buffers.delete(buffers.keys().next().value);
+  buffers.set(id,request);
+  request.catch(()=>{if(buffers.get(id)===request)buffers.delete(id);});
+  return request;
+}
+export function cuePlan(q){
+  const first=q.kind==='case'||q.kind==='claim'?'s'+q.cues[0]:!q.kind?'s'+q.id:'i'+q.film;
+  const key=q.o.length===2?(q.key==='O'?'ao':'ax'):'a'+(q.a+1);
+  return [[clips[first]?first:'i'+q.film],['l'+q.film],[key],q.cues||[q.id]];
+}
+async function take(cues){
+  const parts=await Promise.all(cues.map(async name=>{
+    const [id,start,end]=clips[name],data=await pack(id);
+    const last=144*frame(end);
+    if(data.length<last)throw Error('incomplete voice pack');
+    return data.subarray(144*frame(start),last);
+  }));
+  return new Blob(parts,{type:'audio/mpeg'});
+}
+
+
 const style=`
 #variableVod.on{position:fixed;inset:0;z-index:100210;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#d9f7f1,#f2f5ff 64%,#e9e8fc);padding:max(12px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom));color:#142c53}
 #variableVod .vf{width:min(100%,800px);max-height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px}
@@ -30,6 +73,7 @@ const style=`
 .vf .vf-copy{display:grid;gap:12px;word-break:keep-all;overflow-wrap:anywhere;padding:2px}
 .vf .vf-tabs span{font-size:13px;font-weight:800;text-align:center;flex:1;padding-bottom:8px;color:#576886;border-bottom:4px solid #d2deed}
 .vf .vf-tabs .now{border-color:#008979;color:#007064}
+.vf h2,.vf-caption{white-space:pre-line}
 .vf h2{font-size:clamp(17px,4.6vw,22px);margin:0;line-height:1.5;letter-spacing:-.04em}
 .vf .vf-ans{color:#075f58;font-size:17px;background:white;border-radius:14px;padding:13px 15px;line-height:1.45;font-weight:850}
 .vf .vf-caption{font-size:clamp(16px,4.3vw,20px);font-weight:700;line-height:1.65;color:white;background:#16355d;border-radius:18px;padding:16px 18px;min-height:7em}
@@ -63,49 +107,108 @@ export function play(host,q,round,close){
   el('header span').textContent='변액보험 · '+round+' '+q.n+'번';
   el('h2').textContent=q.q;
   host.classList.add('on');
-  let active=true, running=true, speed=1, stage=-1, t=0, frame, last=performance.now(), serial=0, speaking=false, ended=false;
-  const synth=window.SpeechSynthesisUtterance && window.speechSynthesis;
-  function ko(){return synth?.getVoices().find(x=>/^ko([_-]|$)/i.test(x.lang));}
-  let voice=ko(), audible=!!voice;
-  const captions=[q.o.length===2?'이 설명은 맞을까요? 주어와 조건을 확인하세요.':'문제에서 묻는 조건을 먼저 확인하세요.',lesson[1],short,q.e];
-  const speech=[q.q,lesson[1],q.o.length===2?short:'정답은 '+(q.a+1)+'번. '+answer,q.e];
-  const starts=[0];
-  speech.forEach((s,i)=>starts.push(starts[i]+Math.max(i===1?8:3.6,s.length*.23+1)));
-  const duration=starts[4]; slider.max=duration;
-  function quiet(){serial++;if(speaking)synth?.cancel();speaking=false;}
-  function say(){
-    quiet();ended=false;
-    if(!voice||!audible||!running||!active)return;
-    const stamp=serial;
-    const u=new SpeechSynthesisUtterance(speech[stage].replace(/GMDB|GMAB|GMIB|GMWB|VUL/g,x=>({GMDB:'지엠디비',GMAB:'지엠에이비',GMIB:'지엠아이비',GMWB:'지엠더블유비',VUL:'브이유엘'})[x]).replace(/÷/g,' 나누기 ').replace(/×/g,' 곱하기 '));
-    u.lang='ko-KR';u.voice=voice;u.rate=speed;
-    u.onend=()=>{if(stamp===serial){speaking=false;ended=true;}};
-    u.onerror=()=>{if(stamp===serial){speaking=false;audible=false;controls();}};
-    speaking=true;synth.speak(u);
-    setTimeout(()=>{if(active && stamp===serial && speaking)quiet();},(starts[stage+1]-starts[stage]+6)*1000/speed);
+  const plan=cuePlan(q), starts=[0], tracks=[];
+  const captions=[q.o.length===2?'이 설명과 조건을 확인하세요.':'문제에서 묻는 조건을 먼저 확인하세요.',lesson[1],short,q.e];
+  const ctx=window.VariableExam.audioContext();
+  const audio=new Audio();
+  audio.preload='auto';
+  audio.preservesPitch=true;
+  let active=true, running=true, audible=true, speed=1, stage=-1, t=0, frameId, last=performance.now();
+  let seq=0, pending=false, playing=false, retry=false, src='', fallback=null;
+  for(const [i,list] of plan.entries()){
+    const seconds=list.reduce((v,key)=>{const [,start,end]=clips[key];return v+.024*(frame(end)-frame(start));},0);
+    starts.push(starts[i]+Math.max(seconds,i===1?8:i===0?Math.min(9,Math.max(4,q.q.length*.11)):2.6));
+    tracks.push({seconds,list});
   }
+  const duration=starts[4];slider.max=duration;
   function controls(){
     pause.innerHTML=svg(running?'<path d="M8 5v14M16 5v14" stroke-width="4"/>':'<path d="M7 4l12 8-12 8z" fill="currentColor"/>');
     pause.setAttribute('aria-label',running?'일시정지':t>=duration?'다시 재생':'재생');
-    sound.disabled=!voice;
-    sound.textContent=!voice?'자막':audible?'음성':'무음';
-    sound.setAttribute('aria-label',!voice?'한국어 음성 미지원 · 자막 재생':audible?'음성 끄기':'음성 켜기');
+    sound.textContent=retry?'재시도':audible?'음성':'무음';
+    sound.setAttribute('aria-label',retry?'음성 다시 재생':audible?'음성 끄기':'음성 켜기');
+    sound.setAttribute('aria-pressed',String(audible&&!retry));
     rate.textContent=speed+'×';
   }
-  function available(){if(!voice){voice=ko();audible=!!voice;controls();}}
-  synth?.addEventListener?.('voiceschanged',available);
+  function silence(){
+    ++seq;pending=false;playing=false;
+    audio.onended=audio.onerror=null;
+    audio.pause();
+    if(fallback){
+      fallback.node.onended=null;
+      try{fallback.node.stop();}catch{}
+      fallback.node.disconnect();fallback=null;
+    }
+    audio.removeAttribute('src');audio.load();
+    if(src){URL.revokeObjectURL(src);src='';}
+  }
   function updateVideo(){
-    const pos=stage===0?Math.min(t,6.9):stage===1?Math.min(t-starts[1],7.94):7.94;
+    const pos=stage===0?Math.min(t,7.94):stage===1?Math.min(t-starts[1],7.94):7.94;
     if(v.readyState && Math.abs(v.currentTime-pos)>.25)v.currentTime=pos;
     v.playbackRate=speed;
     if(running && stage<2 && pos<7.9)v.play().catch(()=>{});else v.pause();
   }
+  function prepare(index){
+    const track=tracks[index];
+    if(!track.data){
+      track.data=take(track.list);
+      track.data.catch(()=>{track.data=null;});
+    }
+    return track.data;
+  }
+  function failure(ticket){
+    if(ticket!==seq||!active)return;
+    silence();retry=true;running=false;v.pause();controls();
+    el('.vf-caption').textContent='음성이 재생되지 않았어요. 아래 재시도를 눌러 주세요.';
+  }
+  async function narrate(){
+    silence();
+    const ticket=seq, i=stage, offset=Math.max(0,t-starts[i]);
+    const ongoing=()=>ticket===seq&&active&&running;
+    if(!running||!audible||offset>=tracks[i].seconds)return;
+    pending=true;
+    const ended=()=>{if(ongoing()){playing=pending=false;last=performance.now();t=starts[i]+tracks[i].seconds;}};
+    const stall=setTimeout(()=>{if(ongoing()&&pending)failure(ticket);},23000);
+    try{
+      const blob=await prepare(i);
+      if(!ongoing())return;
+      src=URL.createObjectURL(blob);
+      audio.src=src;
+      audio.playbackRate=speed;
+      audio.currentTime=offset;
+      audio.onended=ended;
+      try{
+        await audio.play();
+        if(!ongoing())return;
+        audio.onerror=()=>failure(ticket);
+      }catch(error){
+        // Android variants which require an earlier gesture can use the
+        // context unlocked by the original lesson button.
+        if(!ongoing()||!ctx)throw error;
+        audio.pause();audio.onended=null;
+        if(ctx.state!=='running')await ctx.resume();
+        const decoded=await ctx.decodeAudioData(await blob.arrayBuffer());
+        if(!ongoing())return;
+        const node=ctx.createBufferSource();
+        node.buffer=decoded;node.playbackRate.value=speed;
+        node.connect(ctx.destination);node.onended=ended;
+        fallback={node,begin:ctx.currentTime,offset};
+        node.start(0,offset);
+      }
+      if(ongoing()){
+        playing=true;pending=false;last=performance.now();updateVideo();
+        if(i+1<tracks.length)prepare(i+1);
+      }
+    }catch{failure(ticket);}
+    finally{clearTimeout(stall);}
+  }
   function scene(i){
-    stage=i; tabs.forEach((n,j)=>n.classList.toggle('now',j===i));
+    stage=i;retry=false;
+    tabs.forEach((n,j)=>n.classList.toggle('now',j===i));
     el('.vf-caption').textContent=captions[i];
-    el(".vf-ans").textContent=i<2?"핵심 개념　"+lesson[0]:"정답　"+(q.o.length===4?(q.a+1)+"번 · ":"")+answer;
-    el('.vf-copy').scrollTop=i>=2?el('.vf-copy').scrollHeight:0;
-    updateVideo();say();
+    el('.vf-ans').textContent=i<2?'핵심 개념　'+lesson[0]:'정답　'+(q.o.length===4?(q.a+1)+'번 · ':'')+answer;
+    el('.vf-copy').scrollTop=0;
+    el('main').scrollTop=i>=2?el('main').scrollHeight:0;
+    updateVideo();narrate();
   }
   function seek(to){
     t=Math.min(duration,Math.max(0,to));last=performance.now();
@@ -115,41 +218,47 @@ export function play(host,q,round,close){
   }
   function step(now){
     if(!active)return;
-    if(running){
-      const end=starts[stage+1],delta=Math.max(0,Math.min(.16,(now-last)/1000))*speed;
-      t=Math.min(end,t+delta);
-      if(ended && stage!==1)t=end;
-      if(t>=end && !speaking){
-        if(stage===3){running=false;controls();v.pause();}else scene(stage+1);
+    if(running&&!pending){
+      const end=starts[stage+1];
+      const position=fallback?fallback.offset+(ctx.currentTime-fallback.begin)*speed:audio.currentTime;
+      t=Math.min(end,playing?starts[stage]+position:t+Math.max(0,Math.min(.16,(now-last)/1000))*speed);
+      if(t>=end&&!playing){
+        if(stage===3){running=false;silence();controls();v.pause();}else scene(stage+1);
       }
       slider.value=t;
     }
-    last=now;
-    frame=requestAnimationFrame(step);
+    last=now;frameId=requestAnimationFrame(step);
   }
   function toggle(){
     if(t>=duration){running=true;seek(0);return;}
     running=!running;
-    if(running){updateVideo();say();}else{v.pause();quiet();}
+    if(running){window.VariableExam.audioContext();scene(stage);}else{v.pause();silence();}
     controls();
   }
   pause.onclick=toggle;el('.vf-art').onclick=toggle;
   slider.oninput=()=>seek(Number(slider.value));
   prev.onclick=()=>seek(starts[Math.max(0,stage-1)]);
   next.onclick=()=>seek(starts[Math.min(3,stage+1)]);
-  sound.onclick=()=>{audible=!audible;controls();say();};
-  rate.onclick=()=>{speed=({1:1.25,1.25:1.5,1.5:2,2:1})[speed];controls();updateVideo();say();};
+  sound.onclick=()=>{
+    if(retry){window.VariableExam.audioContext();running=audible=true;scene(stage);}
+    else {audible=!audible;narrate();}
+    controls();
+  };
+  rate.onclick=()=>{
+    speed=({1:1.25,1.25:1.5,1.5:2,2:1})[speed];
+    audio.playbackRate=speed;if(fallback)narrate();
+    controls();updateVideo();
+  };
   function hide(){if(document.hidden && running)toggle();}
   document.addEventListener('visibilitychange',hide);
   host.stopFilm=el('header button').onclick=()=>{
-    active=false;cancelAnimationFrame(frame);quiet();
-    synth?.removeEventListener?.('voiceschanged',available);
+    active=false;cancelAnimationFrame(frameId);silence();
     document.removeEventListener('visibilitychange',hide);
     v.onerror=v.onloadedmetadata=null;v.pause();v.removeAttribute('src');v.load();
     host.stopFilm=null;host.replaceChildren();close();
   };
-  v.onerror=()=>{el('.vf-alert').textContent=lesson[0]+' · 영상을 불러오지 못해 자막으로 설명해요.';el('.vf-alert').hidden=false;};
+  v.onerror=()=>{el('.vf-alert').textContent=lesson[0]+' · 그림을 불러오지 못했어요. 음성과 자막으로 계속합니다.';el('.vf-alert').hidden=false;};
   v.onloadedmetadata=updateVideo;
   v.muted=true;v.src='/variable-v1/'+String(q.film+1).padStart(2,'0')+'.mp4';
-  controls();scene(0);frame=requestAnimationFrame(step);
+  controls();scene(0);frameId=requestAnimationFrame(step);
 }

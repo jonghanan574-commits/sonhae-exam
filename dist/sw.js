@@ -3,18 +3,18 @@
    - 문제 데이터(b1~b6.json): network-first → 항상 최신, 오프라인이면 캐시로 실행
    - 아이콘·매니페스트: stale-while-revalidate → 빠르게 뜨고 백그라운드에서 갱신
 */
-const VERSION = "sonhae-cbt-v20261226v2";
+const VERSION = "sonhae-cbt-v20261226v3";
 // The original exam recordings are versioned in the file names.
 const SPEECH = "sonhae-cbt-speech-s8-m7";
 const CORE = VERSION + "-core";
 // A newly opened lesson can finish downloading through the previous worker
 // while this one is installing. Only reuse exact lesson asset URLs from it.
-const PREVIOUS_LESSONS = "sonhae-cbt-v20261225j-core";
+const PREVIOUS_LESSONS = "sonhae-cbt-v20261226v2-core";
 const DATA = "sonhae-cbt-data"; // 배포가 바뀌어도 문제 캐시는 유지
 const FONTS = "sonhae-cbt-fonts"; // Pretendard(CDN) — 버전과 무관하게 유지
 
 // 목록이나 해설에서 공통 스크립트를 먼저 받으며 선택한 영상의 음성만 요청한다.
-const LAZY_ASSETS = ["/variable-film.js","/variable.js","/case-media.js","/vod-1.js","/vod-art.js","/vod-bank.js","/vod-study.js","/vod-scenes.js","/vod-data1.js"];
+const LAZY_ASSETS = ["/variable-narration-v2.js","/variable-film.js","/variable.js","/case-media.js","/vod-1.js","/vod-art.js","/vod-bank.js","/vod-study.js","/vod-scenes.js","/vod-data1.js"];
 const VOD_AUDIO = /^\/vod-(?:m7-(?:\d{2}|unit-\d{2}|cues)|s8-\d{2,3})\.mp3$/;
 const CLIP_AUDIO = /^\/speech-e\/\d+-\d+-\d+\.mp3$/;
 const EXAM_CLIP = /^\/speech-v1\/vod-(?:m7-unit|s8)-\d+-\d+-\d+\.mp3$/;
@@ -26,7 +26,7 @@ const VAR_CLIP = /^\/variable-v1\/(?:0[1-9]|1[0-6])\.mp4$/;
 const CASE_ASSET = /^\/cases\/[a-z]+\.(?:mp4|webp)$/;
 const CORE_ASSETS = [
   "/index.html",
-  "/variable.js",
+  "/variable.js?v=20261226v3",
   "/fortune-readings.js",
   "/vod-openings.js?v=20261221e",
   "/vod-posters.webp?v=20261221e",
@@ -201,9 +201,9 @@ self.addEventListener("fetch", (event) => {
   // 관리자 페이지(/admin)는 서버가 인증 상태에 따라 매번 그리는 화면 — 서비스 워커가 캐시하지 않는다 (2026-12-25)
   if (path === "/admin" || path === "/admin/" || path === "/admin.html") return;
 
-  const audio = CLEAN_EXAM.test(path) || CLEAN_PART.test(path) || VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
+  const audio = /^\/variable-voice-v2\/[a-f0-9]+\.mp3$/.test(path) || CLEAN_EXAM.test(path) || CLEAN_PART.test(path) || VOD_AUDIO.test(path) || EXAM_CLIP.test(path) || CLIP_AUDIO.test(path) || /^\/part-(?:sfx|male-\d+)\.mp3$/.test(path);
   // 파트별 공략은 선택한 과목만 받아 현재 버전의 오프라인 캐시에 둔다.
-  const partData = path === "/variable-v1.json" || path === "/life-v1.json" || /^\/part-(?:[0-3]|proof)\.json$/.test(path);
+  const partData = path === "/variable-v1.json" || path === "/variable-v2.json" || path === "/life-v1.json" || /^\/part-(?:[0-3]|proof)\.json$/.test(path);
   if (partData || /^\/part-(study|map|battle|lesson|voice|audio)\.js$/.test(path) ||
       audio || VAR_CLIP.test(path) || CASE_ASSET.test(path) || LAZY_ASSETS.includes(path)) {
     if (req.headers.has("range")) return;

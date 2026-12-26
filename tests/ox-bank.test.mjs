@@ -134,12 +134,18 @@ console.log("[6] index.html 폴백·제목 수치 동기화");
 const html = fs.readFileSync(path.join(ROOT, "dist", "index.html"), "utf8");
 const total = banks.reduce((s, b) => s + b.length, 0);
 // 2026-12-26: 제목에서 변액보험을 함께 표시하며 문항 수는 설명(meta description)에 둔다.
-const variable = JSON.parse(fs.readFileSync(path.join(ROOT, "dist", "variable-v1.json"), "utf8"));
+const variable = ["variable-v1.json","variable-v2.json"].flatMap(f =>
+  JSON.parse(fs.readFileSync(path.join(ROOT,"dist",f),"utf8"))).filter(r=>r.round>=7);
 const varTotal = variable.reduce((s, r) => s + r.questions.length, 0);
 const title = (html.match(/<title>([^<]*)<\/title>/) || ["", ""])[1];
 ok(["손해보험", "생명보험", "변액보험"].every(w => title.includes(w)), "index.html 제목에 손해보험·생명보험·변액보험", { title });
 ok(html.includes(`핵심 암기 OX ${total.toLocaleString("en-US")}문항`), `index.html 설명에 실제 OX 문항 수(${total.toLocaleString("en-US")}문항)`);
-ok(html.includes(`변액보험 모의고사 ${varTotal}문항`), `index.html 설명에 실제 변액보험 문항 수(${varTotal}문항)`);
+const mockLabel = `모의고사 ${variable.length}회(${varTotal.toLocaleString("en-US")}문항)`;
+const descriptions = html.match(/<meta (?:name|property)="(?:og:|twitter:)?description"[^>]+>/g);
+ok(descriptions?.length === 3 && descriptions.every(s=>s.includes("변액보험") && s.includes(mockLabel)),
+  "검색 및 공유 설명에 실제 변액보험 실전 회차와 문항 수");
+ok(JSON.parse(fs.readFileSync(path.join(ROOT,"dist","manifest.webmanifest"),"utf8")).description.includes(mockLabel),
+  "앱 설명에 실제 변액보험 실전 회차와 문항 수");
 ok(html.includes("[1000,1000,1000,371][si]"), "index.html OX 문항 수 폴백 [1000,1000,1000,371]");
 ok(new RegExp(`\\[${banks.map(b => b.length).join(",")}\\]\\[si\\]`).test(html) || total !== 4000, "index.html 폴백 배열이 실제 문항 수와 일치", { counts: banks.map(b => b.length) });
 

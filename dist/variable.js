@@ -2,6 +2,7 @@
 window.VariableExam = (() => {
   const byId = id => document.getElementById(id);
   const areas = ["구조·상품","투자·계산","판매·윤리"];
+  const examCount=50, roundsCount=6+examCount, questionCount=160+examCount*40;
   const bands = [1,3,7];
   const titles = ["4지선다","핵심 OX","실전"];
   const isOx = r => r>=3 && r<=6;
@@ -12,9 +13,9 @@ window.VariableExam = (() => {
   const rule = "40문항 × 2.5점 · 70점 이상 합격";
   const timeLabel = type => type==="PBT"?"PBT 70분(안내 포함)":"IBT 60분";
   const valid = rounds => {
-    if(!Array.isArray(rounds)||rounds.length!==10||!rounds.every((d,i)=>
+    if(!Array.isArray(rounds)||rounds.length!==roundsCount||!rounds.every((d,i)=>
       d.round===i+1 && d.questions.length===count(d.round) && d.questions.every((q,j)=>
-        q.id.startsWith("V") && q.n===j+1 && q.o[q.a]===q.key && q.e && areas[q.s] &&
+        q.id.startsWith("V") && Number.isInteger(q.film) && q.film>=0 && q.film<16 && (d.round<=10 || (Array.isArray(q.cues) && q.cues.length>0)) && q.n===j+1 && q.o[q.a]===q.key && q.e && areas[q.s] &&
         (isOx(d.round)?q.o.length===2:i<2?q.o.length===4:[2,4].includes(q.o.length)))))
       throw Error("변액보험 문제 파일을 확인하세요");
     return rounds;
@@ -25,7 +26,7 @@ window.VariableExam = (() => {
     byId("variableBar").querySelectorAll("[data-vband]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.vband===band)));
     byId("vNotice").textContent=exam?"OX 20 + 4지선다 20은 자체 연습 구성입니다. 시작한 회차의 제한 시간은 바뀌지 않아요.":"학습 · OX는 즉시 해설, 실전은 제출 후 채점해요.";
     byId("examCount").textContent=rule;
-    byId("gridTitle").textContent=titles[bands.indexOf(band)]+" · "+(band===1?"2":"4")+"회";
+    byId("gridTitle").textContent=titles[bands.indexOf(band)]+" · "+(exam?examCount:band===1?"2":"4")+"회";
     byId("gridSub").textContent=exam?"28개부터 합격":"회당 "+count(band)+"문항";
   }
   function result(r,s,g,filter) {
@@ -46,7 +47,7 @@ window.VariableExam = (() => {
     const tests=rounds.filter(r=>r>=7);
     const passed=tests.filter(r=>rs(r).sPts>=70);
     const avg=tests.length?+(tests.reduce((v,r)=>v+rs(r).sPts,0)/tests.length).toFixed(2):"–";
-    return '<div class="bigcard"><div class="lb">변액보험 · 푼 문제 '+t.answered+' / 320</div><div class="row"><div class="big">'+passed.length+
+    return '<div class="bigcard"><div class="lb">변액보험 · 푼 문제 '+t.answered+' / '+questionCount.toLocaleString('ko-KR')+'</div><div class="row"><div class="big">'+passed.length+
       '<small>회</small></div><div class="cap">실전 합격 · 70점 이상</div></div><div class="bgrid">'+
       [['실전 응시',tests.length+'회'],['실전 평균',avg],['연습 완료',rounds.length-tests.length+'회']].map(x=>'<div class="b"><div class="v">'+x[1]+'</div><div class="k">'+x[0]+'</div></div>').join("")+
       '</div></div><div class="card"><div class="ch"><b>회차별 성적</b><span>실전 · 연습 구분</span></div>'+
@@ -54,5 +55,16 @@ window.VariableExam = (() => {
         return '<div class="hrow" data-r="'+r+'"><span class="rn">'+label(r)+'</span><span class="bars"><span class="b1"><i style="width:'+n+'%"></i></span></span><span class="vv">'+n+(r>=7?'점':'%')+'</span><span class="badge '+(n>=70?'p':'')+'">'+(r<7?'연습':n>=70?'합격':'불합격')+'</span></div>';}).join("")+
       '</div><div class="tips">'+rule+' · 과목별 과락 없이 총점으로 채점해요.</div>';
   }
-  return {areas,valid,start,number,count,isOx,label,grid,result,stats,timeLabel};
+  let ctx;
+  function audioContext(){
+    // Android WebView may require the first resume() inside the original tap.
+    try{
+      const WebAudio=window.AudioContext||window.webkitAudioContext;
+      if(!WebAudio)return null;
+      if(!ctx || ctx.state==="closed")ctx=new WebAudio();
+      if(ctx.state!=="running")ctx.resume().catch(()=>{});
+      return ctx;
+    }catch{return null;}
+  }
+  return {audioContext,examCount,roundsCount,questionCount,areas,valid,start,number,count,isOx,label,grid,result,stats,timeLabel};
 })();

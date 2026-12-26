@@ -93,5 +93,106 @@ for(let n=1;n<=16;n++){
  assert(!oldFiles.includes(f));assert.equal(read(f).toString('ascii',4,8),'ftyp');
  const h=digest(f);assert(!hashes.has(h)&&!oldHashes.has(h),f);hashes.add(h);
 }
-assert(!/\/(?:vod-|cases\/|speech-|part-)|\.mp3/.test(read('variable-film.js').toString()));
-console.log('PASS',{ox,mc,calc,stems:stems.size,oldStems:legacy.size,newMovies:hashes.size,oldFiles:oldFiles.length});
+assert(!/\/(?:vod-|cases\/|speech-|part-)|speechSynthesis/.test(read('variable-film.js').toString()));
+const table=f=>fs.readFileSync(path.join(__dirname,'../scripts',f),'utf8').trim().split('\n');
+const facts=new Map();
+let topic,index;
+for(const row of table('variable-cases.txt')){
+ if(row.startsWith('@')){topic=+row.slice(1);index=0;continue;}
+ const [prompt,template,e]=row.split('|'), [,left,yes,no,right]=template.match(/^(.*?)\[(.*?)\/(.*?)\](.*)$/);
+ facts.set('c'+String(topic).padStart(2,'0')+String(++index).padStart(2,'0'),{prompt,left,yes,no,right,e});
+}
+function agrees(s,f){
+ const match=[f.yes,f.no].sort((a,b)=>b.length-a.length).find(x=>s.startsWith(f.left+x));
+ assert(match,s);
+ assert(s.endsWith(f.right.replace(/^(으로|로|이|가|을|를|은|는|과|와|이다|다)(?= |\.|만)/,'')),s);
+ return match===f.yes;
+}
+// Solve independently from the numbers in the rendered question, in display units.
+const solve=[
+ (a,b)=>a-b,(a,b)=>a+b,(units,per,price)=>units/per*price,(per,price,total)=>per*total/price,
+ (units,total)=>1000*total/units,(a,b)=>a-b,Math.max,(a,b)=>a-b,(a,b)=>a*b/100,(a,b)=>a*b/100,
+ (a,yr,b)=>a*b/100,(a,b)=>a-b,(a,b,c)=>a-b-c,(a,b)=>a*b/100,(a,b)=>a-b,(a,b)=>a*b,
+ (a,b,c)=>a+b-c,(a,b,c)=>a-b-c,(a,b)=>100*b/a,(a,b)=>a+b,(a,b)=>a/b,(a,b)=>a+b,
+ (a,b)=>b/a,(a,b)=>a*(1-b/100),(a,b)=>a*(1-b/100),(a,b,c)=>b-a*c/100,(a,b)=>b/a*100,
+ (a,b)=>(b/a-1)*100,(a,b)=>a*(1-b/100),(a,b,c)=>a*(1+b*c/100),(a,b)=>a*(1+b/100)**2,
+ (a,b,c)=>b+c-a,a=>100*(1-(1+a/100)*(1-a/100)),(a,b)=>a*b/100,(a,b)=>b-a,
+ (a,b)=>a-b,(a,b)=>a*b,(a,per,b)=>a*b/per,(a,b,c)=>a*(c-b),(a,b)=>a-b,
+ (a,b)=>((1+a/100)*(1+b/100)-1)*100,(a,b)=>a*b/100,(a,b)=>(a-b)/2,(a,b)=>a-b,
+ (a,b,c)=>(a-b)/c,(a,b)=>100*(1-b/a)
+];
+const rules=table('variable-math.txt').map(r=>r.split('|'));
+assert.equal(solve.length,rules.length);
+const extra=json('variable-v2.json'), kinds={}, mathHits=Array(46).fill(0);
+assert.equal(extra.length,46);
+for(const [r,d] of extra.entries()){
+ assert.equal(d.round,11+r);assert.equal(d.questions.length,40);
+ const tally=[0,0,0,0,0,0],topics=new Set(),used=new Set();
+ for(const [n,q] of d.questions.entries()){
+  const isOx=q.o.length===2;
+  assert.equal(q.n,n+1);assert.equal(q.id,'VE'+String(r+5).padStart(2,'0')+'-'+String(n+1).padStart(2,'0'));
+  assert(!ids.has(q.id));ids.add(q.id);
+  assert(q.e.length>6 && !/undefined|\uFFFD|  /.test(q.e+q.q+q.o.join('')),q.id);
+  assert(!legacy.has(norm(q.q))&&!stems.has(norm(q.q)),q.id+' '+q.q);stems.add(norm(q.q));
+  assert.equal(q.o.length,new Set(q.o.map(o=>o.trim())).size);
+  assert.equal(q.o[q.a],q.key,q.id);
+  assert.equal(q.s,q.film<7?0:q.film<12?1:2);
+  topics.add(q.film);
+  if(isOx){assert.deepEqual(q.o,['O','X']);ox++;}else{assert.equal(q.o.length,4);mc++;}
+  tally[isOx?q.a+4:q.a]++;
+  for(const c of q.cues){assert(!used.has(c),q.id);used.add(c);}
+  kinds[q.kind]=(kinds[q.kind]||0)+1;
+  let answer;
+  if(q.kind.startsWith('calc')){
+   const m=+q.cues[0].slice(1), [code,,target,unit,,why]=rules[m];
+   assert.equal(+code,q.film+1);
+   const [given,asked]=q.q.split(' '+target);
+   assert(asked,q.q);
+   const nums=s=>s.replaceAll(',','').match(/\d+(?:\.\d+)?/g).map(Number);
+   const result=solve[m](...nums(given)),match=s=>Math.abs(nums(s)[0]-result)<1e-6;
+   const end=q.e.split(' = ').at(-1).slice(0,-1);
+   assert(q.e.startsWith(why)&&end.endsWith(unit)&&match(end),q.id+' '+q.e);
+   if(isOx)answer=match(asked)?'O':'X';
+   else {assert.deepEqual(q.o.filter(match),[end]);answer=end;}
+   mathHits[m]++;calc++;
+  }else{
+   const [a,b]=q.cues.map(k=>facts.get(k));
+   assert.equal(+q.cues[0].slice(1,3),q.film+1);
+   const why=b?'가. '+a.e+'\n나. '+b.e:a.e;
+   assert(q.e.endsWith(why),q.id);
+   if(q.kind==='claim')answer=agrees(q.q,a)?'O':'X';
+   else if(q.kind==='case'){
+    assert.equal(q.q,a.prompt);
+    answer=q.o.find(s=>s.startsWith(a.left+a.yes));
+    assert(answer&&agrees(answer,a));
+    for(const s of q.o.filter(s=>s!==answer))assert([...facts.values()].some(f=>s.startsWith(f.left+f.no)&&!agrees(s,f)),s);
+   }else{
+    const lines=q.q.split('\n'),[one,two]=lines.filter(l=>/^[가나]\. /.test(l)).map(l=>l.slice(3));
+    if(q.kind==='cloze'){
+     assert(one.startsWith(a.left+'(　)')&&two.startsWith(b.left+'(　)'));
+     answer=a.yes+' / '+b.yes;
+    }else{
+     const x=agrees(one,a), y=agrees(two,b);
+     answer='가 '+(x?'○':'×')+' · 나 '+(y?'○':'×');
+     assert.equal(q.e,answer+'\n'+why);
+     if(isOx){
+      const test=lines.at(-1).split('〉 ')[1];
+      const expected={'두 설명이 모두 맞다.':x&&y,'두 설명 중 하나만 옳다.':x!==y,
+        '(가)는 맞고 (나)는 틀리다.':x&&!y,'두 설명이 모두 틀리다.':!x&&!y}[test];
+      assert.equal(typeof expected,'boolean');answer=expected?'O':'X';
+     }
+    }
+   }
+  }
+  assert.equal(q.key,answer,q.id);
+ }
+ assert.deepEqual(tally,[5,5,5,5,10,10]);assert.equal(topics.size,16);
+}
+assert(mathHits.every(n=>n===10));assert.equal(ids.size,2160);
+assert.equal(ox,1080);assert.equal(mc,1080);
+const movies=hashes.size;
+for(const file of fs.readdirSync(path.join(root,'variable-voice-v2'))){
+ const h=digest('variable-voice-v2/'+file);
+ assert.equal(file,h.slice(0,16)+'.mp3');assert(!hashes.has(h)&&!oldHashes.has(h),file);hashes.add(h);
+}
+console.log('PASS',{ox,mc,calc,stems:stems.size,oldStems:legacy.size,movies,voicePacks:hashes.size-movies,oldFiles:oldFiles.length,kinds});

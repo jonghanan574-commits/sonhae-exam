@@ -122,7 +122,7 @@ const launch=async()=>{
     await click('[data-tab=stats]');await visible('#statsBody .hrow');assert.match(await text('#statsBody'),/67\.5점/);
     assert.doesNotMatch(await text('#statsBody'),/제3보험/);await shot('stats');
     assert.deepEqual(await Promise.all(prevKeys.map(get)),prev);
-    await load();assert.match(await text('#heroRounds'),/320/);
+    await load();assert.match(await text('#heroRounds'),/2,?160/);
     await click('[data-exam=variable]');await click('#roundGrid [data-r="9"]');await visible('#vClock');
     await p.evaluate(()=>{const now=Date.now;Date.now=()=>now()+72*60000;});
     await visible('#resultSheet.on');assert.match(await text('#resBody'),/시간 종료/);
