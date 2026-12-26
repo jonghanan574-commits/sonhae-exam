@@ -1078,7 +1078,7 @@ async function adminStats(request, env) {
   const [
     userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
     metAgg, examSeriesRows, newUserAgg, metricMonthRows, userRows, cntRows, evRows, userAdRows,
-    examTotalRow, examTodayRow, examPerUserRows
+    examTotalRow, examTodayRow, examPerUserRows, variableUsage
   ] = await Promise.all([
     dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
     dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
@@ -1098,7 +1098,18 @@ async function adminStats(request, env) {
     dbAll(env, "SELECT uid, metric, SUM(count) AS n FROM user_ad_metrics GROUP BY uid, metric"),
     dbFirst(env, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM events WHERE kind = 'exam_result' AND json_valid(detail) GROUP BY uid, " + EXAM_DEDUP_SQL_KEY + ")"),
     dbFirst(env, "SELECT COUNT(*) AS n FROM (SELECT 1 FROM events WHERE kind = 'exam_result' AND json_valid(detail) AND created_at >= ? GROUP BY uid, " + EXAM_DEDUP_SQL_KEY + ")", [todayStart]),
-    dbAll(env, "SELECT uid, COUNT(*) AS n FROM events WHERE kind = 'exam_result' AND json_valid(detail) GROUP BY uid, " + EXAM_DEDUP_SQL_KEY)
+    dbAll(env, "SELECT uid, COUNT(*) AS n FROM events WHERE kind = 'exam_result' AND json_valid(detail) GROUP BY uid, " + EXAM_DEDUP_SQL_KEY),
+    // Scope the breakdown to variable insurance. Deduplicate replays per member and attempt.
+    dbAll(env, `SELECT mode, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS today
+      FROM (SELECT mode, MIN(created_at) AS created_at FROM
+        (SELECT id, uid, created_at, kind, json_extract(data,'$.mode') AS mode,
+          json_extract(data,'$.track') AS track, json_extract(data,'$.resultId') AS attempt
+         FROM (SELECT id, uid, created_at, kind, CASE WHEN json_valid(detail) THEN detail ELSE '{}' END AS data
+           FROM events WHERE kind IN ('exam_result','drill_result','part_result')))
+        WHERE track = 'variable' AND ((kind='exam_result' AND mode IN ('exam','learn')) OR
+          (kind='drill_result' AND mode='ox') OR (kind='part_result' AND mode='part'))
+        GROUP BY uid, mode, COALESCE(NULLIF(attempt,''),id))
+      GROUP BY mode`, [todayStart])
   ]);
 
   let totalUserCount = 0, newTodayCount = 0, activeTodayCount = 0;
@@ -1258,6 +1269,7 @@ async function adminStats(request, env) {
     summary: {
       users: Number(totalUsers.n) || 0, newToday: Number(newToday.n) || 0, activeToday: Number(activeToday.n) || 0,
       stateUsers: Number(stateUsers.n) || 0,
+      variable: Object.fromEntries((variableUsage || []).map(r => [r.mode, {today:Number(r.today)||0, total:Number(r.n)||0}])),
       examTotal: totals.exam_result, examToday: todays.exam_result,
       drillTotal: totals.drill_result, drillToday: todays.drill_result,
       partTotal: totals.part_result, partToday: todays.part_result,
@@ -1669,6 +1681,7 @@ function adminPage(mode, opts) {
     "var tm=s.estToday||{};var adN=Number(tm.adDone||0),rwN=Number(tm.rewardDone||0);var rates=s.estRates||{};var adRate=Number(rates.interstitial||6),rwRate=Number(rates.rewarded||15);var adKrw=Math.round(adN*adRate),rwKrw=Math.round(rwN*rwRate);var mm=s.estMonth||{};var mAdN=Number(mm.adDone||0),mRwN=Number(mm.rewardDone||0);var mTotal=Math.round(Number(mm.total!=null?mm.total:(mAdN*adRate+mRwN*rwRate)));" +
     "var revHtml='<div class=\"rvb\"><div class=\"it\"><em>오늘 전면광고</em><b>'+num(adN)+'회 × '+num(adRate)+'원 = <span class=\"eq\">'+num(adKrw)+'원</span></b></div><div class=\"it\"><em>오늘 보상형 광고</em><b>'+num(rwN)+'회 × '+num(rwRate)+'원 = <span class=\"eq\">'+num(rwKrw)+'원</span></b></div><div class=\"it\"><em>누적 집계(전면 '+num(mAdN)+' · 보상형 '+num(mRwN)+')</em><b>₩'+num(mTotal)+'</b></div></div><div class=\"rvw\">2026-12-24 08:45 이전 보상형 광고는 미집계 → 이달 공식 수익은 AdMob 콘솔 기준</div><a class=\"rvl\" href=\"https://apps.admob.com\" target=\"_blank\" rel=\"noopener noreferrer\">AdMob 콘솔 바로가기</a>';" +
     "var diagHtml='<div class=\"dgrid\"><div class=\"dt\"><em>전면 미로드</em><b>'+num(s.adNoloadToday||0)+'</b><i>전체 '+num(s.adNoloadTotal||0)+'</i></div><div class=\"dt\"><em>보상형 시작</em><b>'+num(s.rewardStartToday||0)+'</b><i>전체 '+num(s.rewardStartTotal||0)+'</i></div><div class=\"dt\"><em>보상형 미로드</em><b>'+num(s.rewardNoloadToday||0)+'</b><i>전체 '+num(s.rewardNoloadTotal||0)+'</i></div><div class=\"dt\"><em>보상형 중도 닫힘</em><b>'+num(s.rewardEarlyToday||0)+'</b><i>전체 '+num(s.rewardEarlyTotal||0)+'</i></div></div><div class=\"dcap\">미로드 = 로드 실패·0.8초 내 즉시 닫힘</div>';" +
+    "function vc(k){var x=(s.variable||{})[k]||{};return num(x.today||0)+\" / \"+num(x.total||0);}" +
     "var cards=[" +
     " [\"총 가입자\",num(s.users),\"오늘 신규 \"+(s.newToday||0)+\"명\",\"c-violet\"]," +
     " [\"오늘 전체 방문자\",num(s.uvToday),\"비로그인 포함 · 전체 \"+num(s.uvTotal)+\"명\",\"c-sky\"]," +
@@ -1677,6 +1690,7 @@ function adminPage(mode, opts) {
     " [\"보상형 광고 완료\",\"<span class=\\\"adpairv\\\"><em>\"+num(s.rewardDoneToday||0)+\"</em> / <em>\"+num(s.rewardDoneTotal||0)+\"</em></span>\",\"오늘 / 전체 · 모의고사 \"+num(s.rewardExamDoneTotal||0)+\" · 사진 \"+num(s.rewardPhotoDoneTotal||0)+\" · 08:45 이후 집계\",\"c-mint\",\"wide rw\"]," +
     " [\"광고 미로드 (전면 / 보상형) · 오늘\",\"\",diagHtml,\"c-amber\",\"wide diag\",true]," +
     " [\"시험 채점\",num(s.examToday||0),\"전체 \"+num(s.examTotal)+\"회\",\"c-sky\"]," +
+    " [\"변액보험 · 오늘 / 누적\",\"실전 \"+vc(\"exam\"),\"학습 \"+vc(\"learn\")+\" · OX \"+vc(\"ox\")+\" · 영역 \"+vc(\"part\"),\"c-mint\",\"wide\"]," +
     " [\"오늘의 운세\",num((s.sajuToday||0)+(s.tarotToday||0)),\"전체 \"+num((s.sajuTotal||0)+(s.tarotTotal||0))+\" · 사주 \"+(s.sajuTotal||0)+\" · 타로 \"+(s.tarotTotal||0),\"c-violet\"]," +
     " [\"사주 조회\",num(s.sajuToday||0),\"전체 \"+num(s.sajuTotal)+\"회\",\"c-violet\"]," +
     " [\"타로 조회\",num(s.tarotToday||0),\"전체 \"+num(s.tarotTotal)+\"회\",\"c-violet\"]," +
@@ -1693,6 +1707,7 @@ function adminPage(mode, opts) {
     "$(\"uCount\").textContent=\"총 \"+d.users.length+\"명\";renderUsers();" +
     "var PARTN=[\"손해보험\",\"공통·법규\",\"제3보험\",\"생명보험\"];" +
     "function evSum(e){var d=null;try{d=e.detail?JSON.parse(e.detail):null;}catch(x){d=null;}if(!d||typeof d!==\"object\")return \"\";" +
+    "if(d.track===\"variable\"){var m={exam:\"실전\",learn:\"학습\",ox:\"OX\",part:\"영역\"}[d.mode]||\"연습\";return \"변액보험 \"+m+\" \"+(+d.round||0)+\"회 · \"+(d.sScore!=null?Number(d.sScore)+\"점\":Number(d.right)+\"/\"+Number(d.total)+\" 정답\");}" +
     "if(e.kind===\"exam_result\"){var t=d.track===\"life\"?\"생명보험\":\"손해보험\",s=t+(d.round?\" \"+d.round+\"회차\":\"\");if(d.mode)s+=\" · \"+(d.mode===\"exam\"?\"실전 모드\":\"학습 모드\");if(d.sScore!=null&&d.tScore!=null)s+=\" · \"+d.sScore+\"점 / \"+d.tScore+\"점\";return s;}" +
     "if(e.kind===\"drill_result\"){var m=d.mode===\"blank\"?\"핵심카드\":\"OX\";return m+(d.total!=null&&d.right!=null?\" \"+d.right+\"/\"+d.total+\" 정답\":\"\");}" +
     "if(e.kind===\"part_result\"){var pn=PARTN[d.part]||\"파트\";return pn+(d.set!=null?\" \"+(d.set+1)+\"세트\":\"\");}" +

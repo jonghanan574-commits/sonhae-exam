@@ -71,7 +71,9 @@ const server = http.createServer(async (req, res) => {
       resume = () => res.writeHead(200, {'Content-Type':mime}).end(data);
     };
     const start = Date.now();
-    const response = await p.reload({waitUntil:'commit', timeout:1100});
+    // The production worker waits 1200 ms for fresh HTML before its cached fallback.
+    const response = await p.reload({waitUntil:'commit', timeout:1800});
+    assert(Date.now() - start >= 1100, 'Wait for the fresh document before falling back');
     const elapsed = Date.now()-start;
     assert(response.fromServiceWorker() && held);
     gate = null;

@@ -17,9 +17,10 @@ app.window = app;
 // the private board constructor inside this test's isolated copy of the player.
 const html = read('index.html');
 const script = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
-  .map(match => match[1]).find(source => /var\s+VOD_TEXT\s*=/.test(source));
+  .map(match => match[1]).find(source => source.includes("function Board("));
 assert(script, 'Missing VOD player');
 const access = 'window.testBoard=(ctx,w,h)=>{wide=w>h;return Board(ctx,w,h)};';
+vm.runInContext(read("vod-data1.js"), app, { filename: "vod-data1.js" });
 vm.runInContext(script.replace(/function Board\s*\(/, access + '$&'), app, { filename: 'index.html' });
 for (const name of ['vod-openings.js','vod-art.js', 'vod-study.js', 'vod-scenes.js', 'vod-bank.js', 'vod-1.js']) {
   vm.runInContext(read(name), app, { filename: name });

@@ -13,9 +13,8 @@ fs.mkdirSync(target);
 const read = name => fs.readFileSync(path.join(dir, name), 'utf8');
 const app = vm.createContext({});
 app.window = app;
-const html = read('index.html');
-const source = html.slice(html.indexOf('var VOD_TEXT ='), html.indexOf('/* ================= 🎬 영상 설명'));
-assert(source.startsWith('var VOD_TEXT') && source.includes('var VOD_SCENES'));
+const source = read('vod-data1.js');
+assert(source.includes('var VOD_TEXT') && source.includes('var VOD_SCENES'));
 vm.runInContext(source, app);
 for (const name of ['vod-art.js','vod-study.js','vod-scenes.js','vod-bank.js','vod-1.js']) {
   vm.runInContext(read(name), app, {filename:name});

@@ -26,8 +26,10 @@ async function main(){
     async function check(mode,width,height){
       const ctx=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,serviceWorkers:mode==='cache'?'allow':'block'});
       const page=await ctx.newPage();
+      await require('./session.cjs')(page);
       const errors=[];
-      let bad=true,release;
+      let bad=true,release,signalExtension;
+      const extensionRequested=new Promise(resolve=>{signalExtension=resolve;});
       const slow=new Promise(ok=>release=ok);
       page.setDefaultTimeout(9500);
       page.on('pageerror',e=>errors.push(e.message));
@@ -45,6 +47,7 @@ async function main(){
         };
       });
       if(mode==='rapid'||mode==='back')await page.route('**/vod-1.js*',async r=>{
+        signalExtension();
         await slow;await r.continue().catch(()=>{});
       });
       if(mode==='scripts')await page.route('**/vod-study.js*',r=>bad?r.abort():r.continue());
@@ -68,14 +71,15 @@ async function main(){
       };
       try{
         await page.goto(origin,{waitUntil:'domcontentloaded'});
-        await tap('#lgGuest');
+        await page.waitForFunction(()=>window.lgSigned?.());
         await tap('#qVod');
         if(mode==='cache')await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
         if(mode==='rapid'||mode==='back'){
           // Only 1–3 are inline. Hold the file for 4 while Close's history.go
           // completes. An actual Back must still cancel a pending video.
+          // Picker can already have preloaded the extension on pointerdown.
           await open(1,3);await start();
-          const firstExtension=page.waitForRequest('**/vod-1.js*');
+          const firstExtension=extensionRequested;
           await page.evaluate(async()=>{
             window.addEventListener('popstate',()=>{window.closedStep=true;},{once:true});
             document.querySelector('#vodClose').click();
@@ -87,7 +91,7 @@ async function main(){
           });
           await Promise.all([firstExtension,page.waitForFunction(()=>window.closedStep)]);
           assert(await page.isVisible('#vod.on'));
-          assert.equal(await page.textContent('#vodTitle'),'1회 4번');
+          assert.equal(await page.textContent('#vodTitle'),'1회 4번 · 손해보험');
           assert.equal(await page.locator('#vodCap, .vodCap').count(),0);  // 2026-12-24: 상단 중복 자막 바 제거
           assert(!await page.isVisible('#vodHint'));
           if(mode==='back'){
@@ -98,7 +102,7 @@ async function main(){
           release();
           if(mode==='rapid'){
             await page.waitForSelector('#vod.on');await start();
-            assert.equal(await page.textContent('#vodTitle'),'1회 4번');
+            assert.equal(await page.textContent('#vodTitle'),'1회 4번 · 손해보험');
             await page.goBack();await page.waitForSelector('#vod.on',{state:'detached'});
             assert(await page.isVisible('#vodList'));
           }else{
@@ -163,7 +167,7 @@ async function main(){
         if(mode==='normal'){
           for(const [r,i] of [[1,1],[1,14],[1,50],[26,37],[51,50]]){
             await open(r,i);await start();
-            assert.equal(await page.textContent('#vodTitle'),r+'회 '+i+'번');
+            assert.equal(await page.textContent('#vodTitle'),r+'회 '+i+'번 · '+await page.evaluate(([r,i])=>['손해보험','공통·법규','제3보험'][vodQuestion(r,i-1).s],[r,i]));
             await close();
           }
         }

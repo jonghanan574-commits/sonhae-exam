@@ -5,6 +5,8 @@ const url=process.argv[2];
 async function run(browser,width,height){
   const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,ignoreHTTPSErrors:process.env.QA_TRUST_PROXY==='1',reducedMotion:'reduce'});
   const page=await context.newPage(),errors=[];
+  const local=['localhost','127.0.0.1'].includes(new URL(url).hostname);
+  if(local)await require('./session.cjs')(page,{bridge:true});
   page.on('pageerror',e=>errors.push(e.message));
   const cdp=await context.newCDPSession(page);
   const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x==null?[]:[{x,y}]});
@@ -45,7 +47,7 @@ async function run(browser,width,height){
   }
   try{
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    await page.tap('#lgGuest');
+    if(local)await page.waitForFunction(()=>window.lgSigned?.());else await page.tap('#lgGuest');
     await page.tap('#tarotCard');
     await page.waitForTimeout(410);
     await swipe(-120,0,39);

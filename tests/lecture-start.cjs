@@ -9,6 +9,7 @@ const url=process.argv[2], live=url.startsWith('https:');
     const ctx=await browser.newContext({viewport:{width:360,height:846},hasTouch:true,isMobile:true,
       ignoreHTTPSErrors:process.env.QA_TRUST_PROXY==='1'});
     const page=await ctx.newPage(), errors=[];
+    if(!live)await require('./session.cjs')(page);
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(live?45000:10000);
     const tap=s=>page.locator(s).first().tap();
@@ -38,7 +39,7 @@ const url=process.argv[2], live=url.startsWith('https:');
       });
     });
     await page.goto(url,{waitUntil:'domcontentloaded'});
-    await tap('#lgGuest');
+    if(live)await tap('#lgGuest');else await page.waitForFunction(()=>window.lgSigned?.());
     await tap('#qVod');
     await tap('#vodList [data-vod="0"]');
     await page.waitForFunction(()=>document.querySelector('#vodTalk.on') && document.querySelector('#vodTime').textContent.startsWith('0:01'));

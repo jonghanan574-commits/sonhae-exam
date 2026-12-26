@@ -22,7 +22,8 @@ const lifeKey=mainKey+'.life.v1';
   const txt=sel=>p.locator(sel).innerText();
   const count=sel=>p.locator(sel).count();
   const visible=sel=>p.waitForSelector(sel,{state:'visible'});
-  const go=async()=>{await p.goto(origin,{waitUntil:'domcontentloaded'});await tap('#lgGuest');await visible('[data-exam=life]');};
+  await require('./session.cjs')(p,{bridge:true});
+  const go=async()=>{await p.goto(origin,{waitUntil:'domcontentloaded'});await p.waitForFunction(()=>window.lgSigned?.());await visible('[data-exam=life]');};
   const get=key=>p.evaluate(key=>localStorage.getItem(key),key);
   try{
     await go();
