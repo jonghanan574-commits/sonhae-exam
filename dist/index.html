@@ -649,6 +649,18 @@ try{if(/SonhaeAndroid\//.test(navigator.userAgent))document.documentElement.clas
   .esec.c .h{color:#B45309}
   .esec.c .h i{background:#FDEFD2;color:#B45309}
   .exp .acts{display:flex;gap:8px;margin-top:14px}
+  /* 2026-12-26: 비로그인 무료 체험 1문제 — 해설 바로 아래 '영상 해설 보기' CTA (클릭 시 lgGate → 로그인) */
+  .guest-vod-cta{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:13px 14px;border:0;border-radius:18px;
+    background:linear-gradient(118deg,#2A52EF 0%,#3C44E6 50%,#5D39F0 100%);color:#fff;font-family:inherit;text-align:left;cursor:pointer;
+    box-shadow:0 8px 20px rgba(46,64,220,.30),inset 0 1px 1px rgba(255,255,255,.42)}
+  .guest-vod-cta:active{transform:scale(.985)}
+  .guest-vod-cta .gv-ic{flex:0 0 42px;width:42px;height:42px;border-radius:50%;background:#fff;color:#2B48E6;display:grid;place-items:center}
+  .guest-vod-cta .gv-ic svg{width:20px;height:20px;display:block}
+  .guest-vod-cta .gv-tx{flex:1 1 auto;min-width:0;display:block}
+  .guest-vod-cta .gv-tx b{display:block;font-size:16px;font-weight:900;letter-spacing:-.03em;line-height:1.3}
+  .guest-vod-cta .gv-tx small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:rgba(255,255,255,.86);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .guest-vod-cta .gv-go{flex:0 0 auto;font-size:22px;font-weight:700;opacity:.9;line-height:1}
+  .guest-vod-note{margin:8px 2px 0;text-align:center;font-size:11px;font-weight:600;color:#7A89A6}
   .act-b{flex:1 1 0;min-height:50px;border-radius:15px;border:1.4px solid var(--line);background:#fff;padding:12px 10px;font-size:13.5px;
     font-weight:800;color:#3F4C6B;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
   .act-b.dark{background:#111A33;border-color:#111A33;color:#fff}
@@ -2530,7 +2542,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
 #scrHome .h-acc svg{width:18px;height:18px}
 #scrHome #verBadge{display:none!important}
 /* ---------- 인사 · 진도 · 지표 ---------- */
-#scrHome .h-page{position:relative;z-index:1;display:block;max-width:720px;margin:0 auto;padding:0 0 8px}
+#scrHome .h-page{position:relative;z-index:1;display:block;max-width:720px;margin:0 auto;padding:var(--sat) 0 8px} /* 2026-12-26: 홈 상단 헤더 제거 — 상태바(safe-area-inset-top) 여백은 h-page가 이어받는다 */
 #scrHome .t-hello{padding:10px 20px 0}
 #scrHome .t-hello h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.035em;line-height:1.32;color:#191F28}
 #scrHome .t-pg{display:flex;align-items:center;gap:9px;margin-top:11px}
@@ -2568,7 +2580,7 @@ html.sonhae-inset-app #installCard{display:none!important} /* 2026-12-23: 안드
   word-break:keep-all}
 #scrHome .t-resume p{position:relative;z-index:2;margin:4px 0 0;font-size:12.5px;font-weight:500;color:#8B95A1;line-height:1.45;word-break:keep-all}
 /* 2026-12-25: 열공 아줌마 — 카드 텍스트 오른쪽 아래 세로 정렬. 겉 span이 multiply 블렌드+살랑(tStudySway), 안 두 장(연필 내림/들기)이 같은 자리에서 교차 페이드(tHandWrite) */
-#scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:none}
+#scrHome .t-hero-art{position:relative;flex:0 0 112px;width:112px;height:170px;margin:0 -4px -6px 0;align-self:flex-end;pointer-events:auto;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation} /* 2026-12-26: 열공 아줌마 5연타 → /admin (연타 선택 하이라이트 제거) */
 #scrHome .t-hero-blend{position:absolute;left:0;bottom:0;display:block;width:112px;height:168px;transform-origin:50% 90%;
   mix-blend-mode:multiply;pointer-events:none;animation:tStudySway 3.5s ease-in-out infinite;will-change:transform}
 #scrHome .t-hero-ic{position:absolute;left:0;bottom:0;display:block;width:100%;height:auto;
@@ -3049,19 +3061,6 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
     <i class="a1"></i><i class="a2"></i><i class="a3"></i>
     <b class="o1"></b><b class="o2"></b><b class="o3"></b>
   </div>
-  <header class="h-top">
-    <div class="h-top-in">
-      <div class="h-brand">
-        <div class="h-bt"><b>보험설계사 쪽집게</b><i>2026 최신 개정판 · 손해·생명·변액보험</i></div>
-      </div>
-      <span class="h-ver" id="verBadge">51회 · 최신판</span>
-      <div class="h-hr">
-        <button type="button" class="h-adm" id="adminBadge" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>관리자</button>
-        <button type="button" class="h-acc" id="lgEntry" aria-label="로그인 / 내 계정"></button>
-      </div>
-    </div>
-  </header>
-
   <div class="h-page">
     <section class="t-hello">
       <h1>오늘도 1회만 풀어볼까요?</h1>
@@ -4762,8 +4761,22 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
 
   /* ================= solve ================= */
   var loadTok = 0;
+  /* 2026-12-26: 비로그인 무료 체험 1문제 — 손해보험 1회 14번(자기부담금 정률 20%·최소 30만·최대 100만, 수리비 120만 원 → 지급보험금 90만 원: 계산형 어려운 기출 + 영상 해설 연결).
+     게스트가 손해보험 1회에 들어오면 이 문제를 바로 보여 주고, 다른 문제로 넘어갈 때만 lgGate()로 막는다. */
+  var GUEST_TASTE_Q = 13;
+  function guestTasteOnly(){
+    if(lgSigned() || examKind !== "damage") return false;
+    var s = state.rounds[1];
+    if(!s) return true;
+    for(var k=0;k<s.answers.length;k++) if(s.answers[k]!==null && k!==GUEST_TASTE_Q) return false;
+    return true;
+  }
+  function guestTasteAt(){
+    return !lgSigned() && examKind === "damage" && cur === 1 && qIdx === GUEST_TASTE_Q;
+  }
   function openQ(r, qi, scope, retry){
     if(isExam(r) && !lgGate()) return;   /* 2026-12-23: 실전 모드(41~51회)는 풀기 전에 로그인 */
+    if(!retry && r === 1 && guestTasteOnly()) qi = GUEST_TASTE_Q;   /* 2026-12-26: 게스트 첫 진입은 어려운 무료 체험 문제로 */
     ++loadTok;
     retrying=!!retry; retryPick=null;
     cur=r; solveSubject=isVariable() && isExam(r)?"all":validSubject(scope);
@@ -4879,7 +4892,9 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
       } else if(ex && examExplainLocked(r)){
         $("qaBox").innerHTML = examExplainLockedHTML(r);
       } else {
-        $("qaBox").innerHTML = expHTML(q, qIdx, s, ex, rp!==null ? chosen : undefined);
+        var gt = guestTasteAt();
+        $("qaBox").innerHTML = expHTML(q, qIdx, s, ex, rp!==null ? chosen : undefined, gt);
+        if(gt) $("qaBox").insertAdjacentHTML("beforeend", guestVodCtaHTML());
         if(examKind==="damage" && window.warmVod)window.warmVod(cur,qIdx,q);
       }
     } else if(ex && chosen!==null){
@@ -4900,7 +4915,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
       $("btnShowRes").onclick = showResult;
     } else { sr.hidden = true; sr.innerHTML = ""; }
     var srUp = !sr.hidden;
-    $("qscroll").style.paddingBottom = srUp ? "86px" : "66px";
+    $("qscroll").style.paddingBottom = (guestTasteAt() && $("qaBox").querySelector("#guestVodCta")) ? "128px" : (srUp ? "86px" : "66px");   /* 2026-12-26: 게스트 체험 CTA가 볼펜·탭바에 가리지 않게 아래 여백 확보 */
     $("penBar").style.bottom = srUp ? "calc(var(--nbar) + var(--sab) + 68px)" : "";
     updateVariableClock();
 
@@ -4950,7 +4965,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
       layer.innerHTML=html;
     }catch(e){}
   }
-  function expHTML(q, i, s, ex, chosenOverride){
+  function expHTML(q, i, s, ex, chosenOverride, hideVod){
     var chosen = chosenOverride === undefined ? s.answers[i] : chosenOverride;
     var right = chosen !== null && chosen === q.a;
     var mine = chosen===null ? "미응답" : LETTER[chosen] + " " + q.o[chosen];
@@ -4967,11 +4982,20 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
     h += '<div class="esec w"><div class="h"><i aria-hidden="true">'+EXP_ICON.w+'</i>정답 해설</div><div class="b">'+esc(q.e)+'</div></div>';
     if(q.x) h += '<div class="esec x"><div class="h"><i aria-hidden="true">'+EXP_ICON.x+'</i>실전 예시</div><div class="b">'+esc(q.x)+'</div></div>';
     if(q.c) h += '<div class="esec c"><div class="h"><i aria-hidden="true">'+EXP_ICON.c+'</i>함정 포인트</div><div class="b">'+esc(q.c)+'</div></div>';
-    h += '<div class="acts">';
-    h += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.4v15.2l11-7.6Z" fill="currentColor"/></svg><span>영상 설명</span><i>NEW</i></button>';
-    if(!ex || chosenOverride !== undefined) h += '<button type="button" class="act-b retry-b" data-retry="'+i+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 12.2a6.8 6.8 0 1 0 2.1-4.9"/><path d="M4.8 4.4v5.1h5.1"/></svg><span>다시 풀기</span></button>';
-    h += '</div></div>';
+    var acts = '';
+    if(!hideVod) acts += '<button type="button" class="act-b vod-b" data-vod="'+i+'" data-r="'+cur+'"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.4v15.2l11-7.6Z" fill="currentColor"/></svg><span>영상 설명</span><i>NEW</i></button>';
+    if(!ex || chosenOverride !== undefined) acts += '<button type="button" class="act-b retry-b" data-retry="'+i+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 12.2a6.8 6.8 0 1 0 2.1-4.9"/><path d="M4.8 4.4v5.1h5.1"/></svg><span>다시 풀기</span></button>';
+    if(acts) h += '<div class="acts">' + acts + '</div>';
+    h += '</div>';
     return h;
+  }
+  /* 2026-12-26: 게스트 무료 체험 문제 해설 바로 아래 — '영상 해설 보기' 버튼(클릭 시 lgGate → 로그인 모달) */
+  function guestVodCtaHTML(){
+    return '<button type="button" class="guest-vod-cta" id="guestVodCta">'+
+      '<span class="gv-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 4.4v15.2l11-7.6Z" fill="currentColor"/></svg></span>'+
+      '<span class="gv-tx"><b>영상 해설 보기</b><small>이 문제를 영상으로 쉽게 풀어드려요</small></span>'+
+      '<span class="gv-go" aria-hidden="true">›</span></button>'+
+      '<p class="guest-vod-note">영상 해설은 3초 로그인 후 무료로 볼 수 있어요</p>';
   }
 
   $("qbodyWrap").addEventListener("click", function(e){
@@ -4986,6 +5010,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
     chooseOption(+opt.getAttribute("data-k"));
   });
   $("qaBox").addEventListener("click", function(e){
+    if(e.target.closest("#guestVodCta")){ lgGate("영상 해설·오답 저장을 위해 3초 로그인해 주세요"); return; }
     var rt = e.target.closest("[data-retry]");
     // 다시 풀기는 화면에서만 답을 가린다. 새 답을 고른 시점에만 기록을 바꾼다.
     if(rt){ retrying = true; retryPick = null; renderSolve(); return; }
@@ -5065,6 +5090,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
 
   /* ---------- nav ---------- */
   function navQ(d){
+    if(guestTasteAt()){ lgGate("첫 문제는 무료 체험! 다음 문제부터는 3초 로그인하면 이어서 풀 수 있어요"); return; }
     if(!DB[cur-1])return;
     var ids=slots(cur,solveSubject), i=ids[ids.indexOf(qIdx)+d];
     if(i==null && (isVariable() || solveSubject!=="all"))return;
@@ -5242,7 +5268,7 @@ body:has(.sh.on) #login .lg-art-sh,body:has(.sh.on) #login .lg-spk{animation-pla
   };
 
   /* ---------- OMR ---------- */
-  function openOmr(){ if(!DB[cur-1]||!currentProgress().size)return; renderOmr(); openSheet("omrSheet"); }
+  function openOmr(){ if(guestTasteAt()){ lgGate("첫 문제는 무료 체험! 답안지와 다음 문제는 3초 로그인 후 이용할 수 있어요"); return; } if(!DB[cur-1]||!currentProgress().size)return; renderOmr(); openSheet("omrSheet"); }
   function renderOmr(){
     var d = DB[cur-1], s = rs(cur), ex = isExam(cur);
     var g=currentProgress(), part=solveSubject!=="all";
@@ -9453,9 +9479,9 @@ var PENTS78 = [
        기존 약관 미체크 기본값과 광고 트리거 흐름은 건드리지 않는다. */
   var LG_GATE_MSG = "기록·오답 저장을 위해 3초 로그인해 주세요";
   function lgSigned(){ return !!(lgRec && (lgRec.mode === "social" || lgRec.mode === "admin" || lgRec.mode === "legacy")); }
-  function lgGate(){
+  function lgGate(msg){
     if(lgSigned()) return true;
-    try{ toast(LG_GATE_MSG); }catch(e){}
+    try{ toast(msg || LG_GATE_MSG); }catch(e){}
     lgShow(true);
     return false;
   }
@@ -10045,8 +10071,28 @@ var PENTS78 = [
     }
     var mk = $("lgMark"); if(mk) mk.addEventListener("click", tapAdmin);
     var wd = $("lgWord"); if(wd) wd.addEventListener("click", tapAdmin);
-    /* 홈 상단 헤더 로고도 같은 5연타 — 관리자면 추가 탭해도 그대로 유지된다 */
-    try{ var hb = document.querySelector(".h-brand"); if(hb) hb.addEventListener("click", tapAdmin); }catch(e){}
+    /* 2026-12-26: 홈 '이어 풀기' 카드의 열공 아줌마 5연타(2.5초 이내) → 관리자 로그인 페이지(/admin)
+       일반 사용자가 1~4번 눌러도 아무 일 없고, 2.5초가 지나면 카운터가 리셋된다. */
+    try{
+      var aj = document.querySelector("#scrHome .t-hero-art");
+      if(aj){
+        var ajN = 0, ajT0 = 0, ajT = null;
+        var ajReset = function(){ ajN = 0; ajT0 = 0; clearTimeout(ajT); ajT = null; };
+        aj.addEventListener("click", function(e){
+          e.preventDefault(); e.stopPropagation();
+          var now = Date.now();
+          if(!ajN || !ajT0 || now - ajT0 > 2500) ajReset();
+          if(!ajN) ajT0 = now;
+          ajN++;
+          if(!ajT) ajT = setTimeout(ajReset, 2500);
+          if(ajN >= 5){
+            ajReset();
+            try{ if(navigator.vibrate) navigator.vibrate(18); }catch(_e){}
+            location.href = "/admin";
+          }
+        });
+      }
+    }catch(e){}
     document.addEventListener("click", function(e){
       var c = e.target.closest("[data-sh-close]");
       if(c){ lgShClose(c.getAttribute("data-sh-close")); return; }

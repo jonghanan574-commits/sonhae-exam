@@ -168,7 +168,7 @@ console.log("[4] controllerchange → sonhae_sw_reload 기록 후 리로드 · s
   ok(/now - last < 20000/.test(block), "20초 안 두 번 연속 자동 리로드 방지 가드 유지");
   ok(/sessionStorage\.getItem\("sonhae_sw_reload"\)/.test(splashCode), "스플래시 스크립트가 같은 키(sonhae_sw_reload)를 읽는다");
   ok(/swGap < 20000/.test(splashCode), "스플래시 스킵 창 20초 일치");
-  ok(/const VERSION = "sonhae-cbt-v20261226v6";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226v6");
+  ok(/const VERSION = "sonhae-cbt-v20261226v7";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226v7");
   ok(/self\.skipWaiting\(\)/.test(swJs) && /self\.clients\.claim\(\)/.test(swJs), "새 워커가 즉시 활성화(clients.claim)되어 controllerchange 가 발생하는 구조 유지");
 }
 

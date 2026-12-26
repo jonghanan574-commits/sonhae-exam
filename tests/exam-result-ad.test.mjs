@@ -470,7 +470,7 @@ console.log("[5] 이탈 전면광고 없음(중복 방지) · wiring · ads-conf
   ok(cfg.admob.interstitial.reasons.includes("exam_result"), "ads-config 전면광고 reason 에 exam_result");
   ok(!cfg.admob.interstitial.reasons.includes("exam_exit"), "ads-config 전면광고 reason 에서 exam_exit 제거");
   eq(cfg.updatedAt, "2026-12-24", "ads-config updatedAt 2026-12-24");
-  ok(/const VERSION = "sonhae-cbt-v20261226v6";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226v6");
+  ok(/const VERSION = "sonhae-cbt-v20261226v7";/.test(swJs), "sw.js 캐시 버전 sonhae-cbt-v20261226v7");
 }
 
 /* ============ [6] 시험 N 중복 카운트 제거 — 결과 ID당 exam_result 1회 ============ */
