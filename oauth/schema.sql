@@ -84,3 +84,30 @@ CREATE INDEX IF NOT EXISTS idx_events_uid ON events(uid);
 CREATE INDEX IF NOT EXISTS idx_events_kind ON events(kind, created_at);
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
 CREATE INDEX IF NOT EXISTS idx_users_seen ON users(last_seen_at);
+
+-- 학습 푸시 엔진 (2026-12-26) — 명시적으로 알림을 허용한 기기 토큰에만 발송, 광고·결제·유료 유도 문구 0건
+--   token: FCM 등록 토큰(원문). uid 는 users.uid 와 같은 SHA-256 해시. enabled=0 이면 opt-out.
+--   exam_date(선택): 수험생이 지정한 응시 예정일(YYYY-MM-DD, KST). 없으면 확인된 공식 시험일정(EXAM_SCHEDULE_DEFAULT) 사용.
+CREATE TABLE IF NOT EXISTS push_tokens (
+  uid TEXT NOT NULL,
+  token TEXT NOT NULL,
+  platform TEXT NOT NULL DEFAULT 'android',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  exam_date TEXT,
+  exam_track TEXT,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (uid, token)
+);
+
+-- 발송 기록 — 시험 응시(사이클)당 최대 2회(step 1·2). UNIQUE(uid, cycle_key, step) 로 중복 발송을 막는다.
+--   status: sent(실제 FCM 발송) | dry(FCM_SERVICE_ACCOUNT 미설정 모의 기록) | error
+CREATE TABLE IF NOT EXISTS push_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  uid TEXT NOT NULL,
+  cycle_key TEXT NOT NULL,
+  step INTEGER NOT NULL,
+  sent_at TEXT NOT NULL,
+  status TEXT NOT NULL,
+  payload TEXT,
+  UNIQUE(uid, cycle_key, step)
+);

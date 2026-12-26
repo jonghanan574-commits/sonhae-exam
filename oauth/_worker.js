@@ -1035,6 +1035,392 @@ function examDedupKey(detail) {
   } catch (e) {}
   return "l:::::";
 }
+/* ================= 시험 점수 분류 · 학습 푸시 엔진 (2026-12-26) =================
+ *  - 분류: 실제 합격 기준 그대로 — 손해보험·생명보험은 손해(생명)·제3보험 각 60점 이상(하나라도 60점 미만이면 과락),
+ *          변액보험은 70점 이상. 합격컷 +8점 미만(60~68 / 70~78)은 '아슬아슬', 그 이상은 '안정 합격'(푸시 보류).
+ *  - 발송 규칙: 마지막 시험 응시(가장 최근 exam_result) 시점 기준 다음 시험일 사이클당 최대 2회
+ *      1차 = 응시 + 24시간 뒤(야간 21:00~08:00 KST 제외)
+ *      2차 = 다음 시험일 3일 전 10:00 KST(1차와 최소 24시간 간격, 야간 제외)
+ *    시험일이 지나면 남은 푸시는 보내지 않는다. 새 exam_result 가 쌓이면 새 사이클(다시 최대 2회)로 재계산.
+ *  - 광고·결제·유료 유도 문구 0건. 명시적으로 알림을 허용(enabled=1)한 기기 토큰에만 발송(opt-out 가능).
+ *  - FCM_SERVICE_ACCOUNT(서비스 계정 JSON) 환경변수가 있을 때만 실제 FCM HTTP v1 발송, 없으면 dry-run 으로 push_log 에 기록. */
+const PUSH_QUIET_START_HOUR = 21;   /* KST 21:00 ~ 다음날 08:00 발송 금지 */
+const PUSH_QUIET_END_HOUR = 8;
+const PUSH_BORDER_MARGIN = 8;       /* 합격컷 +8점 미만 → 아슬아슬 */
+const PUSH_STEP1_DELAY_MS = 24 * 60 * 60 * 1000;
+const PUSH_STEP2_DAYS_BEFORE = 3;
+const PUSH_MAX_PER_CYCLE = 2;
+
+/* 시험 일정 — 2026-12-26 확인된 공식 일정만 입력한다(확인 못 한 회차는 넣지 않음).
+ *  - damage: 손해보험협회 모집종사자 공지 '2027년 1분기(1~3월) 자격시험 일정(안)'(2026-12-23 게시) + 2026-12-29·30
+ *  - life: 생명보험협회 자격시험센터 2027년 1월 PBT(1/11~14)·IBT(1/15, 1/18~22) 시험일정 (2026-12-26 확인)
+ *  - variable: 생명보험협회 자격시험센터 변액보험(IBT) 2026년 12월 시험일정(12/28~30). 2027년 일정은 아직 공고 전이라 비움.
+ *  일정이 새로 나오면 이 배열만 고치거나 Pages 환경변수 EXAM_SCHEDULE_JSON 으로 덮어쓴다. */
+const EXAM_SCHEDULE_DEFAULT = {
+  updatedAt: "2026-12-26",
+  source: {
+    damage: "손해보험협회 모집종사자 공지 2027년 1분기 설계사 자격시험 일정(안, 2026-12-23) + 2026-12-29·30",
+    life: "생명보험협회 자격시험센터 2027년 1월 PBT·IBT 시험일정 (2026-12-26 확인)",
+    variable: "생명보험협회 자격시험센터 변액보험(IBT) 2026년 12월 시험일정 (2027년 일정은 공고 전)",
+  },
+  damage: [
+    "2026-12-29", "2026-12-30",
+    "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15",
+    "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-26", "2027-01-27", "2027-01-28",
+    "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-11", "2027-02-12", "2027-02-15", "2027-02-16", "2027-02-17",
+    "2027-02-18", "2027-02-19", "2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25", "2027-02-26",
+    "2027-03-08", "2027-03-09", "2027-03-10", "2027-03-11", "2027-03-12", "2027-03-15", "2027-03-16", "2027-03-17",
+    "2027-03-18", "2027-03-19", "2027-03-23", "2027-03-24", "2027-03-25", "2027-03-26", "2027-03-30",
+  ],
+  life: [
+    "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15",
+    "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22",
+  ],
+  variable: ["2026-12-28", "2026-12-29", "2026-12-30"],
+};
+function examSchedule(env) {
+  try {
+    if (env && env.EXAM_SCHEDULE_JSON) {
+      const o = JSON.parse(env.EXAM_SCHEDULE_JSON);
+      if (o && Array.isArray(o.damage) && Array.isArray(o.life) && Array.isArray(o.variable)) return o;
+    }
+  } catch (e) {}
+  return EXAM_SCHEDULE_DEFAULT;
+}
+const TRACK_LABEL = { damage: "손해보험", life: "생명보험", variable: "변액보험" };
+function parseExamDetail(detail) {
+  try { const d = typeof detail === "string" ? JSON.parse(detail) : detail; return d && typeof d === "object" ? d : null; } catch (e) { return null; }
+}
+const _numOrNull = (v) => (typeof v === "number" && Number.isFinite(v)) ? v : (typeof v === "string" && v.trim() !== "" && Number.isFinite(+v) ? +v : null);
+/* exam_result detail → 채점 분류. 점수가 없으면 status:"unknown" */
+function classifyExamDetail(detail) {
+  const d = parseExamDetail(detail);
+  if (!d) return null;
+  const rawTrack = String(d.track || "").toLowerCase();
+  const track = rawTrack === "life" ? "life" : rawTrack === "variable" ? "variable" : ((rawTrack === "damage" || rawTrack === "sonhae") ? "damage" : "");
+  if (!track) return null;
+  const mode = typeof d.mode === "string" ? d.mode : "";
+  const modeLabel = mode === "exam" ? "실전" : mode === "learn" ? "학습" : mode === "ox" ? "OX" : mode === "part" ? "영역" : mode;
+  const round = Number.isFinite(+d.round) ? +d.round : null;
+  const right = _numOrNull(d.right), total = _numOrNull(d.total);
+  let sScore = _numOrNull(d.sScore), tScore = _numOrNull(d.tScore);
+  if (sScore == null && right != null && total != null && total > 0) sScore = Math.round(right * 100 / total); /* 변액 학습 모드처럼 점수 대신 정답 수만 오는 기록 */
+  const passCut = track === "variable" ? 70 : 60;
+  const borderCut = passCut + PUSH_BORDER_MARGIN;
+  const primaryName = track === "life" ? "생명보험" : "손해보험";
+  const base = { track, trackLabel: TRACK_LABEL[track], round, mode, modeLabel, right, total, passCut, borderCut, resultId: typeof d.resultId === "string" ? d.resultId : "" };
+  if (track === "variable") {
+    if (sScore == null) return Object.assign(base, { sScore: null, tScore: null, score: null, sumScore: null, avgScore: null, ok: false, status: "unknown", statusLabel: "채점 없음", failedSubjects: [] });
+    const ok = sScore >= passCut;
+    const status = !ok ? "fail" : (sScore < borderCut ? "border" : "pass");
+    return Object.assign(base, {
+      sScore, tScore: null, score: sScore, sumScore: sScore, avgScore: sScore, ok, status,
+      statusLabel: status === "fail" ? "불합격" : status === "border" ? "아슬아슬" : "안정 합격",
+      failedSubjects: ok ? [] : [{ name: "변액보험", score: sScore }],
+    });
+  }
+  if (sScore == null || tScore == null) return Object.assign(base, { sScore, tScore, score: null, sumScore: null, avgScore: null, ok: false, status: "unknown", statusLabel: "채점 없음", failedSubjects: [] });
+  const failedSubjects = [];
+  if (sScore < passCut) failedSubjects.push({ name: primaryName, score: sScore });
+  if (tScore < passCut) failedSubjects.push({ name: "제3보험", score: tScore });
+  const score = Math.min(sScore, tScore);
+  const ok = sScore >= passCut && tScore >= passCut;
+  const status = !ok ? "fail" : (score < borderCut ? "border" : "pass");
+  return Object.assign(base, {
+    sScore, tScore, score, sumScore: sScore + tScore, avgScore: Math.round((sScore + tScore) / 2), ok, status,
+    statusLabel: status === "fail" ? "과락" : status === "border" ? "아슬아슬" : "안정 합격", failedSubjects,
+  });
+}
+function kstHourOf(ms) { return new Date(ms + KST_OFFSET_MS).getUTCHours(); }
+function kstAt(day, hour, minute) {
+  return Date.parse(day + "T" + String(hour).padStart(2, "0") + ":" + String(minute || 0).padStart(2, "0") + ":00+09:00");
+}
+function isQuietHourKst(ms) {
+  const h = kstHourOf(ms);
+  return h >= PUSH_QUIET_START_HOUR || h < PUSH_QUIET_END_HOUR;
+}
+/* 야간(21:00~08:00 KST)이면 받을 수 있는 가장 가까운 발송 시각(08:00 KST)으로 미룬다 */
+function nextAllowedSendTime(ms) {
+  const h = kstHourOf(ms);
+  if (h >= PUSH_QUIET_START_HOUR) return kstAt(addDaysDay(kstDay(ms), 1), PUSH_QUIET_END_HOUR, 0);
+  if (h < PUSH_QUIET_END_HOUR) return kstAt(kstDay(ms), PUSH_QUIET_END_HOUR, 0);
+  return ms;
+}
+function examDateLabel(day) {
+  const p = String(day || "").split("-");
+  if (p.length !== 3) return "";
+  const dow = ["일", "월", "화", "수", "목", "금", "토"][new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()];
+  return (+p[1]) + "월 " + (+p[2]) + "일(" + dow + ")";
+}
+function nextExamDateFor(track, afterDay, schedule, override) {
+  if (override && /^\d{4}-\d{2}-\d{2}$/.test(override) && override >= afterDay) return override;
+  const list = (schedule && schedule[track]) || [];
+  for (const d of list) if (typeof d === "string" && d > afterDay) return d;
+  return null;
+}
+/* 푸시 문구 — 시험일정 + 본인 마지막 학습 결과 리마인드만. 광고·결제·유료 유도 0건. */
+function buildPushMessage(cls, opts) {
+  const step = opts.step;
+  const examLabel = opts.examDate ? examDateLabel(opts.examDate) : "";
+  const roundText = cls.round ? " " + cls.round + "회" : "";
+  const subjectName = cls.track === "variable" ? "변액보험" : (cls.track === "life" ? "생명보험" : (cls.mode === "learn" ? "손해보험" : "손해보험"));
+  const failedText = cls.failedSubjects && cls.failedSubjects.length ? cls.failedSubjects.map((f) => f.name + " " + f.score + "점").join(" · ") : (cls.score + "점");
+  let title, body;
+  if (step === 1) {
+    title = "쪽집게 학습 리마인드";
+    if (cls.status === "fail") {
+      body = "마지막 " + subjectName + roundText + " 모의고사가 " + (cls.track === "variable" ? cls.score + "점으로 불합격" : failedText + "으로 과락") + "이에요." +
+        (examLabel ? " 다음 시험(" + examLabel + ") 전까지" : "") + " 오답 5문제만 다시 잡아봐요!";
+    } else {
+      body = "마지막 " + subjectName + roundText + " 점수가 " + cls.score + "점으로 아슬아슬해요!" +
+        (examLabel ? " 다음 시험(" + examLabel + ") 전에" : "") + " 1회 더 풀면 훨씬 든든해요.";
+    }
+  } else {
+    const dLeft = opts.daysLeft;
+    title = examLabel ? "시험 D-" + dLeft + " · 쪽집게" : "쪽집게 학습 리마인드";
+    if (cls.status === "fail") {
+      body = (examLabel ? examLabel + " 시험까지 " + dLeft + "일 남았어요. " : "") + "마지막 " + subjectName + " 모의고사는 " + cls.score + "점(" + cls.statusLabel + "). 오늘 오답부터 다시 잡아봐요!";
+    } else {
+      body = (examLabel ? examLabel + " 시험까지 " + dLeft + "일. " : "") + "마지막 점수 " + cls.score + "점, 아슬아슬했죠. 오늘 1회 더 풀면 훨씬 든든해요!";
+    }
+  }
+  return { title, body };
+}
+/* 한 회원의 마지막 시험 결과 + 기기 토큰 + 발송 기록 → 발송 계획(최대 2단계). DB 없이 계산만 하는 함수. */
+function buildPushPlan(opts) {
+  const now = opts.nowMs;
+  const uid = opts.uid || "";
+  const tokens = opts.tokens || [];
+  const schedule = opts.schedule || EXAM_SCHEDULE_DEFAULT;
+  const out = { uid, status: "none", suppressed: "", exam: null, examDate: null, cycleKey: null, steps: [], activeStep: null, stepToSend: null, tokensEnabled: 0, tokensTotal: tokens.length };
+  if (!opts.lastExam || !opts.lastExam.ts) { out.suppressed = "no_exam"; return out; }
+  const cls = classifyExamDetail(opts.lastExam.detail);
+  if (!cls) { out.suppressed = "no_exam"; return out; }
+  out.exam = cls;
+  out.lastExamAt = opts.lastExam.ts;
+  const enabled = tokens.filter((t) => t && Number(t.enabled) === 1 && typeof t.token === "string" && t.token);
+  out.tokensEnabled = enabled.length;
+  if (cls.status === "pass") { out.status = "pass"; out.suppressed = "stable_pass"; return out; }
+  if (cls.status !== "fail" && cls.status !== "border") { out.status = "unknown"; out.suppressed = "unknown"; return out; }
+  const attemptMs = Date.parse(opts.lastExam.ts);
+  if (!Number.isFinite(attemptMs)) { out.suppressed = "bad_time"; return out; }
+  const attemptDay = kstDay(attemptMs);
+  const override = (enabled.find((t) => t.exam_date && /^\d{4}-\d{2}-\d{2}$/.test(t.exam_date)) || {}).exam_date || null;
+  const examDate = nextExamDateFor(cls.track, attemptDay, schedule, override);
+  out.examDate = examDate || null;
+  out.cycleKey = cls.track + ":" + (cls.resultId || ("t" + attemptMs)) + ":" + (examDate || "na");
+  const today = kstDay(now);
+  if (examDate && today > examDate) { out.status = "expired"; out.suppressed = "exam_passed"; return out; }
+  const sentSet = new Set((opts.sentSteps || []).map((s) => String(s.cycle_key || s.cycleKey || "") + "#" + String(s.step)));
+  const examDayEnd = examDate ? kstAt(addDaysDay(examDate, 1), 0, 0) : null;
+  const step1Due = nextAllowedSendTime(attemptMs + PUSH_STEP1_DELAY_MS);
+  let step2Due = null;
+  if (examDate) {
+    const base = kstAt(addDaysDay(examDate, -PUSH_STEP2_DAYS_BEFORE), 10, 0);
+    step2Due = Math.max(base, step1Due + 24 * 60 * 60 * 1000);
+    if (step2Due > examDayEnd) step2Due = null;
+  }
+  const makeStep = (step, dueMs) => {
+    if (dueMs == null) return null;
+    const sent = sentSet.has(out.cycleKey + "#" + step);
+    const daysLeft = examDate ? Math.max(0, Math.round((kstAt(examDate, 0, 0) - kstAt(today, 0, 0)) / 86400000)) : null;
+    const msg = buildPushMessage(cls, { step, examDate: examDate || null, daysLeft: daysLeft == null ? 0 : daysLeft });
+    let state;
+    if (sent) state = "sent";
+    else if (examDate && today > examDate) state = "expired";
+    else if (now < dueMs) state = "scheduled";
+    else if (examDayEnd != null && now >= examDayEnd) state = "expired";
+    else if (isQuietHourKst(now)) state = "quiet_wait";
+    else state = "due";
+    return { step, dueAt: new Date(dueMs).toISOString(), dueAtKst: kstDay(dueMs) + " " + String(new Date(dueMs + KST_OFFSET_MS).getUTCHours()).padStart(2, "0") + ":" + String(new Date(dueMs + KST_OFFSET_MS).getUTCMinutes()).padStart(2, "0"), state, title: msg.title, body: msg.body, daysLeft };
+  };
+  const step1 = makeStep(1, step1Due);
+  const step2 = makeStep(2, step2Due);
+  if (step1) out.steps.push(step1);
+  if (step2) out.steps.push(step2);
+  /* 1차를 아직 안 보냈는데 이미 2차 시점이 지났으면 1차 대신 2차만 보낸다 */
+  if (step2 && step2.state === "due" && step1 && step1.state === "due") step1.state = "superseded";
+  if (!enabled.length) {
+    out.status = "optout";
+    out.suppressed = "no_enabled_token";
+    for (const s of out.steps) if (s.state === "due" || s.state === "quiet_wait") s.state = "optout";
+    return out;
+  }
+  const due = out.steps.find((s) => s.state === "due");
+  if (due) { out.activeStep = due.step; out.status = "due"; out.stepToSend = due; return out; }
+  const future = out.steps.find((s) => s.state === "scheduled" || s.state === "quiet_wait");
+  if (future) { out.status = future.state === "quiet_wait" ? "quiet_wait" : "scheduled"; out.suppressed = future.state === "quiet_wait" ? "quiet_hours" : "not_yet"; return out; }
+  out.status = "done";
+  out.suppressed = "all_steps_done";
+  return out;
+}
+let PUSH_TABLES_READY = false;
+async function ensurePushTables(env) {
+  if (PUSH_TABLES_READY || !dbReady(env)) return;
+  const r1 = await dbRun(env, "CREATE TABLE IF NOT EXISTS push_tokens (uid TEXT NOT NULL, token TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'android', enabled INTEGER NOT NULL DEFAULT 1, exam_date TEXT, exam_track TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (uid, token))");
+  const r2 = await dbRun(env, "CREATE TABLE IF NOT EXISTS push_log (id INTEGER PRIMARY KEY AUTOINCREMENT, uid TEXT NOT NULL, cycle_key TEXT NOT NULL, step INTEGER NOT NULL, sent_at TEXT NOT NULL, status TEXT NOT NULL, payload TEXT, UNIQUE(uid, cycle_key, step))");
+  if (r1 && r2) PUSH_TABLES_READY = true;
+}
+async function collectPushPlans(env, nowMs) {
+  await ensurePushTables(env);
+  const schedule = examSchedule(env);
+  const now = typeof nowMs === "number" ? nowMs : Date.now();
+  const [tokenRows, examRows, logRows, userRows] = await Promise.all([
+    dbAll(env, "SELECT uid, token, platform, enabled, exam_date, exam_track, updated_at FROM push_tokens"),
+    dbAll(env, "SELECT uid, detail, created_at FROM events WHERE kind = 'exam_result' AND json_valid(detail) ORDER BY id DESC LIMIT 3000"),
+    dbAll(env, "SELECT uid, cycle_key, step, sent_at, status FROM push_log WHERE status IN ('sent','dry')"),
+    dbAll(env, "SELECT uid, nick, provider FROM users"),
+  ]);
+  const tokensByUid = {}, lastByUid = {}, sentByUid = {}, nickByUid = {};
+  for (const r of (userRows || [])) nickByUid[r.uid] = r.nick || "";
+  for (const t of (tokenRows || [])) (tokensByUid[t.uid] || (tokensByUid[t.uid] = [])).push(t);
+  for (const r of (examRows || [])) if (!lastByUid[r.uid]) lastByUid[r.uid] = { ts: r.created_at, detail: r.detail };
+  for (const l of (logRows || [])) (sentByUid[l.uid] || (sentByUid[l.uid] = [])).push(l);
+  const uids = new Set([...Object.keys(tokensByUid), ...Object.keys(lastByUid)]);
+  const plans = [];
+  for (const uid of uids) {
+    const plan = buildPushPlan({ uid, lastExam: lastByUid[uid] || null, tokens: tokensByUid[uid] || [], sentSteps: sentByUid[uid] || [], nowMs: now, schedule });
+    plan.tokens = tokensByUid[uid] || [];
+    plan.nick = nickByUid[uid] || "";
+    plans.push(plan);
+  }
+  const rank = { due: 0, quiet_wait: 1, scheduled: 2, optout: 3, done: 4, expired: 5, pass: 6, unknown: 7, none: 8 };
+  plans.sort((a, b) => (rank[a.status] == null ? 9 : rank[a.status]) - (rank[b.status] == null ? 9 : rank[b.status]) || String(b.lastExamAt || "").localeCompare(String(a.lastExamAt || "")));
+  return plans;
+}
+/* ---------- FCM HTTP v1 (FCM_SERVICE_ACCOUNT 가 있을 때만 실제 발송) ---------- */
+function fromB64(str) {
+  const bin = atob(String(str || "").replace(/\s+/g, ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+let FCM_TOKEN_CACHE = { key: "", token: "", exp: 0 };
+async function fcmAccessToken(sa) {
+  const cacheKey = String(sa.client_email || "") + "|" + String(sa.project_id || "");
+  if (FCM_TOKEN_CACHE.key === cacheKey && FCM_TOKEN_CACHE.token && Date.now() < FCM_TOKEN_CACHE.exp - 60000) return FCM_TOKEN_CACHE.token;
+  const tokenUri = sa.token_uri || "https://oauth2.googleapis.com/token";
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = b64url(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claim = b64url(enc.encode(JSON.stringify({ iss: sa.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: tokenUri, iat: nowSec, exp: nowSec + 3600 })));
+  const pem = String(sa.private_key || "").replace(/\\n/g, "\n");
+  const m = /-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/.exec(pem);
+  if (!m) throw new Error("bad_service_account_key");
+  const key = await crypto.subtle.importKey("pkcs8", fromB64(m[1]), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(header + "." + claim)));
+  const assertion = header + "." + claim + "." + b64url(sig);
+  const res = await fetch(tokenUri, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=" + encodeURIComponent(assertion) });
+  const data = await res.json();
+  if (!res.ok || !data || !data.access_token) throw new Error("fcm_token_failed");
+  FCM_TOKEN_CACHE = { key: cacheKey, token: data.access_token, exp: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
+  return data.access_token;
+}
+async function sendFcmMessage(sa, token, message) {
+  const access = await fcmAccessToken(sa);
+  const url = "https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(sa.project_id) + "/messages:send";
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { token, notification: { title: message.title, body: message.body }, data: message.data || {}, android: { priority: "high", notification: { channel_id: "sonhae_study" } } } }),
+  });
+  if (res.ok) return { ok: true };
+  let errText = "";
+  try { errText = await res.text(); } catch (e) {}
+  const unregister = res.status === 404 || /UNREGISTERED|NOT_FOUND|INVALID_ARGUMENT/i.test(errText);
+  return { ok: false, status: res.status, unregister, error: errText.slice(0, 300) };
+}
+/* 실제 발송기 — 야간(21:00~08:00 KST)이면 아무것도 보내지 않는다. FCM_SERVICE_ACCOUNT 없으면 dry-run 기록. */
+async function dispatchPushes(env, nowMs) {
+  const now = typeof nowMs === "number" ? nowMs : Date.now();
+  if (isQuietHourKst(now)) return { ok: true, quiet: true, processed: 0, results: [] };
+  const plans = await collectPushPlans(env, now);
+  let sa = null;
+  try { if (env.FCM_SERVICE_ACCOUNT) sa = JSON.parse(env.FCM_SERVICE_ACCOUNT); } catch (e) { sa = null; }
+  const results = [];
+  for (const plan of plans) {
+    if (!plan.activeStep || !plan.stepToSend) continue;
+    const msg = plan.stepToSend;
+    const tokens = (plan.tokens || []).filter((t) => Number(t.enabled) === 1 && t.token);
+    let status = "dry";
+    if (sa) {
+      let okCount = 0, failCount = 0;
+      for (const t of tokens) {
+        try {
+          const r = await sendFcmMessage(sa, t.token, { title: msg.title, body: msg.body, data: { kind: "study_reminder", step: String(msg.step), examDate: String(plan.examDate || ""), status: plan.exam.status } });
+          if (r.ok) okCount++;
+          else {
+            failCount++;
+            if (r.unregister) await dbRun(env, "UPDATE push_tokens SET enabled = 0, updated_at = ? WHERE uid = ? AND token = ?", [isoNow(), plan.uid, t.token]);
+          }
+        } catch (e) { failCount++; }
+      }
+      status = okCount > 0 ? "sent" : "error";
+    }
+    const payload = JSON.stringify({ title: msg.title, body: msg.body, step: msg.step, examDate: plan.examDate, examStatus: plan.exam.status, score: plan.exam.score, tokens: tokens.length, dryRun: !sa });
+    await dbRun(env, "INSERT OR IGNORE INTO push_log (uid, cycle_key, step, sent_at, status, payload) VALUES (?,?,?,?,?,?)", [plan.uid, plan.cycleKey, msg.step, new Date(now).toISOString(), status, payload]);
+    results.push({ uid: plan.uid, uid8: String(plan.uid).slice(0, 8), cycleKey: plan.cycleKey, step: msg.step, status, title: msg.title, body: msg.body });
+  }
+  return { ok: true, quiet: false, serviceAccount: !!sa, processed: results.length, results };
+}
+/* ---------- 푸시 토큰 등록·해제 (로그인 회원) ---------- */
+async function pushRegister(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const body = await readJson(request);
+  if (!body) return json({ ok: false, error: "bad_request" }, null, 400);
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (token.length < 10 || token.length > 4096) return json({ ok: false, error: "bad_token" }, null, 400);
+  const platform = typeof body.platform === "string" && /^(android|web|ios)$/i.test(body.platform.trim()) ? body.platform.trim().toLowerCase() : "android";
+  const examDate = typeof body.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.examDate.trim()) ? body.examDate.trim() : null;
+  const examTrack = ["damage", "life", "variable"].includes(body.examTrack) ? body.examTrack : null;
+  if (!dbReady(env)) return json({ ok: false, error: "not_configured" }, null, 503);
+  await ensurePushTables(env);
+  const now = isoNow();
+  const r = await dbRun(env, "INSERT INTO push_tokens (uid, token, platform, enabled, exam_date, exam_track, updated_at) VALUES (?,?,?,1,?,?,?) ON CONFLICT(uid, token) DO UPDATE SET platform = excluded.platform, enabled = 1, exam_date = excluded.exam_date, exam_track = excluded.exam_track, updated_at = excluded.updated_at", [u.uid, token, platform, examDate, examTrack, now]);
+  return json({ ok: !!r, registered: !!r, updatedAt: now });
+}
+async function pushOptout(request, env) {
+  const u = await currentUser(request, env);
+  if (!u) return json({ ok: false, error: "login_required" }, null, 401);
+  const body = await readJson(request);
+  if (!dbReady(env)) return json({ ok: false, error: "not_configured" }, null, 503);
+  await ensurePushTables(env);
+  const now = isoNow();
+  const token = body && typeof body.token === "string" ? body.token.trim() : "";
+  const r = token
+    ? await dbRun(env, "UPDATE push_tokens SET enabled = 0, updated_at = ? WHERE uid = ? AND token = ?", [now, u.uid, token])
+    : await dbRun(env, "UPDATE push_tokens SET enabled = 0, updated_at = ? WHERE uid = ?", [now, u.uid]);
+  return json({ ok: true, optout: true, updatedAt: now, changed: r ? (r.meta && r.meta.changes != null ? r.meta.changes : null) : null });
+}
+/* ---------- 관리자 푸시 미리보기(dry-run) · 발송 처리 ---------- */
+async function adminPushPreview(request, env) {
+  const sess = await adminSession(request, env);
+  if (!sess) return json({ ok: false, error: "admin_required" }, null, 401);
+  if (!dbReady(env)) return json({ ok: false, error: "db_not_configured" }, null, 503);
+  const now = Date.now();
+  const plans = await collectPushPlans(env, now);
+  return json({
+    ok: true, now: new Date(now).toISOString(), nowKst: kstDay(now) + " " + String(new Date(now + KST_OFFSET_MS).getUTCHours()).padStart(2, "0") + ":" + String(new Date(now + KST_OFFSET_MS).getUTCMinutes()).padStart(2, "0"),
+    quietHours: isQuietHourKst(now), fcmConfigured: !!env.FCM_SERVICE_ACCOUNT, schedule: examSchedule(env),
+    rules: { maxPerCycle: PUSH_MAX_PER_CYCLE, step1DelayHours: 24, step2DaysBefore: PUSH_STEP2_DAYS_BEFORE, quietStart: PUSH_QUIET_START_HOUR, quietEnd: PUSH_QUIET_END_HOUR, passCut: { damage: 60, life: 60, variable: 70 }, borderMargin: PUSH_BORDER_MARGIN },
+    items: plans.map((p) => ({
+      uid8: String(p.uid).slice(0, 8), nick: p.nick, status: p.status, suppressed: p.suppressed, examDate: p.examDate, cycleKey: p.cycleKey,
+      lastExamAt: p.lastExamAt || null, exam: p.exam, tokensTotal: p.tokensTotal, tokensEnabled: p.tokensEnabled, activeStep: p.activeStep, steps: p.steps,
+    })),
+  });
+}
+async function adminPushDispatch(request, env) {
+  const sess = await adminSession(request, env);
+  const keyHeader = request.headers.get("X-Push-Dispatch-Key") || "";
+  const keyOk = !!(env.PUSH_DISPATCH_KEY && keyHeader && safeEqual(keyHeader, String(env.PUSH_DISPATCH_KEY)));
+  if (!sess && !keyOk) return json({ ok: false, error: "admin_required" }, null, 401);
+  if (!dbReady(env)) return json({ ok: false, error: "db_not_configured" }, null, 503);
+  const body = await readJson(request);
+  const at = body && typeof body.at === "string" && Number.isFinite(Date.parse(body.at)) ? Date.parse(body.at) : Date.now();
+  const result = await dispatchPushes(env, at);
+  return json(result);
+}
+
 async function adminStats(request, env) {
   const sess = await adminSession(request, env);
   if (!sess) return json({ ok: false, error: "admin_required" }, null, 401);
@@ -1078,7 +1464,7 @@ async function adminStats(request, env) {
   const [
     userAggRows, stateUsersRow, kindRows, metricRows, userRows14, ev14, met14,
     metAgg, examSeriesRows, newUserAgg, metricMonthRows, userRows, cntRows, evRows, userAdRows,
-    examTotalRow, examTodayRow, examPerUserRows, variableUsage
+    examTotalRow, examTodayRow, examPerUserRows, variableUsage, examHistoryRows
   ] = await Promise.all([
     dbAll(env, "SELECT provider, COUNT(*) AS n, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) AS new_today, SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS active_today FROM users GROUP BY provider", [todayStart, todayStart]),
     dbFirst(env, "SELECT COUNT(*) AS n FROM user_state"),
@@ -1109,7 +1495,9 @@ async function adminStats(request, env) {
         WHERE track = 'variable' AND ((kind='exam_result' AND mode IN ('exam','learn')) OR
           (kind='drill_result' AND mode='ox') OR (kind='part_result' AND mode='part'))
         GROUP BY uid, mode, COALESCE(NULLIF(attempt,''),id))
-      GROUP BY mode`, [todayStart])
+      GROUP BY mode`, [todayStart]),
+    /* 2026-12-26: 회원별 최근 시험 기록(최근순) — 같은 결과 ID(없으면 회차·과목·모드·점수 조합) 중복은 1회만, 회원당 최근 15건 */
+    dbAll(env, "SELECT uid, detail, created_at FROM events WHERE kind = 'exam_result' AND json_valid(detail) ORDER BY id DESC LIMIT 3000")
   ]);
 
   let totalUserCount = 0, newTodayCount = 0, activeTodayCount = 0;
@@ -1225,6 +1613,23 @@ async function adminStats(request, env) {
      examPerUserRows 는 (uid·중복 제거 키) 그룹당 1행이므로 행 수가 회원별 고유 채점 횟수다. */
   const examByUid = {};
   for (const r of (examPerUserRows || [])) examByUid[r.uid] = (examByUid[r.uid] || 0) + 1;
+  /* 2026-12-26: 회원별 최근 시험 기록 — 일시·과목/트랙·회차·모드·점수·합격/아슬아슬/과락 상태 (회원당 최근 15건) */
+  const examHistByUid = {};
+  {
+    const seenByUid = {};
+    for (const r of (examHistoryRows || [])) {
+      const uid = r.uid;
+      const list = examHistByUid[uid] || (examHistByUid[uid] = []);
+      if (list.length >= 15) continue;
+      const k = examDedupKey(r.detail);
+      const seen = seenByUid[uid] || (seenByUid[uid] = new Set());
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const cls = classifyExamDetail(r.detail);
+      if (!cls) continue;
+      list.push(Object.assign({ ts: r.created_at }, cls));
+    }
+  }
   const users = (userRows || []).map((r) => {
     const c = perUid[r.uid] || {};
     const a = adsByUid[r.uid] || {};
@@ -1234,6 +1639,7 @@ async function adminStats(request, env) {
       createdAt: r.created_at, lastSeenAt: r.last_seen_at, visitCount: Number(r.visit_count) || 1,
       lastPlatform: (r.last_platform === "app" || r.last_platform === "web") ? r.last_platform : null,
       exam: examByUid[r.uid] || 0, drill: c.drill_result || 0, part: c.part_result || 0,
+      examHistory: examHistByUid[r.uid] || [],
       saju: c.saju || 0, tarot: c.tarot || 0,
       adDone: a.adDone || 0, rewardExamDone: a.rewardExamDone || 0, rewardPhotoDone: a.rewardPhotoDone || 0,
       rewardDone: (a.rewardExamDone || 0) + (a.rewardPhotoDone || 0),
@@ -1633,6 +2039,24 @@ function adminPage(mode, opts) {
     ".tbl tr.u-row>td.u-mob{display:block;width:100%;max-width:none;padding:0;border:0;font-size:12px;line-height:1.35;white-space:normal;overflow:visible;text-overflow:clip}" +
     ".tbl tr.u-row>td.u-mob::before{display:none}" +
     ".scroll{max-height:none;overflow:visible;overflow-x:visible;overflow-y:visible;-webkit-overflow-scrolling:auto;overscroll-behavior-y:auto}}" +
+    ".tbl tr.u-row{cursor:pointer}" +
+    ".xb{display:inline-block;padding:1px 6px;border-radius:99px;font-size:10px;font-weight:900;line-height:1.5;white-space:nowrap;border:1px solid transparent}.xb-fail{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}.xb-border{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.xb-pass{background:#DCFCE7;color:#166534;border-color:#A7F3D0}.xb-unk{background:#F1F5F9;color:#64748B;border-color:#E2E8F0}" +
+    ".xcell{font-size:11.5px;font-weight:800;color:#334155;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    ".tbl tr.u-x{display:none}.tbl tr.u-x.open{display:table-row}.tbl tr.u-x>td{padding:0 0 10px;border-bottom:1px solid #E2E8F0;max-width:none;white-space:normal}" +
+    ".xh{display:flex;flex-direction:column;gap:5px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:11px;padding:9px 10px}" +
+    ".xi{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;font-size:11.5px;font-weight:800;color:#334155;line-height:1.4}" +
+    ".xi .xd{font-size:10.5px;font-weight:800;color:#94A3B8;font-variant-numeric:tabular-nums;white-space:nowrap}" +
+    ".xi .xs{font-variant-numeric:tabular-nums}.xi .xb{margin-left:auto}" +
+    ".xh-empty{font-size:11px;font-weight:700;color:#94A3B8}" +
+    ".um-d .xhm{grid-column:1/-1;min-width:0}.um-d .xhm>i{display:block;font-style:normal;font-size:9.5px;font-weight:800;color:#94A3B8;margin-bottom:4px}" +
+    ".plist{display:flex;flex-direction:column;gap:8px}" +
+    ".pitem{border:1px solid #E2E8F0;border-radius:11px;padding:9px 10px;background:#F8FAFC;font-size:11.5px;font-weight:800;color:#334155;line-height:1.45}" +
+    ".pitem .ph{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin-bottom:4px}.pitem .ph b{font-size:12.5px;color:#0F172A}" +
+    ".pitem .pst{font-size:10px;font-weight:900;padding:1px 7px;border-radius:99px;border:1px solid #E2E8F0;background:#fff;color:#475569;white-space:nowrap}" +
+    ".pitem .pst-due{background:#FEE2E2;color:#B91C1C;border-color:#FECACA}.pitem .pst-scheduled,.pitem .pst-quiet_wait{background:#FEF3C7;color:#92400E;border-color:#FDE68A}.pitem .pst-done,.pitem .pst-pass{background:#DCFCE7;color:#166534;border-color:#A7F3D0}.pitem .pst-expired,.pitem .pst-optout{background:#F1F5F9;color:#64748B}" +
+    ".pitem .pstep{margin-top:5px;padding-top:5px;border-top:1px dashed #E2E8F0;font-size:11px;font-weight:700;color:#475569}.pitem .pstep b{color:#0F172A}" +
+    ".pitem .pstep .pq{margin-left:6px;font-size:9.5px;font-weight:900;padding:1px 6px;border-radius:99px;background:#E2E8F0;color:#475569}.pitem .pstep .pq-due{background:#FEE2E2;color:#B91C1C}.pitem .pstep .pq-sent{background:#DCFCE7;color:#166534}" +
+    "@media(max-width:760px){.tbl tr.u-x,.tbl tr.u-x.open{display:none!important}.tbl tr.u-row{cursor:default}}" +
     ADMIN_GATE_CSS +
     '</style></head><body>';
   if (mode !== "dashboard") return adminGatePage(head, mode, opts);
@@ -1654,7 +2078,8 @@ function adminPage(mode, opts) {
     "<h2 class=\"h\" style=\"margin-top:14px\">오늘 이용</h2><div class=\"cols\" id=\"todayUse\"></div></div>" +
     "</div>" +
     "<div class=\"card\" style=\"margin-bottom:14px\"><h2 class=\"h\">가입자 목록 <small id=\"uCount\"></small><input class=\"search\" id=\"usearch\" type=\"search\" placeholder=\"닉네임 · 경로 검색\"></h2>" +
-    "<div class=\"scroll\"><table class=\"tbl\"><thead><tr><th>닉네임</th><th>경로</th><th>가입일시</th><th>최근 접속</th><th>접속</th><th>시험</th><th>OX</th><th>파트</th><th>사주</th><th>타로</th><th>광고</th><th>기록</th></tr></thead><tbody id=\"uBody\"><tr><td colspan=\"12\" class=\"muted\">불러오는 중…</td></tr></tbody></table></div></div>" +
+    "<div class=\"scroll\"><table class=\"tbl\"><thead><tr><th>닉네임</th><th>경로</th><th>가입일시</th><th>최근 접속</th><th>접속</th><th>시험</th><th>시험점수</th><th>OX</th><th>파트</th><th>사주</th><th>타로</th><th>광고</th><th>기록</th></tr></thead><tbody id=\"uBody\"><tr><td colspan=\"13\" class=\"muted\">불러오는 중…</td></tr></tbody></table></div></div>" +
+    "<div class=\\\"card\\\" style=\\\"margin-bottom:14px\\\"><h2 class=\\\"h\\\">학습 푸시 미리보기 <small id=\\\"pushSum\\\"></small><button class=\\\"btn\\\" id=\\\"pushGo\\\" type=\\\"button\\\" style=\\\"margin-left:auto\\\">발송 처리 (서버)</button></h2><div id=\\\"pushList\\\" class=\\\"plist\\\"><div class=\\\"muted\\\">불러오는 중…</div></div><p class=\\\"note\\\" style=\\\"margin:8px 2px 0\\\">마지막 시험 결과가 과락·아슬아슬일 때만, 시험 응시 기준 사이클당 최대 2회(응시 +24시간 → 다음 시험 3일 전), 야간(21:00~08:00 KST) 발송 금지. 시험일이 지나면 중단하고, 새로 시험을 풀면 새 사이클로 다시 계산합니다. 알림을 허용한 기기 토큰에만 발송하며 광고·결제 문구는 없습니다. FCM_SERVICE_ACCOUNT 가 없으면 실제 발송 대신 dry-run 으로 기록합니다.</p></div>" +
     "<div class=\"card\"><h2 class=\"h\">최근 이용 기록</h2><div class=\"scroll\" id=\"evList\"></div></div>" +
     "<p style=\"font-size:11px;color:#94A3B8;font-weight:700;margin-top:14px\" id=\"genAt\"></p>" +
     "</div>" +
@@ -1717,16 +2142,28 @@ function adminPage(mode, opts) {
     "$(\"evList\").innerHTML=d.events.length?d.events.map(function(e){var sm=evSum(e);return '<div class=\"ev\"><span class=\"ev-main\">'+esc((e.nick||e.uid8||\"수험생\")+' · '+(KN[e.kind]||e.kind))+'</span><time>'+dt(e.ts)+'</time>'+(sm?'<span class=\"ev-sum\">'+esc(sm)+'</span>':'')+'</div>';}).join(\"\"):'<div class=\"ev muted\">아직 기록이 없습니다</div>';" +
     "$(\"genAt\").textContent=\"마지막 갱신 \"+dt(d.generatedAt)+\" · 30초마다 자동 갱신\";}" +
     "function plb(u){var p=u&&u.lastPlatform;if(p===\"app\")return '<span class=\"plb plb-app\">앱</span>';if(p===\"web\")return '<span class=\"plb plb-web\">웹</span>';return '<span class=\"plb plb-unk\">미확인</span>';}" +
+    "function xb(e){if(!e)return \"\";var c=e.status===\"fail\"?\"xb-fail\":e.status===\"border\"?\"xb-border\":e.status===\"pass\"?\"xb-pass\":\"xb-unk\";return '<span class=\"xb '+c+'\">'+esc(e.statusLabel||\"\")+'</span>';}" +
+    "function xscore(e){if(!e)return \"\";if(e.track===\"variable\"){var v=(e.sScore!=null?e.sScore+\"점\":\"\")+(e.right!=null&&e.total!=null?\" · 정답 \"+e.right+\"/\"+e.total:\"\");return v||\"-\";}var s=[];if(e.sScore!=null)s.push((e.track===\"life\"?\"생명 \":\"손해 \")+e.sScore);if(e.tScore!=null)s.push(\"제3 \"+e.tScore);if(e.right!=null&&e.total!=null)s.push(\"정답 \"+e.right+\"/\"+e.total);return s.join(\" · \");}" +
+    "function xdt(s){var d=new Date(s);if(isNaN(d))return \"\";var p=function(n){return (n<10?\"0\":\"\")+n;};return p(d.getMonth()+1)+\".\"+p(d.getDate())+\" \"+p(d.getHours())+\":\"+p(d.getMinutes());}" +
+    "function xhist(u){var h=(u&&u.examHistory)||[];if(!h.length)return '<div class=\"xh\"><div class=\"xh-empty\">아직 시험 점수 기록이 없습니다</div></div>';return '<div class=\"xh\">'+h.map(function(e){return '<div class=\"xi\"><span class=\"xd\">'+xdt(e.ts)+'</span><span class=\"xt\">'+esc(e.trackLabel+(e.round?\" \"+e.round+\"회\":\"\")+\" · \"+(e.modeLabel||\"\"))+'</span><span class=\"xs\">'+esc(xscore(e)+(e.avgScore!=null&&e.track!==\"variable\"?\" · 평균 \"+e.avgScore:\"\"))+'</span>'+xb(e)+'</div>';}).join(\"\")+'</div>';}" +
+    "function xlatest(u){var h=(u&&u.examHistory)||[];if(!h.length)return \"-\";var e=h[0];return '<span class=\"xcell\">'+(e.score!=null?e.score+\"점 \":\"\")+xb(e)+'</span>';}" +
     "function renderUsers(){if(!DATA)return;var q=($(\"usearch\").value||\"\").trim().toLowerCase();" +
     "var rows=DATA.users.filter(function(u){return !q||((u.displayNick||u.nick||\"\")).toLowerCase().indexOf(q)>=0||(PN[u.provider]||u.provider||\"\").toLowerCase().indexOf(q)>=0||(u.uid8||\"\").indexOf(q)>=0;});" +
-    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+plb(u)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+' · 미로드 '+(u.adNoloadTotal||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td>'+'<td class=\"u-mob\" colspan=\"12\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\"><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span>'+plb(u)+' · '+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span><span class=\"chip nl\">미로드 <b>'+num(u.adNoloadTotal||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div></div></details></td></tr>';}).join(\"\"):'<tr><td colspan=\"12\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
+    "$(\"uBody\").innerHTML=rows.length?rows.map(function(u){var seen=dt(u.lastSeenAt),seenS=seen.length>10?seen.slice(5):seen,joinS=dt(u.createdAt),recS=u.stateUpdatedAt?Math.max(1,Math.round(u.stateBytes/1024))+\"KB\":\"-\",prov=esc(PN[u.provider]||u.provider),pcls=PK[u.provider]||\"o\",nick=esc(u.displayNick||u.nick||\"수험생\"),sum=[\"접속 \"+(u.visitCount||0),\"시험 \"+(u.exam||0)];if(u.drill>0)sum.push(\"OX \"+u.drill);if(u.part>0)sum.push(\"파트 \"+u.part);if(u.saju>0)sum.push(\"사주 \"+u.saju);if(u.tarot>0)sum.push(\"타로 \"+u.tarot);var uh=xhist(u);return '<tr class=\"u-row\"><td class=\"u-nick\" data-l=\"닉네임\">'+nick+'</td><td data-l=\"경로\"><span class=\"pill '+pcls+'\">'+prov+'</span></td><td class=\"num u-join\" data-l=\"가입일시\">'+joinS+'</td><td class=\"num\" data-l=\"최근 접속\">'+seen+plb(u)+'</td><td class=\"num\" data-l=\"접속\">'+u.visitCount+'</td><td class=\"num\" data-l=\"시험\">'+u.exam+'</td><td class=\"num u-examcell\" data-l=\"시험점수\">'+xlatest(u)+'</td><td class=\"num\" data-l=\"OX\">'+u.drill+'</td><td class=\"num\" data-l=\"파트\">'+u.part+'</td><td class=\"num\" data-l=\"사주\">'+u.saju+'</td><td class=\"num\" data-l=\"타로\">'+u.tarot+'</td><td class=\"num u-ad\" data-l=\"광고\">전면 '+(u.adDone||0)+' · 보상 '+(u.rewardDone||0)+' · 미로드 '+(u.adNoloadTotal||0)+'</td><td class=\"num\" data-l=\"기록\">'+recS+'</td><td class=\"u-mob\" colspan=\"13\"><details class=\"um\"><summary class=\"um-s\"><span class=\"um-l1\"><span class=\"pill '+pcls+'\">'+prov+'</span><b class=\"um-nick\">'+nick+'</b><span class=\"um-arrow\" aria-hidden=\"true\">⌄</span></span><span class=\"um-l2\"><span class=\"um-seen\">최근 접속 '+esc(seenS)+'</span>'+plb(u)+' · '+esc(sum.join(\" · \"))+'</span><span class=\"um-ad\"><span class=\"lb\">광고</span><span class=\"chip\">전면 <b>'+num(u.adDone||0)+'</b></span><span class=\"chip rw\">보상 <b>'+num(u.rewardDone||0)+'</b></span><span class=\"chip nl\">미로드 <b>'+num(u.adNoloadTotal||0)+'</b></span></span></summary><div class=\"um-d\"><div><i>가입일시</i><b>'+esc(joinS)+'</b></div><div><i>OX</i><b>'+(u.drill||0)+'</b></div><div><i>파트</i><b>'+(u.part||0)+'</b></div><div><i>사주</i><b>'+(u.saju||0)+'</b></div><div><i>타로</i><b>'+(u.tarot||0)+'</b></div><div><i>기록</i><b>'+esc(recS)+'</b></div><div class=\"xhm\"><i>시험 점수</i>'+uh+'</div></div></details></td></tr><tr class=\"u-x\" data-x=\"'+esc(u.uid8||\"\")+'\"><td colspan=\"13\">'+uh+'</td></tr>';}).join(\"\"):'<tr><td colspan=\"13\" class=\"muted\">표시할 가입자가 없습니다</td></tr>';}" +
     "var CACHE_KEY=\"sonhae_admin_stats.v1\";function cacheGet(){try{var o=JSON.parse(localStorage.getItem(CACHE_KEY)||\"null\");return (o&&o.ok)?o:null;}catch(e){return null;}}" +
     "function skeleton(){var h=\"\";for(var i=0;i<8;i++)h+='<div class=\"st sk\"><small>&nbsp;</small><b></b><i>&nbsp;</i></div>';$(\"statCards\").innerHTML=h;}" +
     "function load(force){var url=\"/api/admin/stats\"+(force?\"?refresh=1\":\"\");fetch(url,{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){if(r.status===401){location.reload();return null;}return r.json();}).then(function(d){if(d&&d.ok)render(d);else if(d&&d.error===\"db_not_configured\"){$(\"statCards\").innerHTML='<div class=\"st\"><b>DB 미연결</b><i>D1 바인딩을 확인해 주세요</i></div>';}}).catch(function(){});}" +
     "var seg=$(\"chSeg\");if(seg){seg.addEventListener(\"click\",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest('button[data-m]'):null;if(!b)return;CHM=b.getAttribute('data-m')||'d';Array.prototype.forEach.call(seg.querySelectorAll('button'),function(x){var on=(x===b);x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});renderChart();});}" +
     "$(\"usearch\").addEventListener(\"input\",renderUsers);$(\"arefresh\").onclick=function(){load(true);};" +
+    "var PST={due:\"발송 대기\",quiet_wait:\"야간 대기(08시 후)\",scheduled:\"예약됨\",optout:\"알림 꺼짐\",done:\"2회 소진\",expired:\"시험 지남(중단)\",pass:\"안정 합격(보류)\",unknown:\"채점 없음\",none:\"기록 없음\"};" +
+    "var PSTATE={due:\"지금 발송\",quiet_wait:\"야간 대기\",scheduled:\"예약\",sent:\"발송됨\",expired:\"중단\",superseded:\"생략\",optout:\"알림 꺼짐\"};" +
+    "function pstep(s){var c=s.state===\"fail\"?\"xb-fail\":\"\";return '<div class=\"pstep\">'+(s.step===1?\"1차\":\"2차\")+' · '+esc(s.dueAtKst)+' <span class=\"pq pq-'+s.state+'\">'+esc(PSTATE[s.state]||s.state)+'</span><br>'+esc(s.title)+' — '+esc(s.body)+'</div>';}" +
+    "function renderPush(d){var el=$(\"pushList\");if(!d||!d.ok){if(el)el.innerHTML='<div class=\"muted\">불러오지 못했습니다</div>';return;}var dueN=d.items.filter(function(p){return p.status===\"due\";}).length;$(\"pushSum\").textContent=\"발송 대기 \"+dueN+\"명 · \"+(d.fcmConfigured?\"FCM 연결됨\":\"FCM 미설정(dry-run)\")+(d.quietHours?\" · 지금은 야간 금지 시간\":\"\");el.innerHTML=d.items.length?d.items.map(function(p){var ex=p.exam;var badge=ex&&ex.status?('<span class=\"xb '+(ex.status===\"fail\"?\"xb-fail\":ex.status===\"border\"?\"xb-border\":ex.status===\"pass\"?\"xb-pass\":\"xb-unk\")+'\">'+esc(ex.statusLabel||\"\")+'</span>'):\"\";var t=ex?(esc(ex.trackLabel)+(ex.round?\" \"+ex.round+\"회\":\"\")+\" · \"+(ex.score!=null?esc(String(ex.score))+\"점\":\"\")):\"시험 기록 없음\";var steps=(p.steps||[]).map(pstep).join(\"\")||('<div class=\"pstep\">보낼 푸시가 없습니다'+(p.suppressed?\" (\"+esc(p.suppressed)+\")\":\"\")+'</div>');return '<div class=\"pitem\"><div class=\"ph\"><b>'+esc(p.nick||p.uid8)+'</b>'+badge+'<span class=\"pst pst-'+p.status+'\">'+esc(PST[p.status]||p.status)+'</span><span class=\"muted\">'+t+(p.examDate?\" · 다음 시험 \"+esc(p.examDate):\"\")+\" · 토큰 \"+p.tokensEnabled+\"/\"+p.tokensTotal+'</span></div>'+steps+'</div>';}).join(\"\"):'<div class=\"muted\">푸시 토큰이 등록된 회원이 없습니다</div>';}" +
+    "function loadPush(){fetch(\"/api/admin/push/preview\",{credentials:\"same-origin\",cache:\"no-store\"}).then(function(r){return r.json();}).then(renderPush).catch(function(){var el=$(\"pushList\");if(el)el.innerHTML='<div class=\"muted\">불러오지 못했습니다</div>';});}" +
+    "$(\"pushGo\").onclick=function(){if(!confirm(\"서버에서 지금 발송 대기 푸시를 처리할까요? (FCM 미설정이면 dry-run 으로 기록)\"))return;fetch(\"/api/admin/push/dispatch\",{method:\"POST\",credentials:\"same-origin\",headers:{\"Content-Type\":\"application/json\"},body:\"{}\"}).then(function(r){return r.json();}).then(function(d){alert(d&&d.ok?(\"처리 \"+d.processed+\"건\"+(d.quiet?\" (야간 금지 시간)\":\"\")+(d.serviceAccount?\"\":\" · dry-run\")):\"실패\");loadPush();}).catch(function(){alert(\"실패\");});};" +
+    "$(\"uBody\").addEventListener(\"click\",function(ev){if(window.innerWidth<=760)return;var tr=ev.target&&ev.target.closest?ev.target.closest(\"tr.u-row\"):null;if(!tr)return;var nx=tr.nextElementSibling;if(nx&&nx.classList.contains(\"u-x\")){nx.classList.toggle(\"open\");}});" +
     "$(\"aout\").onclick=function(){fetch(\"/api/admin/logout\",{method:\"POST\",credentials:\"same-origin\"}).then(function(){location.reload();});};" +
-    "var cached=cacheGet();if(cached){render(cached);$(\"genAt\").textContent=\"저장된 값을 먼저 표시 · 최신 데이터 불러오는 중…\";}else{skeleton();}load(false);setInterval(function(){load(false);},30000);" +
+    "var cached=cacheGet();if(cached){render(cached);$(\"genAt\").textContent=\"저장된 값을 먼저 표시 · 최신 데이터 불러오는 중…\";}else{skeleton();}load(false);setInterval(function(){load(false);},30000);loadPush();setInterval(function(){loadPush();},60000);" +
     "})();" +
     '</script></body></html>';
 }
@@ -1782,6 +2219,10 @@ async function handleApi(request, env, url) {
   if (path === "/api/admin/refresh" && request.method === "POST") return adminRefresh(request, env);
   if (path === "/api/admin/logout" && request.method === "POST") return adminLogout();
   if (path === "/api/admin/stats" && request.method === "GET") return adminStats(request, env);
+  if (path === "/api/admin/push/preview" && request.method === "GET") return adminPushPreview(request, env);
+  if (path === "/api/admin/push/dispatch" && request.method === "POST") return adminPushDispatch(request, env);
+  if (path === "/api/push/register" && request.method === "POST") return pushRegister(request, env);
+  if (path === "/api/push/optout" && request.method === "POST") return pushOptout(request, env);
   if (path === "/api/admin/me" && request.method === "GET") {
     const s = await adminSession(request, env);
     if (s) return json({ ok: true, stage: "done" });
