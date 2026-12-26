@@ -97,7 +97,7 @@
 ## 기록 동기화 (프론트 `SonhaeSync`)
 - 소셜 로그인 후 `GET /api/user/state` → 서버 기록을 기기에 적용(회차별 답안은 더 많이 푼 쪽을 병합), 없으면 기기 기록을 서버로 업로드.
 - `localStorage.setItem/removeItem` 을 감지(`sonhae_*`·`partExam.v1.*`, 로그인·메타 제외)해 1.2초 디바운스로 `POST /api/user/state`. `pagehide`/`visibilitychange` 시 flush.
-- 부팅 시 `GET /api/auth/me` 로 30일 세션을 확인해 로그인 화면 없이 이어서 시작한다(세션이 없으면 예전처럼 첫 로그인 화면).
+- 부팅 시 `GET /api/auth/me` 로 30일 세션을 확인해 로그인 화면 없이 이어서 시작한다(2026-12-26 부터는 세션이 없어도 로그인 화면을 자동으로 띄우지 않고 게스트로 홈을 바로 보여 준다 — 아래 「첫 화면 홈 바로 진입」 참고).
 
 ## AdMob 광고 훅 (웹 + 안드로이드 WebView 브릿지)
 - 설정: 루트 `ads-config.json`, `dist/index.html` 의 `<meta name="admob-*">` 와 `window.SONHAE_AD_CONFIG`.
@@ -157,3 +157,11 @@
   - install 시드: `cache.add()` → `seedCoreAsset()` (앱 표식 부착·차단 응답 거부). `CORE_ASSETS` 의 첫 항목을 `"/"` 로 바꾸고 시드 때 `"/"` 와 `"/index.html"` 두 키로 저장(308 회피).
   - `activate`: `purgeBlockedFromCore()` 로 이전에 캐시에 섞인 차단 화면(표식 헤더가 없어도 본문의 `Google Play에서 무료 설치` 로 판별) 삭제.
 - 테스트: `tests/web-block.test.mjs` 48건(표식 헤더·판별 헤더·복구 스크립트 vm 실행), `tests/web-block-sw.test.mjs` 22건(실제 sw.js 를 Node 가짜 SW 전역에서 실행 + 실제 워커 차단 로직으로 통합 검증). 기존 `worker-auth-admin` 266 · `worker-photo-admin` 38 · `admin-pattern` 75 · `exam-result-ad` 147 · `photo-explain-ad-start` 51 · `splash-sw-reload` 43 · `ox-bank` 22 · `ocr-match` 5 · `platform-flag` 10 모두 PASS.
+
+## 2026-12-26 첫 화면 홈 바로 진입 — 로그인 벽 제거·반만 잠그기 유지 (sw v20261226v6)
+
+- **첫 진입**: 앱을 열면(로그인 전 `!lgSigned()`) 로그인 화면(`#login`)으로 덮지 않고 바로 홈(#scrHome — 기출·모의고사·OX 문제 풀기)이 보인다. `lgBoot()` 의 자동 `lgShow(false)`(그리고 `FORCE_LOGIN_BOOT` 강제 진입, 2026-12-16)을 제거하고, 서버 세션 확인 `GET /api/auth/me?platform=…` 결과가 없거나 실패하면 `lgBootGuest()` 로 기기 로그인 기록(`sonhae_login.v1`)만 정리하고 홈을 그대로 둔다. 세션이 살아 있으면 예전처럼 `lgEnter("social", …)` 로 로그인 화면 없이 이어서 시작한다.
+- **반만 잠그기는 그대로**: `lgGate()`("기록·오답 저장을 위해 3초 로그인해 주세요" 토스트 + `lgShow(true)` 로그인 화면·닫기 ✕ 복귀)가 시험 제출·채점(`submitRound`, `showResult`, 학습 모드 마지막 문제 결과), 실전 모드 진입(`qExam`, `data-g="exam"`, 밴드 41·변액 7, `openQ` 의 `isExam`), 오답노트 탭(`goTab("notes")`), 영상 해설 재생(`[data-vod]`, `playVariable`), 사주·타로 결과(`sjGo`, `rw_tarot`), 사진 AI 해설(`peOpen`), 보상형 광고 전에 그대로 걸린다.
+- **건드리지 않은 것**: 로그인 화면 닫기 ✕·약관 미체크 기본값·광고(AdMob) 트리거·관리자 `/admin` 3×3 패턴 인증·`isAppWebView` 3중 판별·`webBlockedResponse()`(X-Sonhae-Blocked)·`sw.js` 캐시 오염 방지(`seedCoreAsset`·`purgeBlockedFromCore`)·일반 웹 차단.
+- **sw.js**: `VERSION = "sonhae-cbt-v20261226v6"`, `PREVIOUS_LESSONS = "sonhae-cbt-v20261226v5-core"`.
+- **검증**: node 단위 테스트 11종 전부 PASS(admin-pattern 75 · exam-result-ad 147 · ocr-match 5 · ox-bank 23 · photo-explain-ad-start 51 · platform-flag 10 · splash-sw-reload 43 · web-block-sw 22 · web-block 48 · worker-auth-admin 266 · worker-photo-admin 38). Playwright: `tests/intro-browser.cjs`(첫 진입 홈·오프라인·감속 모션) PASS, `exams-browser`·`solve-back`·`tarot-browser`·`variable-integration` PASS. 새 검증 스크립트 `scratch/sonhae-auth/first-screen-verify.py` 44건 PASS(첫 진입 홈·문제 풀기·게이트 4종+`lgGate`·서버 세션 자동 로그인·남은 기록 정리).

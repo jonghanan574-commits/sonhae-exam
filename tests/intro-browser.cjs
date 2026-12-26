@@ -45,7 +45,9 @@ const server = http.createServer(async (req, res) => {
     const checkLogin = async () => {
       await p.waitForSelector('#splash',{state:'detached'});
       assert.equal(await theme(), '#F6F6FF');
-      assert(await p.isVisible('#login.on #lgGuest'));
+      /* 2026-12-26: 첫 진입은 로그인 화면으로 덮지 않고 홈이 바로 보인다 (게이트는 누를 때만) */
+      assert.equal(await p.locator('#login.on').count(),0);
+      assert(await p.isVisible('#scrHome.on [data-exam=damage]'));
       assert.deepEqual(await p.evaluate(()=>window.__errs), []);
     };
     gate = (response, mime, data) => {

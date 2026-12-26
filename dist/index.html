@@ -9956,10 +9956,12 @@ var PENTS78 = [
     toast("로그아웃했어요", "다음에 다시 로그인할 수 있어요");
   }
 
-  /* 2026-12-16: 앱을 새로 열 때마다 가입/로그인 첫 화면부터 시작 (테스트용 강제 진입).
-     예전 로그인·게스트 기록이 기기에 남아 있어도 항상 첫 화면을 띄웁니다.
-     false로 바꾸면 저장된 로그인 기록이 있을 때 예전처럼 홈으로 바로 들어갑니다. */
-  var FORCE_LOGIN_BOOT = true;
+  /* 2026-12-26: 앱을 열면 로그인 화면으로 덮지 않고 홈(기출·모의고사·OX 문제 풀기)부터 바로 시작한다.
+     - 서버 로그인 세션(30일 쿠키)이 살아 있으면 로그인 화면 없이 계정으로 이어서 시작 (2026-12-22).
+     - 로그인 전에는 게스트 상태로 홈이 바로 보이고, 시험 제출·채점 / 오답노트 탭 / 영상 해설 재생 /
+       사주·운세 결과 보기 / 실전 모드 등은 lgGate()가 그때그때 "기록·오답 저장을 위해 3초 로그인해 주세요"
+       토스트와 함께 로그인 화면(닫기 ✕로 홈 복귀)을 띄워 막는다 — 반만 잠그기(2026-12-23) 그대로.
+     - 예전 '앱을 열 때마다 로그인 화면부터'(FORCE_LOGIN_BOOT, 2026-12-16)는 이 동작으로 대체한다. */
   function lgBoot(){
     var oauthBack = /[?&](oauth|oauth_error)=/.test(location.search || "");
     /* 관리자 모드는 고정 — 앱을 다시 열거나 새로고침해도 유지된다 (2026-12-16) */
@@ -9973,7 +9975,14 @@ var PENTS78 = [
     }
     lgRenderHeader();
     /* OAuth 콜백 복귀는 lgOAuthReturn() 이 /api/auth/me 로 이어서 처리한다 */
-    if(oauthBack || !FORCE_LOGIN_BOOT){ return; }
+    if(oauthBack) return;
+    /* 로그인 전(게스트) 첫 진입: 로그인 화면을 자동으로 띄우지 않고 홈을 그대로 보여 준다.
+       로그인 화면은 lgGate() · 홈 계정 아이콘(lgEntry) · 내 정보 탭 · 로그아웃 뒤에만 연다. */
+    function lgBootGuest(){
+      lgRec = null;
+      try{ localStorage.removeItem(LKEY); }catch(e){}
+      lgRenderHeader();
+    }
     /* 서버 로그인 세션(30일 쿠키)이 살아 있으면 로그인 화면 없이 이어서 시작 (2026-12-22) */
     fetch("/api/auth/me?platform=" + platformNow(), {credentials:"same-origin", cache:"no-store"})
       .then(function(r){ return r.json(); })
@@ -9982,19 +9991,9 @@ var PENTS78 = [
           lgConsent = true;
           lgEnter("social", d.provider, d.nick || "", d.uid);
         } else {
-          lgRec = null;
-          try{ localStorage.removeItem(LKEY); }catch(e){}
-          lgRenderHeader();
-          lgShow(false);
-          if($("login")) $("login").setAttribute("aria-hidden","false");
+          lgBootGuest();
         }
-      }).catch(function(){
-        lgRec = null;
-        try{ localStorage.removeItem(LKEY); }catch(e){}
-        lgRenderHeader();
-        lgShow(false);
-        if($("login")) $("login").setAttribute("aria-hidden","false");
-      });
+      }).catch(function(){ lgBootGuest(); });
   }
 
   /* 이벤트 */
